@@ -10,8 +10,9 @@ import { formatTomanPrice, productHref } from "../../../lib/format-toman";
 import { storefrontProductHref } from "../../../lib/gift-card-shop";
 import { hrefWithSku } from "../../../lib/sku-query";
 import { FA } from "../../../components/eldorado/data/faCopy";
-
-import { buildMetadata } from "@/lib/seo";
+import JsonLd from "../../../components/seo/json-ld";
+import { breadcrumbJsonLd, catalogProductJsonLd } from "../../../lib/json-ld";
+import { buildMetadata, notFoundMetadata } from "@/lib/seo";
 
 export const instant = false;
 
@@ -19,7 +20,12 @@ export async function generateMetadata({ params }) {
   const { handle } = await params;
   try {
     const product = await serverFetch(apiPaths.catalogProduct(handle));
-    if (!product?.title) return {};
+    if (!product?.title) {
+      return notFoundMetadata({
+        title: "محصول پیدا نشد | شارژینو",
+        description: "این محصول در شارژینو پیدا نشد. از فروشگاه یا دسته‌ها ادامه بده.",
+      });
+    }
     const shopHref = storefrontProductHref(product);
     const path = shopHref || productHref(handle);
     const description = String(product.description || product.subtitle || "")
@@ -33,7 +39,10 @@ export async function generateMetadata({ params }) {
       image: product.thumbnail || product.image || undefined,
     });
   } catch {
-    return {};
+    return notFoundMetadata({
+      title: "محصول پیدا نشد | شارژینو",
+      description: "این محصول در شارژینو پیدا نشد. از فروشگاه یا دسته‌ها ادامه بده.",
+    });
   }
 }
 
@@ -64,9 +73,17 @@ export default async function CatalogProductPage({ params, searchParams }) {
   const sku = selectedSku(product, query.sku);
   const price = sku?.price > 0 ? sku.price : product.minPrice;
   const canBuy = Boolean(product.isOrderable && sku?.id);
+  const path = shopHref || productHref(handle);
 
   return (
     <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: product.title, path },
+        ])}
+      />
+      <JsonLd data={catalogProductJsonLd({ product, path, skus: product.skus })} />
       <CategoryNav />
       <RecordRecentView
         product={product}

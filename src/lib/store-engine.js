@@ -16,6 +16,7 @@ import {
 import { preferFaTitle } from "./catalog-region";
 import { humanizeTopupHub, joinTopupSearchText, pickTopupDisplayName, topupShopHref } from "./topup-hub";
 import { looksLikeNumericRange, numericExtent } from "./numeric-facet";
+import { listingShopHref } from "./listing";
 
 export const STORE_CATEGORY_KEYS = ["currency", "accounts", "top-ups", "items", "boosting", "games", "gift-cards"];
 
@@ -512,7 +513,8 @@ function sellerRating(seller) {
 export function listingToOffer(listing, categoryKey) {
   const rec = asRecord(listing);
   const id = rec.id != null ? String(rec.id) : "";
-  if (!id) return null;
+  const href = listingShopHref(rec);
+  if (!href) return null;
   const price = Number(rec.price_amount ?? rec.price);
   const seller = asRecord(rec.seller);
   const cover = asRecord(rec.cover_image);
@@ -539,7 +541,7 @@ export function listingToOffer(listing, categoryKey) {
     .filter(Boolean)
     .join(" · ");
   return {
-    href: `/shop/${categoryKey}/l/${encodeURIComponent(id)}`,
+    href,
     title: asString(rec.title) || asString(rec.game_name),
     desc:
       categoryKey === "currency"

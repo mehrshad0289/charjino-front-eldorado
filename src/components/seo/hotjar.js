@@ -3,14 +3,7 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { isHotjarAllowedPath } from "@/lib/hotjar";
-
-const TAG_ID_PATTERN = /^[a-f0-9]{13}$/i;
-
-function contentsquareTagId() {
-  const raw = process.env.NEXT_PUBLIC_CONTENTSQUARE_TAG_ID?.trim();
-  if (!raw || !TAG_ID_PATTERN.test(raw)) return null;
-  return raw.toLowerCase();
-}
+import { contentsquareTagId } from "@/lib/tracking-ids";
 
 export function HotjarAnalytics() {
   const pathname = usePathname() ?? "/";

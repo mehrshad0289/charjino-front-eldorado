@@ -2,6 +2,7 @@
 
 import { FA } from "./data/faCopy";
 import { formatTomanPrice } from "../../lib/format-toman";
+import { hotjarSuppress } from "@/lib/hotjar";
 
 export default function CheckoutCouponField({ coupon, disabled = false }) {
   if (!coupon) return null;

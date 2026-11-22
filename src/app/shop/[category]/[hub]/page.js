@@ -52,6 +52,8 @@ import {
   storeHubCover,
 } from "../../../../lib/store-engine";
 import { buildMetadata, SHOP_KIND_FA } from "@/lib/seo";
+import JsonLd from "../../../../components/seo/json-ld";
+import { shopHubProductJsonLd } from "../../../../lib/json-ld";
 
 export const instant = false;
 
@@ -116,6 +118,18 @@ export default async function ShopHubPage({ params, searchParams }) {
     const href = tab.href || `/shop/${key}/${hubKey}`;
     return (
       <>
+        <JsonLd
+          data={shopHubProductJsonLd({
+            name: catalog.bannerName || catalog.gameName || catalogHub.title,
+            path: href,
+            description: catalog.heroProduct?.description || catalog.subtitle,
+            image: catalog.bannerIcon,
+            platform: sourceId,
+            family: "giftcard",
+            amounts: catalog.amounts,
+            product: catalog.heroProduct,
+          })}
+        />
         <CategoryNav activeCategory={store.navKey || store.label} />
         <main className="relative py-8">
           <GiftCardBanner
@@ -166,6 +180,18 @@ export default async function ShopHubPage({ params, searchParams }) {
     }
     return (
       <>
+        <JsonLd
+          data={shopHubProductJsonLd({
+            name: catalog.bannerName || catalog.gameName || catalogHub?.title,
+            path: href,
+            description: catalog.heroProduct?.description || catalog.subtitle,
+            image: catalog.bannerIcon,
+            platform: sourceId,
+            family: "giftcard",
+            amounts: catalog.amounts,
+            product: catalog.heroProduct,
+          })}
+        />
         <CategoryNav activeCategory={store.navKey || store.label} />
         <main className="relative py-8">
           <GiftCardBanner

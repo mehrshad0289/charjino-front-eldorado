@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 
-const CHEVRON =
-  "https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F0aab95de45a88bd84c271b846c328812dfcf8477.svg?generation=1793791941373779&alt=media";
+const CHEVRON = "/icons/blog/icon-faq-open-close.svg";
 
 export default function BlogArticleFaq({ items }) {
   const [openIndex, setOpenIndex] = useState(0);

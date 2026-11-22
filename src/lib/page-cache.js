@@ -24,5 +24,10 @@ export function isPublicCachePath(pathname) {
 
 export function isSitemapPath(pathname) {
   const path = String(pathname || "").split("?")[0] || "/";
-  return path === "/sitemap.xml" || path.startsWith("/sitemap/") || path.startsWith("/sitemaps/");
+  return (
+    path === "/sitemap.xml" ||
+    path === "/blog/sitemap.xml" ||
+    path.startsWith("/sitemap/") ||
+    path.startsWith("/sitemaps/")
+  );
 }

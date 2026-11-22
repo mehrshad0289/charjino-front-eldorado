@@ -120,14 +120,17 @@ body {
 }
 
 /* Login is a full-viewport card (clone). On mobile 100vh is taller than the
-   visible area, so the page rubber-bands. Lock the document to dvh. */
+   visible area, so the page rubber-bands. Lock via html.login-lock from the
+   live /login pathname — not :has(.login-page). Cache Components can keep the
+   login DOM hidden after OTP, so :has() stayed true and the next page could
+   not scroll until a full refresh. */
 @media (max-width: 767px) {
-  html:has(.login-page) {
+  html.login-lock {
     height: 100dvh;
     overflow: hidden;
     overscroll-behavior: none;
   }
-  html:has(.login-page) body {
+  html.login-lock body {
     min-height: 0;
     height: 100dvh;
     overflow: hidden;

@@ -1,22 +1,21 @@
-import { notFound, redirect } from "next/navigation";
-import GiftCardBanner from "../../../../../components/eldorado/GiftCardBanner";
-import RecordRecentView from "../../../../../components/eldorado/RecordRecentView";
-import ProductBanner from "../../../../../components/eldorado/ProductBanner";
-import ProductBreadcrumb from "../../../../../components/eldorado/ProductBreadcrumb";
-import ProductTitleCard from "../../../../../components/eldorado/ProductTitleCard";
-import ProductOfferCard from "../../../../../components/eldorado/ProductOfferCard";
-import ProductProtectCard from "../../../../../components/eldorado/ProductProtectCard";
-import ProductSellerCard from "../../../../../components/eldorado/ProductSellerCard";
-import ProductCarousel from "../../../../../components/eldorado/ProductCarousel";
-import ProductDescriptionCard from "../../../../../components/eldorado/ProductDescriptionCard";
-import ProductMoreGrid from "../../../../../components/eldorado/ProductMoreGrid";
-import Footer from "../../../../../components/eldorado/Footer";
-import ChatBubble from "../../../../../components/eldorado/ChatBubble";
-import { CURRENCY_LISTING_COPY } from "../../../../../components/eldorado/data/listingData";
-import { consolePlatform, normalizeConsoleAttributeValue } from "../../../../../lib/console-games";
-import { toFaDigits } from "../../../../../lib/fa-digits";
-import { formatTomanInWords } from "../../../../../lib/price";
-import { bannerTabsFromHub, loadHubByMarketGame } from "../../../../../lib/gift-card-shop";
+import { notFound, permanentRedirect } from "next/navigation";
+import GiftCardBanner from "../components/eldorado/GiftCardBanner";
+import ProductBanner from "../components/eldorado/ProductBanner";
+import ProductBreadcrumb from "../components/eldorado/ProductBreadcrumb";
+import ProductTitleCard from "../components/eldorado/ProductTitleCard";
+import ProductOfferCard from "../components/eldorado/ProductOfferCard";
+import ProductProtectCard from "../components/eldorado/ProductProtectCard";
+import ProductSellerCard from "../components/eldorado/ProductSellerCard";
+import ProductCarousel from "../components/eldorado/ProductCarousel";
+import ProductDescriptionCard from "../components/eldorado/ProductDescriptionCard";
+import ProductMoreGrid from "../components/eldorado/ProductMoreGrid";
+import Footer from "../components/eldorado/Footer";
+import ChatBubble from "../components/eldorado/ChatBubble";
+import { CURRENCY_LISTING_COPY } from "../components/eldorado/data/listingData";
+import { consolePlatform, normalizeConsoleAttributeValue } from "./console-games";
+import { toFaDigits } from "./fa-digits";
+import { formatTomanInWords } from "./price";
+import { bannerTabsFromHub, loadHubByMarketGame } from "./gift-card-shop";
 import {
   currencyHubKeyForMarket,
   isStoreCategoryKey,
@@ -26,12 +25,11 @@ import {
   loadPlatformListings,
   loadStoreCategoryMeta,
   mediaUrl,
-} from "../../../../../lib/store-engine";
-import { buildMetadata, SHOP_KIND_FA } from "@/lib/seo";
-import JsonLd from "../../../../../components/seo/json-ld";
-import { breadcrumbJsonLd, listingProductJsonLd } from "../../../../../lib/json-ld";
-
-export const instant = false;
+} from "./store-engine";
+import { listingShopHref, listingShopHub } from "./listing";
+import { buildMetadata, SHOP_KIND_FA } from "./seo";
+import JsonLd from "../components/seo/json-ld";
+import { breadcrumbJsonLd, listingProductJsonLd } from "./json-ld";
 
 function offerKind(offer) {
   if (offer === "CustomItem") return "آیتم";
@@ -47,10 +45,27 @@ function categoryForOffer(offer) {
   return "accounts";
 }
 
-export async function generateMetadata({ params }) {
-  const { category, listingId } = await params;
-  const listing = await loadMarketListing(listingId);
+function decodeSegment(value) {
+  let current = String(value || "").trim();
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      const next = decodeURIComponent(current);
+      if (next === current) break;
+      current = next;
+    } catch {
+      break;
+    }
+  }
+  return current.replace(/[\u200c\u200d]/g, "").trim();
+}
+
+export async function generateShopListingMetadata({ category, hub, slug }) {
+  const listing = await loadMarketListing(decodeSegment(slug));
   if (!listing) {
+    return buildMetadata({ title: "آگهی پیدا نشد | شارژینو", noIndex: true });
+  }
+  const path = listingShopHref(listing);
+  if (!path) {
     return buildMetadata({ title: "آگهی پیدا نشد | شارژینو", noIndex: true });
   }
   const kind = offerKind(listing?.offer_type);
@@ -61,8 +76,6 @@ export async function generateMetadata({ params }) {
     .trim()
     .slice(0, 160);
   const cover = mediaUrl(listing?.cover_image?.url || listing?.images?.[0]?.url);
-  const canonical = categoryForOffer(listing?.offer_type);
-  const path = `/shop/${canonical || String(category || "")}/l/${encodeURIComponent(String(listingId))}`;
   return buildMetadata({
     title: game ? `${title} | ${kind} ${game} | شارژینو` : `${title} | شارژینو`,
     description: description || `خرید ${title}${game ? ` برای ${game}` : ""}. مشخصات، عکس و قیمت در همین صفحه است.`,
@@ -181,18 +194,24 @@ function listingBanner(listing) {
   return emailRow ? "دسترسی ایمیل در مشخصات آگهی" : "آگهی تأییدشده";
 }
 
-export default async function ShopListingPage({ params }) {
-  const { category, listingId } = await params;
+export async function ShopListingPage({ category, hub, slug }) {
   const key = String(category || "").toLowerCase();
   if (!isStoreCategoryKey(key)) notFound();
+  const listingSlug = decodeSegment(slug);
+  const hubKey = decodeSegment(hub);
   const [store, listing] = await Promise.all([
     loadStoreCategoryMeta(key),
-    loadMarketListing(listingId),
+    loadMarketListing(listingSlug),
   ]);
   if (!store || !listing) notFound();
   const offer = listing.offer_type || "Account";
   const canonical = categoryForOffer(offer);
-  if (canonical !== key) redirect(`/shop/${canonical}/l/${encodeURIComponent(String(listingId))}`);
+  const path = listingShopHref(listing);
+  if (!path) notFound();
+  const expectedHub = listingShopHub(listing);
+  if (canonical !== key || expectedHub !== hubKey || decodeSegment(listing.slug) !== listingSlug) {
+    permanentRedirect(path);
+  }
 
   const title = listing.title || listing.game_name || store.label;
   const game = listing.game_name || store.label;
@@ -205,16 +224,16 @@ export default async function ShopListingPage({ params }) {
   const ratingAvg = Number(seller.rating_avg);
   const feedback = ratingCount && Number.isFinite(ratingAvg) ? toFaDigits(ratingAvg.toFixed(1)) : "—";
   const reviews = ratingCount ? `${toFaDigits(ratingCount)} نظر` : "هنوز نظری نیست";
-  const hub = await loadHubByMarketGame(game);
-  const hubTabs = bannerTabsFromHub(hub);
+  const productHub = await loadHubByMarketGame(game);
+  const hubTabs = bannerTabsFromHub(productHub);
   const tabKey = canonical;
-  const hubKey = canonical === "currency" ? await currencyHubKeyForMarket(game) : "";
+  const currencyHubKey = canonical === "currency" ? await currencyHubKeyForMarket(game) : "";
   const consolePlatformKey = offer === "ConsoleGame" ? String(listing.attributes?.platform || "") : "";
   const backHref =
     offer === "ConsoleGame" && consolePlatformKey
       ? `/shop/games/${encodeURIComponent(consolePlatformKey)}`
       : hubTabs.find((tab) => tab.key === tabKey)?.href ||
-        (hubKey ? `/shop/currency/${encodeURIComponent(hubKey)}` : `/shop/${key}/${encodeURIComponent(game)}`);
+        (currencyHubKey ? `/shop/currency/${encodeURIComponent(currencyHubKey)}` : `/shop/${key}/${encodeURIComponent(game)}`);
   const relatedOffer = offer === "CustomItem" ? "CustomItem" : offer === "Currency" ? "Currency" : offer === "ConsoleGame" ? "ConsoleGame" : undefined;
   const relatedSource = consolePlatformKey
     ? await loadPlatformListings({ platform: consolePlatformKey, offer: "ConsoleGame", perPage: 24 })
@@ -268,7 +287,6 @@ export default async function ShopListingPage({ params }) {
     .filter(Boolean)
     .join("\n\n");
 
-  const path = `/shop/${canonical}/l/${encodeURIComponent(String(listing.id))}`;
   return (
     <>
       <JsonLd

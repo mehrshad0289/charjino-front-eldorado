@@ -12,6 +12,25 @@ export function formatTomanNumber(value) {
   return normalized ? Number(normalized).toLocaleString("fa-IR") : "";
 }
 
+export function tomanPrice(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value > 0 ? Math.round(value) : 0;
+  }
+  if (typeof value === "string") {
+    const digits = onlyDigits(value);
+    if (!digits) return 0;
+    const amount = Number(digits);
+    return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0;
+  }
+  return 0;
+}
+
+/** API storefront prices are Toman. Google Product snippets need ISO 4217 IRR (rial = toman × 10). */
+export function irrFromToman(toman) {
+  const amount = tomanPrice(toman);
+  return amount > 0 ? amount * 10 : 0;
+}
+
 export function formatTomanInWords(value) {
   const normalized = sanitizePriceInput(value);
   if (!normalized) return "";

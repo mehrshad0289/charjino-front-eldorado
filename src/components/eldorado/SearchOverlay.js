@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FA } from "./data/faCopy";
 import { mapSmartSearchItems } from "../../lib/mega-gift-search";
 import ShopNoResults from "./ShopNoResults";
+import { hotjarSuppress } from "@/lib/hotjar";
 
 function SearchGlyph({ stroke }) {
   return (

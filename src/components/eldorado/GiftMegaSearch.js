@@ -10,6 +10,7 @@ import {
   mapSmartSearchItems,
   uniqueMegaGames,
 } from "../../lib/mega-gift-search";
+import { hotjarSuppress } from "@/lib/hotjar";
 
 const VERTICAL_LABELS = {
   Currency: FA.currency,

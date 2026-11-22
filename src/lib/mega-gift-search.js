@@ -55,25 +55,41 @@ export function filterMegaGames(games, query) {
   return (Array.isArray(games) ? games : []).filter((game) => matchesMegaQuery(game, query));
 }
 
+function megaCardScore(row) {
+  const href = asString(row.href);
+  if (href.startsWith("/gift-card/") || href.startsWith("/shop/top-ups/")) return 0;
+  if (/-accounts(?:\/|$)/.test(href) || /-items(?:\/|$)/.test(href) || /-currency(?:\/|$)/.test(href)) return 2;
+  return 1;
+}
+
 export function uniqueMegaGames(rows) {
-  const seen = new Set();
-  const out = [];
+  const winners = new Map();
+  const order = [];
   for (const row of Array.isArray(rows) ? rows : []) {
     const rec = asRecord(row);
     const name = asString(rec.name);
     if (!name) continue;
-    const key = `${asString(rec.href)}|${name}|${asString(rec.category)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({
+    const next = {
       name,
       nameEn: asString(rec.nameEn),
       img: asString(rec.img) || asString(rec.icon) || asString(rec.thumbnail),
       href: asString(rec.href),
       category: asString(rec.category),
-    });
+    };
+    const key = compactText(name) || `${next.href}|${name}|${next.category}`;
+    const current = winners.get(key);
+    if (!current) {
+      winners.set(key, next);
+      order.push(key);
+      continue;
+    }
+    if (megaCardScore(next) < megaCardScore(current)) {
+      winners.set(key, { ...next, img: next.img || current.img });
+    } else if (!current.img && next.img) {
+      current.img = next.img;
+    }
   }
-  return out;
+  return order.map((key) => winners.get(key)).filter(Boolean);
 }
 
 export function collectOtherMegaHits(query, peek, labels) {

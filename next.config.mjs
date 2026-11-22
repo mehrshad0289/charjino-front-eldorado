@@ -59,13 +59,20 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    return [
-      { source: "/sitemap/:id.xml", destination: "/sitemaps/:id" },
-      {
-        source: "/storage/:path*",
-        destination: `${storageOrigin()}/storage/:path*`,
-      },
-    ];
+    return {
+      beforeFiles: [
+        { source: "/blog/sitemap.xml", destination: "/sitemaps/blog" },
+        { source: "/sitemap/:id.xml", destination: "/sitemaps/:id" },
+        { source: "/blog/share/:file", destination: "/icons/blog/:file" },
+        { source: "/blog/icon-faq-open-close.svg", destination: "/icons/blog/icon-faq-open-close.svg" },
+      ],
+      afterFiles: [
+        {
+          source: "/storage/:path*",
+          destination: `${storageOrigin()}/storage/:path*`,
+        },
+      ],
+    };
   },
   async headers() {
     return [
@@ -80,6 +87,10 @@ const nextConfig = {
       },
       {
         source: "/illustrations/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/icons/blog/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {

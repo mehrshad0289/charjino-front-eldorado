@@ -24,7 +24,7 @@ import {
 import { skuIdFromQuery } from "../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import JsonLd from "../../components/seo/json-ld";
-import { collectionPageJsonLd, howToJsonLd } from "../../lib/json-ld";
+import { collectionPageJsonLd, howToJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
 
 export const instant = false;
 

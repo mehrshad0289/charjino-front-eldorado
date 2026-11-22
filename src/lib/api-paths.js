@@ -80,6 +80,7 @@ export const apiPaths = {
     if (params.platform) search.set("platform", String(params.platform));
     if (params.region) search.set("region", String(params.region));
     if (params.withSkus) search.set("withSkus", "1");
+    if (params.indexable) search.set("indexable", "1");
     if (params.giftDelivery) search.set("giftDelivery", String(params.giftDelivery));
     if (params.q) search.set("q", String(params.q).slice(0, 100));
     if (params.page) search.set("page", String(params.page));
@@ -206,6 +207,7 @@ export const apiPaths = {
     return `/blog/posts/${encodeBlogPathSegment(slug)}/comments${qs ? `?${qs}` : ""}`;
   },
   blogCommentLike: (id) => `/blog/comments/${encodeURIComponent(id)}/like`,
+  blogSitemap: "/blog/sitemap",
   blogCategories: "/blog/categories",
   blogCategory: (slug, params = {}) => {
     const search = new URLSearchParams();

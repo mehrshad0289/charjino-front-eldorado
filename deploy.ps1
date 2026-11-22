@@ -1,4 +1,4 @@
-﻿# فروشگاه V2 — build روی ویندوز، بعد همان مسیر PM2 فروشگاه قدیم روی :3001
+# فروشگاه V2 — build روی ویندوز، بعد همان مسیر PM2 فروشگاه قدیم روی :3001
 param([switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\..\docs-charjino\deploy\charjino\ssh-common.ps1"
@@ -15,6 +15,8 @@ if (-not $SkipBuild) {
   }
   try {
     $env:NODE_ENV = 'production'
+    if (-not $env:NEXT_PUBLIC_GA_ID) { $env:NEXT_PUBLIC_GA_ID = 'G-W90H63PDCT' }
+    if (-not $env:NEXT_PUBLIC_CONTENTSQUARE_TAG_ID) { $env:NEXT_PUBLIC_CONTENTSQUARE_TAG_ID = '2fdb1ac96e1e9' }
     npm run build
     if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
   } finally {

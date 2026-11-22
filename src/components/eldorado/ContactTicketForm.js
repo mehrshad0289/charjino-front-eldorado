@@ -6,6 +6,7 @@ import { createTicket } from "@/actions/tickets.actions";
 import { CONTACT_PAGE } from "./data/staticPagesData";
 import { TICKET_NEW, ticketHref, ticketLoginHref } from "@/lib/tickets";
 import EldSelect from "./EldSelect";
+import { hotjarSuppress } from "@/lib/hotjar";
 
 const CARD = "rounded-xl border-[0.8px] border-cardborder bg-card p-6 shadow-[0_2px_4px_rgba(9,9,11,0.05),0_12px_8px_rgba(9,9,11,0.02)]";
 const copy = CONTACT_PAGE.ticket;

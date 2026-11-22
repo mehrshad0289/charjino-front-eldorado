@@ -6,6 +6,7 @@ import { formatTomanInWords } from "../../lib/price";
 import { toFaDigits } from "../../lib/fa-digits";
 import { CURRENCY_LISTING_COPY } from "./data/listingData";
 import LoadingSpinner from "./LoadingSpinner";
+import { hotjarSuppress } from "@/lib/hotjar";
 
 export default function AccountCheckoutForm({
   listingId,

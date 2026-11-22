@@ -834,6 +834,8 @@ export async function loadGiftCardShop(platform, options = {}) {
       amounts.push({
         key: `${handle}:${sku.id || name}`,
         skuId: sku.id || null,
+        priceToman: price,
+        orderable: rec.isOrderable !== false && rec.available !== false && !rec.temporarilyUnavailable,
         label: faceLabel || skuLabel(gameName, name),
         faceLabel,
         usdLabel,
@@ -1017,6 +1019,8 @@ export async function loadTopupShop(platform) {
         sub: split.sub,
         from: formatTomanPrice(price),
         priceValue: price,
+        priceToman: price,
+        orderable: rec.isOrderable !== false && rec.available !== false && !rec.temporarilyUnavailable,
         discount: sale ? `${sale}*` : "",
         was: sale ? formatTomanPrice(original) : "",
         img: thumbnail,
@@ -1055,5 +1059,6 @@ export async function loadTopupShop(platform) {
     bannerIcon,
     buyerFieldsByHandle,
     shop,
+    heroProduct: asRecord(products[0]),
   };
 }

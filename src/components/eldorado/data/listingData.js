@@ -65,9 +65,9 @@ export const CURRENCY_LISTING_COPY = {
   photosHint: "یک عکس کاور لازم است تا کارت آگهی در فروشگاه خالی نماند. بقیه اختیاری‌اند.",
   mediaMissing: "برای انتشار، عکس کاور لازم است.",
   unit: "واحد قیمت",
-  rate: "نرخ هر واحد (تومان)",
-  stock: "موجودی",
-  min: "حداقل خرید",
+  rate: "قیمت هر ۱ واحد",
+  stock: "چقدر می‌فروشی",
+  min: "کمترین سفارش",
   minutes: "زمان تحویل تضمینی (دقیقه)",
   minutesHint: "از ۵ دقیقه تا ۱۴۴۰ دقیقه (۲۴ ساعت). اگر در این مدت تحویل ندهی، سفارش برمی‌گردد.",
   region: "ریجن یا سرور",
@@ -76,6 +76,30 @@ export const CURRENCY_LISTING_COPY = {
   rwtFallback:
     "اگر خود بازی این ارز را به‌خاطر خرید و فروش حذف کند، شارژینو بعد از تأیید تحویل آن را برنمی‌گرداند. اگر فروشنده در زمان تضمینی تحویل ندهد، سفارش برمی‌گردد.",
 };
+
+export function currencyUnitName(unit) {
+  const value = typeof unit === "string" ? unit.trim() : "";
+  return value || "واحد";
+}
+
+export function currencyRateLabel(unit) {
+  return `قیمت هر ۱ ${currencyUnitName(unit)}`;
+}
+
+export function currencyPriceStepHint(unit) {
+  const name = currencyUnitName(unit);
+  return `عدد را با «${name}» بنویس، نه دانه. اگر ۱۰ ${name} داری، ۱۰ بگذار. خریدار همان عدد را در قیمت ضرب می‌کند.`;
+}
+
+export function currencyStockHint(unit) {
+  const name = currencyUnitName(unit);
+  return `چند ${name} آماده‌ای بفروشی؟ مثال: ۵۰ یعنی ۵۰ ${name}.`;
+}
+
+export function currencyMinHint(unit) {
+  const name = currencyUnitName(unit);
+  return `خریدار کمتر از این ${name} نمی‌تواند بخرد. معمولاً ۱ کافی است.`;
+}
 
 export const GAME_LISTING_COPY = {
   title: "آگهی بازی",

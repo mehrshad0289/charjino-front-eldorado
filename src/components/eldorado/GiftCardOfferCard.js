@@ -7,6 +7,7 @@ import { catalogRegionLabel } from "../../lib/catalog-region";
 import { formatTomanPrice } from "../../lib/format-toman";
 import CheckoutCouponField from "./CheckoutCouponField";
 import LoadingSpinner from "./LoadingSpinner";
+import { hotjarSuppress } from "@/lib/hotjar";
 import { BoltIcon, ShieldIcon, SupportIcon, TrustRow } from "./TrustRows";
 
 /* Gift-card offer sidebar: live Eldorado gift shop (product img + amount
@@ -169,6 +170,7 @@ export default function GiftCardOfferCard({
                     value={buyerValues?.[name] || ""}
                     onChange={(event) => onBuyerFieldChange?.(name, event.target.value)}
                     className="min-h-10 w-full rounded-md border border-cardborder bg-white px-3 py-2 text-sm text-nav"
+                    {...hotjarSuppress}
                   />
                 </label>
               );

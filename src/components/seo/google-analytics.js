@@ -2,13 +2,10 @@ import Script from "next/script";
 import { Suspense } from "react";
 import { GaPrivacy } from "./ga-privacy";
 import { GA_PRIVACY_BOOT } from "@/lib/ga-privacy-boot";
-
-const GA_ID_PATTERN = /^G-[A-Z0-9]+$/;
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
+import { googleAnalyticsId } from "@/lib/tracking-ids";
 
 export function measurementId() {
-  const id = typeof GA_ID === "string" ? GA_ID.trim() : "";
-  return GA_ID_PATTERN.test(id) ? id : null;
+  return googleAnalyticsId();
 }
 
 export function GoogleAnalytics() {

@@ -1,14 +1,43 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import HeaderBar from "./HeaderBar";
 
+function isLoginPath(pathname) {
+  return pathname === "/login" || Boolean(pathname?.startsWith("/login/"));
+}
+
 function hideShopHeader(pathname) {
   if (!pathname) return false;
-  if (pathname === "/login" || pathname.startsWith("/login/")) return true;
+  if (isLoginPath(pathname)) return true;
   if (pathname === "/checkout" || pathname.startsWith("/checkout/")) return true;
   if (pathname === "/blog" || pathname.startsWith("/blog/")) return true;
+  if (pathname === "/support" || pathname.startsWith("/support/")) return true;
   return false;
+}
+
+function unlockLoginScroll() {
+  const html = document.documentElement;
+  html.classList.remove("login-lock");
+  html.style.removeProperty("overflow");
+  html.style.removeProperty("height");
+  document.body.style.removeProperty("overflow");
+  document.body.style.removeProperty("height");
+}
+
+function LoginScrollLock() {
+  const pathname = usePathname();
+  const locked = isLoginPath(pathname);
+
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.toggle("login-lock", locked);
+    if (!locked) unlockLoginScroll();
+    return () => unlockLoginScroll();
+  }, [locked]);
+
+  return null;
 }
 
 /* Sibling of the page slot (not a wrapper) so Cache Components Activity
@@ -16,6 +45,10 @@ function hideShopHeader(pathname) {
    dashboard switches. */
 export default function ShopChrome() {
   const pathname = usePathname();
-  if (hideShopHeader(pathname)) return null;
-  return <HeaderBar />;
+  return (
+    <>
+      <LoginScrollLock />
+      {hideShopHeader(pathname) ? null : <HeaderBar />}
+    </>
+  );
 }

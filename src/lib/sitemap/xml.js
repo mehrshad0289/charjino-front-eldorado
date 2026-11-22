@@ -21,6 +21,19 @@ function isSitemapIndexableLoc(loc) {
     const url = new URL(loc);
     if (url.search) return false;
     const path = url.pathname.replace(/\/+$/, "") || "/";
+    const segments = path.split("/").filter(Boolean);
+    let catalogHandle = segments[1] || "";
+    try {
+      catalogHandle = decodeURIComponent(catalogHandle);
+    } catch {
+      /* keep encoded */
+    }
+    if (segments[0] === "catalog" && segments.length === 2 && /^\d+$/.test(catalogHandle)) {
+      return false;
+    }
+    if (segments.includes("l") && segments.some((part) => /^\d+$/.test(part))) {
+      return false;
+    }
     if (
       path.startsWith("/dashboard") ||
       path.startsWith("/login") ||

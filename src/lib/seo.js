@@ -57,12 +57,25 @@ function indexRobots() {
   };
 }
 
+function robotsFor({ noIndex, follow }) {
+  if (!noIndex) return indexRobots();
+  if (follow === true) {
+    return {
+      index: false,
+      follow: true,
+      googleBot: { index: false, follow: true, noimageindex: true },
+    };
+  }
+  return noIndexRobots();
+}
+
 export function buildMetadata({
   title,
   description = DEFAULT_DESCRIPTION,
   path = "/",
   image,
   noIndex = false,
+  follow,
 } = {}) {
   const canonical = absoluteUrl(path);
   const pageTitle = title || APP_NAME;
@@ -76,7 +89,7 @@ export function buildMetadata({
     description,
     applicationName: APP_NAME,
     alternates: { canonical },
-    robots: noIndex ? noIndexRobots() : indexRobots(),
+    robots: robotsFor({ noIndex, follow }),
     openGraph: {
       type: "website",
       locale: SITE_OG_LOCALE,
@@ -124,5 +137,18 @@ export function noIndexMetadata({ title, description } = {}) {
     title: title || APP_NAME,
     description: description || DEFAULT_DESCRIPTION,
     noIndex: true,
+  });
+}
+
+const NOT_FOUND_TITLE = "صفحه پیدا نشد | شارژینو";
+const NOT_FOUND_DESCRIPTION =
+  "این مسیر در شارژینو پیدا نشد. از خانه، فروشگاه یا دسته‌ها شارژ بازی و گیفت کارت را ادامه بده.";
+
+export function notFoundMetadata({ title, description } = {}) {
+  return buildMetadata({
+    title: title || NOT_FOUND_TITLE,
+    description: description || NOT_FOUND_DESCRIPTION,
+    noIndex: true,
+    follow: true,
   });
 }

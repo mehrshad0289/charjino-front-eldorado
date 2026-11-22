@@ -1,4 +1,4 @@
-const BLOCKED_PREFIXES = ["/login", "/dashboard", "/checkout", "/payments", "/orders", "/verify"];
+const BLOCKED_PREFIXES = ["/login", "/dashboard", "/checkout", "/payments", "/orders", "/verify", "/sell"];
 
 export function hotjarPathOnly(pathname) {
   const base = String(pathname || "").split("?")[0]?.split("#")[0]?.trim();

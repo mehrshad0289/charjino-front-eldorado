@@ -11,10 +11,10 @@
 export const BLOG_BG_ART = "https://www.eldorado.gg/blog/wp-content/uploads/2025/02/bg-single.png";
 
 export const BLOG_SHARE_BTNS = [
-  { label: "Share in Claude", icon: `https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F646456ce883dbc82837cf78cc4cfd7f3233c4ef4.svg?generation=1793791941306463&alt=media` },
-  { label: "Share in ChatGPT", icon: `https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F8a1bfae54665e7f6af4d96a6a880f529272f816b.svg?generation=1793791941373859&alt=media` },
-  { label: "Share in X", icon: `https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F1fd03d262ae76790a206094714b48cc1f2dd49e7.svg?generation=1793791941334461&alt=media` },
-  { label: "Share in LinkedIn", icon: `https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F7624291345b48a7c80aa78bb2bb663b2b92dcd62.svg?generation=1793791941326528&alt=media` },
+  { label: "Share in Claude", icon: "/icons/blog/cloude.svg" },
+  { label: "Share in ChatGPT", icon: "/icons/blog/gbt.svg" },
+  { label: "Share in X", icon: "/icons/blog/x.svg" },
+  { label: "Share in LinkedIn", icon: "/icons/blog/linkdin.svg" },
 ];
 
 export const BLOG_ARTICLE_PAGES = [

@@ -19,7 +19,7 @@ import {
 } from "./data/giftShopCopy";
 import RecordRecentView from "./RecordRecentView";
 import JsonLd from "../seo/json-ld";
-import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd } from "../../lib/json-ld";
+import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
 import {
   activeHubTabKey,
   bannerTabsFromHub,

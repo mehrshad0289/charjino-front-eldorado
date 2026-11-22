@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { SITEMAP_CACHE_CONTROL } from "@/lib/sitemap/config";
-import { listSitemapIds, sitemapXmlForId } from "@/lib/sitemap/engine";
+import { sitemapXmlForId } from "@/lib/sitemap/engine";
 import { parseSitemapFileId, sitemapFileId } from "@/lib/sitemap/ids";
 
 export const instant = false;
@@ -14,10 +14,6 @@ export async function GET(_request, context) {
     return new Response("Not Found", { status: 404 });
   }
   const id = sitemapFileId(parsed.kind, parsed.chunk);
-  const ids = await listSitemapIds();
-  if (!ids.includes(id) && parsed.kind !== "pages") {
-    return new Response("Not Found", { status: 404 });
-  }
   try {
     const xml = await sitemapXmlForId(id);
     return new Response(xml, {

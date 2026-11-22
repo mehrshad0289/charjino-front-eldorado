@@ -2,17 +2,13 @@ import DashboardPageHeader from "../../../components/eldorado/DashboardPageHeade
 import DashboardLoyalty from "../../../components/eldorado/DashboardLoyalty";
 import { FA } from "../../../components/eldorado/data/faCopy";
 
-/* Dashboard page /dashboard/loyalty (own .make capture, 1920-only,
-   decoded 2026-11-04, session 16): logged-in frame + dashboard shell with
-   sidebar active row "Loyalty"; page header "Eldorado Loyalty" (star icon,
-   no action button); amber streak banner + white points card, 2-col
-   achievements grid (3 cards) and the Dedication background-image card —
-   see DashboardLoyalty.js for the section-by-section notes. Footer + chat
-   bubble reuse the shared components. */
+/* Dashboard page /dashboard/loyalty — طرح جاری کپچر ۱۴۴۰/۳۹۰
+   (ui ux/loyalty/www_eldorado_gg_dashboard_loyalty_1440w_390w_default.make)
+   به‌علاوه بنر زنده background-stroke.png لوکال. */
 
 export const metadata = {
-  title: "Dashboard Loyalty - Eldorado",
-  description: "Collect loyalty points and unlock rewards on Eldorado.",
+  title: "باشگاه مشتریان | شارژینو",
+  description: "امتیاز باشگاه مشتریان شارژینو را جمع کنید و اعتبار فروشگاه بگیرید.",
 };
 
 export default function DashboardLoyaltyPage() {

@@ -1,8 +1,5 @@
-import ComingSoonPage, { comingSoonMetadata } from "../../../components/eldorado/ComingSoonPage";
+import { redirect } from "next/navigation";
 
-export const instant = false;
-export const metadata = comingSoonMetadata("دریافت مشخصات اکانت");
-
-export default function ReceiveAccountDetailsPage() {
-  return <ComingSoonPage title="دریافت مشخصات اکانت" />;
+export default function ReceiveAccountDetailsRedirect() {
+  redirect("/support/articles/8408991-receive-your-account-details");
 }

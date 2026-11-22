@@ -6,6 +6,7 @@ export const SITEMAP_CACHE_CONTROL = "public, s-maxage=3600, stale-while-revalid
 export const SITEMAP_REVALIDATE_DEBOUNCE_MS = 3000;
 export const LISTING_PER_PAGE = 60;
 export const LISTING_MAX_PAGES = 30;
+export const CATALOG_PER_PAGE = 100;
 
 export function sitemapSecret() {
   return process.env.REVALIDATE_SECRET?.trim() ?? "";

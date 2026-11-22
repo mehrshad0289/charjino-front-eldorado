@@ -1,5 +1,7 @@
 "use client";
 
+import { hotjarSuppress } from "@/lib/hotjar";
+
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
 }

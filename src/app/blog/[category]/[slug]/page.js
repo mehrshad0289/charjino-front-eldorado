@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import BlogHeader from "../../../../components/eldorado/BlogHeader";
 import BlogReadingProgress from "../../../../components/eldorado/BlogReadingProgress";
@@ -19,6 +19,7 @@ import {
   formatBlogDate,
   formatReadingMinutes,
   decodeBlogSlug,
+  isBlogFileParam,
   loadBlogComments,
   loadBlogNav,
   loadBlogPost,
@@ -41,10 +42,13 @@ export async function generateMetadata({ params }) {
   const raw = await params;
   const category = decodeBlogSlug(raw.category);
   const slug = decodeBlogSlug(raw.slug);
+  if (isBlogFileParam(category) || isBlogFileParam(slug)) return {};
   const data = await loadBlogPost(slug);
   const post = data?.post;
-  if (!post || post.category?.slug !== category) return {};
-  const path = blogPostPath(post.category.slug, post.slug);
+  if (!post) return {};
+  const path = blogPostPath(post.category?.slug, post.slug);
+  if (!path) return {};
+  if (post.category?.slug !== category) permanentRedirect(path);
   const image = post.ogImage || post.cover;
   return buildMetadata({
     title: post.metaTitle || post.title,
@@ -60,6 +64,7 @@ export default async function BlogArticlePage({ params }) {
   const raw = await params;
   const category = decodeBlogSlug(raw.category);
   const slug = decodeBlogSlug(raw.slug);
+  if (isBlogFileParam(category) || isBlogFileParam(slug)) notFound();
   const [nav, data, comments] = await Promise.all([
     loadBlogNav(),
     loadBlogPost(slug),
@@ -68,7 +73,7 @@ export default async function BlogArticlePage({ params }) {
   const post = data?.post;
   if (!post) notFound();
   if (post.category?.slug && post.category.slug !== category) {
-    redirect(blogPostPath(post.category.slug, post.slug));
+    permanentRedirect(blogPostPath(post.category.slug, post.slug));
   }
   if (post.category?.slug !== category) notFound();
 

@@ -10,6 +10,8 @@ import ChatBubble from "./ChatBubble";
 import RecordRecentView from "./RecordRecentView";
 import { TOPUP_SHOP_CHROME, topupShopFaq, topupShopSeo } from "./data/giftShopCopy";
 import { SHOP_SUBSCRIPTION_IMAGES } from "./data/shopSubscriptionData";
+import JsonLd from "../seo/json-ld";
+import { shopHubProductJsonLd } from "../../lib/json-ld";
 
 function hubFaq(shop, name) {
   const rows = Array.isArray(shop?.faq) ? shop.faq : [];

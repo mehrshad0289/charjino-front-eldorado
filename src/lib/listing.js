@@ -85,10 +85,18 @@ export function listingShopCategory(offer) {
   return "accounts";
 }
 
+export function listingShopHub(row) {
+  if (row?.offer_type === "ConsoleGame") {
+    return String(row?.attributes?.platform || "").trim();
+  }
+  return String(row?.game_name || "").trim();
+}
+
 export function listingShopHref(row) {
-  const id = row?.id;
-  if (id == null || id === "") return "";
-  return `/shop/${listingShopCategory(row.offer_type)}/l/${encodeURIComponent(String(id))}`;
+  const slug = String(row?.slug || "").trim();
+  const hub = listingShopHub(row);
+  if (!slug || !hub || /^\d+$/.test(slug)) return "";
+  return `/shop/${listingShopCategory(row.offer_type)}/${encodeURIComponent(hub)}/${encodeURIComponent(slug)}`;
 }
 
 export function listingCardHref(row, editBase = "/dashboard/offers/Account") {

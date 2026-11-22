@@ -1,13 +1,12 @@
 import { notFound } from "next/navigation";
 import HelpCenterArticle from "../../../../components/eldorado/HelpCenterArticle";
-import { flattenCollections, getArticle } from "../../../../components/eldorado/data/helpCenterData";
+import { listArticleSlugs } from "../../../../components/eldorado/data/helpIndex";
+import { getArticle } from "../../../../components/eldorado/data/helpContent";
+
+export const instant = false;
 
 export function generateStaticParams() {
-  const slugs = new Set();
-  for (const col of flattenCollections()) {
-    for (const a of col.articles || []) slugs.add(a.slug);
-  }
-  return [...slugs].map((slug) => ({ slug }));
+  return listArticleSlugs().map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }) {

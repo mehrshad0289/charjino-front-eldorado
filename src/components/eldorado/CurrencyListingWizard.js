@@ -5,8 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createListing, deleteListingImage, placeListing, updateListing, uploadListingImage } from "@/actions/market.actions";
 import { CURRENCY_PHOTO_SLOTS, LISTING_SECTIONS, LISTING_TITLE_MIN, listingMediaUrl, listingPriceError, parseToman } from "@/lib/listing";
+import { toFaDigits } from "@/lib/fa-digits";
 import { formatTomanInWords } from "@/lib/price";
-import { CURRENCY_LISTING_COPY, LISTING_COPY } from "./data/listingData";
+import {
+  CURRENCY_LISTING_COPY,
+  LISTING_COPY,
+  currencyMinHint,
+  currencyPriceStepHint,
+  currencyRateLabel,
+  currencyStockHint,
+  currencyUnitName,
+} from "./data/listingData";
 import {
   ListingFieldNote,
   ListingMobileBar,
@@ -32,6 +41,34 @@ function initialPhotos(listing) {
     next[slot.slot] = { file: null, previewUrl: listingMediaUrl(server?.url || ""), server };
   }
   return next;
+}
+
+function UnitCountField({ id, label, hint, value, unit, invalid, onChange }) {
+  return (
+    <label className="text-[14px] font-bold" htmlFor={id}>
+      {label}
+      <div
+        className={`mt-1 flex h-[42px] items-center gap-2 rounded-lg border-2 px-3 ${
+          invalid ? "border-[rgb(232,27,22)] bg-[rgb(255,244,244)]" : "border-[rgb(239,239,241)] bg-[rgb(239,239,241)]"
+        }`}
+      >
+        <input
+          id={id}
+          value={value}
+          inputMode="numeric"
+          aria-invalid={invalid ? "true" : undefined}
+          onChange={(event) => onChange(event.target.value)}
+          className="min-h-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] font-normal text-ink outline-none"
+        />
+        {unit ? <span className="shrink-0 text-[13px] font-normal text-graytext">{unit}</span> : null}
+      </div>
+      {hint ? <span className="mt-1 block text-[13px] font-normal text-graytext">{hint}</span> : null}
+    </label>
+  );
+}
+
+function currencyQtyText(count, unit) {
+  return `${toFaDigits(count)} ${currencyUnitName(unit)}`;
 }
 
 export default function CurrencyListingWizard({
@@ -158,7 +195,9 @@ export default function CurrencyListingWizard({
     if (!delivery) next.delivery = "روش تحویل را انتخاب کن.";
     if (minuteValue < 5 || minuteValue > 1440) next.minutes = CURRENCY_LISTING_COPY.minutesHint;
     if (title.trim().length < LISTING_TITLE_MIN) next.title = "عنوان را کامل‌تر بنویس.";
-    if (!stockReady) next.stock = "موجودی و حداقل خرید باید عدد درست باشند.";
+    if (stockValue < 1) next.stock = `موجودی را با «${currencyUnitName(unit)}» بنویس؛ حداقل ۱.`;
+    else if (minValue < 1) next.min = `کمترین سفارش حداقل ۱ ${currencyUnitName(unit)} است.`;
+    else if (minValue > stockValue) next.min = "کمترین سفارش نمی‌تواند از موجودی بیشتر باشد.";
     if (listingPriceError(price)) next.price = listingPriceError(price);
     if (publish && !photoReady) next.photo = CURRENCY_LISTING_COPY.mediaMissing;
     return next;
@@ -173,6 +212,7 @@ export default function CurrencyListingWizard({
     if (next.title) return { section: "listing-details", fieldId: "listing-title" };
     if (next.photo) return { section: "listing-media", fieldId: "listing-photo-profile" };
     if (next.stock) return { section: "listing-price", fieldId: "listing-stock" };
+    if (next.min) return { section: "listing-price", fieldId: "listing-min" };
     if (next.price) return { section: "listing-price", fieldId: "listing-price" };
     return { section: "listing-details", fieldId: "listing-title" };
   }
@@ -183,7 +223,7 @@ export default function CurrencyListingWizard({
       return [issues.platform, issues.region, issues.delivery, issues.minutes, issues.title].filter(Boolean).join(" · ");
     }
     if (id === "listing-media") return issues.photo || "";
-    if (id === "listing-price") return [issues.stock, issues.price].filter(Boolean).join(" · ");
+    if (id === "listing-price") return [issues.stock, issues.min, issues.price].filter(Boolean).join(" · ");
     return "";
   }
 
@@ -293,7 +333,11 @@ export default function CurrencyListingWizard({
   }
 
   const previewCover = photos.profile?.previewUrl;
-  const rateLabel = unit ? `نرخ هر ${unit} (تومان)` : CURRENCY_LISTING_COPY.rate;
+  const unitName = currencyUnitName(unit);
+  const rateLabel = currencyRateLabel(unit);
+  const priceAmount = Number(parseToman(price) || 0);
+  const sampleQty = stockReady ? minValue : 0;
+  const samplePay = sampleQty > 0 && priceAmount > 0 ? sampleQty * priceAmount : 0;
   const issueList = [...new Set(Object.entries(issues).filter(([key]) => key !== "form").map(([, message]) => message))];
   const saveButtons = (
     <>
@@ -454,40 +498,8 @@ export default function CurrencyListingWizard({
           <ListingFieldNote message={issues.photo} />
         </ListingSection>
 
-        <ListingSection id="listing-price" title={LISTING_COPY.priceStep}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-[14px] font-bold" htmlFor="listing-stock">
-              {CURRENCY_LISTING_COPY.stock}
-              {unit ? ` (${unit})` : ""}
-              <input
-                id="listing-stock"
-                value={stock}
-                inputMode="numeric"
-                aria-invalid={issues.stock ? "true" : undefined}
-                onChange={(event) => {
-                  setStock(event.target.value);
-                  clearIssue("stock");
-                }}
-                className={listingControlClass(Boolean(issues.stock))}
-              />
-            </label>
-            <label className="text-[14px] font-bold" htmlFor="listing-min">
-              {CURRENCY_LISTING_COPY.min}
-              <input
-                id="listing-min"
-                value={minQuantity}
-                inputMode="numeric"
-                aria-invalid={issues.stock ? "true" : undefined}
-                onChange={(event) => {
-                  setMinQuantity(event.target.value);
-                  clearIssue("stock");
-                }}
-                className={listingControlClass(Boolean(issues.stock))}
-              />
-            </label>
-          </div>
-          <ListingFieldNote message={issues.stock} />
-          <div className="mt-4">
+        <ListingSection id="listing-price" title={LISTING_COPY.priceStep} hint={currencyPriceStepHint(unit)}>
+          <div className="flex flex-col gap-4">
             <PriceField
               id="listing-price"
               label={rateLabel}
@@ -499,6 +511,52 @@ export default function CurrencyListingWizard({
                 clearIssue("price");
               }}
             />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <UnitCountField
+                  id="listing-stock"
+                  label={CURRENCY_LISTING_COPY.stock}
+                  hint={currencyStockHint(unit)}
+                  value={stock}
+                  unit={unitName}
+                  invalid={Boolean(issues.stock)}
+                  onChange={(next) => {
+                    setStock(next);
+                    clearIssue("stock");
+                    clearIssue("min");
+                  }}
+                />
+                <ListingFieldNote message={issues.stock} />
+              </div>
+              <div>
+                <UnitCountField
+                  id="listing-min"
+                  label={CURRENCY_LISTING_COPY.min}
+                  hint={currencyMinHint(unit)}
+                  value={minQuantity}
+                  unit={unitName}
+                  invalid={Boolean(issues.min)}
+                  onChange={(next) => {
+                    setMinQuantity(next);
+                    clearIssue("min");
+                    clearIssue("stock");
+                  }}
+                />
+                <ListingFieldNote message={issues.min} />
+              </div>
+            </div>
+            {samplePay > 0 ? (
+              <div className="rounded-lg bg-[rgb(244,244,244)] p-3 text-[14px] leading-[22px]">
+                <p>
+                  هر ۱ {unitName} = <span className="font-bold">{formatTomanInWords(priceAmount)}</span>
+                </p>
+                <p className="mt-1">
+                  اگر خریدار {currencyQtyText(sampleQty, unit)} بخرد، می‌پردازد{" "}
+                  <span className="font-bold">{formatTomanInWords(samplePay)}</span>.
+                </p>
+                <p className="mt-1 text-graytext">سقف فروش تو: {currencyQtyText(stockValue, unit)}.</p>
+              </div>
+            ) : null}
           </div>
           <p className="mt-4 text-[13px] leading-[20px] text-graytext">{game?.rwt_notice || CURRENCY_LISTING_COPY.rwtFallback}</p>
         </ListingSection>
@@ -513,8 +571,8 @@ export default function CurrencyListingWizard({
         cover={previewCover}
         title={title.trim() || "عنوان آگهی"}
         subtitle={game?.game_name_fa || game?.game_name || "بازی انتخاب نشده"}
-        extra={`${game?.delivery_methods?.find((item) => item.value === delivery)?.label || CURRENCY_LISTING_COPY.delivery}${unit ? ` · هر ${unit}` : ""}`}
-        priceLabel={parseToman(price) ? formatTomanInWords(parseToman(price)) : "قیمت"}
+        extra={`${game?.delivery_methods?.find((item) => item.value === delivery)?.label || CURRENCY_LISTING_COPY.delivery}${stockReady ? ` · ${currencyQtyText(stockValue, unit)}` : ""}`}
+        priceLabel={priceAmount ? `${formatTomanInWords(priceAmount)} / ${unitName}` : "قیمت"}
         checks={checks}
         sectionIssueText={sectionIssueText}
         onJump={jump}

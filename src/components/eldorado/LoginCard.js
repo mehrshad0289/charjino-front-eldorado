@@ -10,6 +10,7 @@ import { isIranianMobile } from "@/lib/phone";
 import Logo from "./Logo";
 import LoadingSpinner from "./LoadingSpinner";
 import { FA } from "./data/faCopy";
+import { hotjarSuppress } from "@/lib/hotjar";
 
 const OTP_SECONDS = 120;
 const OTP_LENGTH = 6;
@@ -181,6 +182,12 @@ export default function LoginCard({ nextPath = "/" }) {
       return;
     }
     writeSessionUser(result.user ?? null);
+    if (typeof document !== "undefined") {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      document.documentElement.classList.remove("login-lock");
+    }
     router.refresh();
     router.push(nextPath || "/");
   }
@@ -225,6 +232,7 @@ export default function LoginCard({ nextPath = "/" }) {
                           setError("");
                         }}
                         className={inputClass}
+                        {...hotjarSuppress}
                       />
                     </div>
                     <div className="absolute bottom-0 left-0 right-0">

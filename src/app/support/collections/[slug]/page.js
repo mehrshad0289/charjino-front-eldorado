@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import HelpCenterCollection from "../../../../components/eldorado/HelpCenterCollection";
-import { flattenCollections, getCollection, getParentCollection } from "../../../../components/eldorado/data/helpCenterData";
+import { getCollection, getParentCollection, listCollectionSlugs } from "../../../../components/eldorado/data/helpIndex";
+
+export const instant = false;
 
 export function generateStaticParams() {
-  return flattenCollections().map((c) => ({ slug: c.slug }));
+  return listCollectionSlugs().map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }) {

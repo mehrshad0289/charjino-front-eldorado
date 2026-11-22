@@ -8,14 +8,30 @@ import {
   loadMarketGameCards,
   loadStoreCategory,
 } from "../../../lib/store-engine";
-import { buildMetadata, SHOP_KIND_FA } from "@/lib/seo";
+import JsonLd from "../../../components/seo/json-ld";
+import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/json-ld";
+import { buildMetadata, notFoundMetadata, SHOP_KIND_FA } from "@/lib/seo";
+
+function shopCategoryJsonLd(label, path) {
+  return (
+    <>
+      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, { name: label, path }])} />
+      <JsonLd data={collectionPageJsonLd({ name: label, description: `خرید ${label} از شارژینو.`, path })} />
+    </>
+  );
+}
 
 export const instant = false;
 
 export async function generateMetadata({ params }) {
   const { category } = await params;
   const key = String(category || "").toLowerCase();
-  if (!isStoreCategoryKey(key)) return {};
+  if (!isStoreCategoryKey(key)) {
+    return notFoundMetadata({
+      title: "دسته پیدا نشد | شارژینو",
+      description: "این دسته در شارژینو پیدا نشد. از فروشگاه ادامه بده.",
+    });
+  }
   const row = await loadStoreCategory(key);
   const label = row?.label || SHOP_KIND_FA[key] || "فروشگاه";
   return buildMetadata({
@@ -42,12 +58,20 @@ export default async function ShopCategoryPage({ params }) {
         items.push(card);
       }
       return (
-        <DynamicShopPage activeCategory="Gift cards" title="گیفت کارت" items={items} searchable categoryKey="gift-cards" />
+        <>
+          {shopCategoryJsonLd("گیفت کارت", "/shop/gift-cards")}
+          <DynamicShopPage activeCategory="Gift cards" title="گیفت کارت" items={items} searchable categoryKey="gift-cards" />
+        </>
       );
     }
     if (key === "top-ups") {
       const items = await loadCatalogGroupCards("game-topup");
-      return <DynamicShopPage activeCategory="Top ups" title="شارژ بازی" items={items} searchable categoryKey="top-ups" />;
+      return (
+        <>
+          {shopCategoryJsonLd("شارژ بازی", "/shop/top-ups")}
+          <DynamicShopPage activeCategory="Top ups" title="شارژ بازی" items={items} searchable categoryKey="top-ups" />
+        </>
+      );
     }
     notFound();
   }
@@ -70,13 +94,17 @@ export default async function ShopCategoryPage({ params }) {
     (card) => !boundMarketIds.has(String(card.key)),
   );
   const items = dedupeShopGameCards([...hubCards, ...catalogCards, ...marketCards]);
+  const label = row.label || SHOP_KIND_FA[key] || "فروشگاه";
   return (
-    <DynamicShopPage
-      activeCategory={row.navKey || row.label}
-      title={row.label}
-      items={items}
-      searchable
-      categoryKey={key}
-    />
+    <>
+      {shopCategoryJsonLd(label, `/shop/${key}`)}
+      <DynamicShopPage
+        activeCategory={row.navKey || row.label}
+        title={row.label}
+        items={items}
+        searchable
+        categoryKey={key}
+      />
+    </>
   );
 }

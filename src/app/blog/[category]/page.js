@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import BlogHeader from "../../../components/eldorado/BlogHeader";
 import BlogFeaturedArticle from "../../../components/eldorado/BlogFeaturedArticle";
@@ -7,16 +7,36 @@ import BlogCategoryGrid from "../../../components/eldorado/BlogCategoryGrid";
 import Footer from "../../../components/eldorado/Footer";
 import { BlogBreadChevron } from "../../../components/eldorado/BlogBreadcrumb";
 import JsonLd from "../../../components/seo/json-ld";
-import { blogCategoryPath, decodeBlogSlug, loadBlogCategory, loadBlogNav } from "../../../lib/blog";
+import {
+  blogCategoryPath,
+  canonicalBlogPostPath,
+  decodeBlogSlug,
+  isBlogFileParam,
+  loadBlogCategory,
+  loadBlogNav,
+  loadBlogPost,
+} from "../../../lib/blog";
 import { breadcrumbJsonLd, collectionPageJsonLd } from "../../../lib/json-ld";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, notFoundMetadata } from "@/lib/seo";
 
 export const instant = false;
 
 export async function generateMetadata({ params }) {
   const { category } = await params;
-  const banner = await loadBlogCategory(decodeBlogSlug(category), 0, 1);
-  if (!banner || !banner.category) return {};
+  const slug = decodeBlogSlug(category);
+  if (slug === "sitemap.xml" || isBlogFileParam(slug)) {
+    return notFoundMetadata();
+  }
+  const banner = await loadBlogCategory(slug, 0, 1);
+  if (!banner || !banner.category) {
+    const data = await loadBlogPost(slug);
+    const path = canonicalBlogPostPath(data?.post);
+    if (path) permanentRedirect(path);
+    return notFoundMetadata({
+      title: "مطلب پیدا نشد | شارژینو",
+      description: "این مطلب در بلاگ شارژینو پیدا نشد.",
+    });
+  }
   const seo = banner.seo || {};
   const title = seo.title || `${banner.category.title} | بلاگ شارژینو`;
   return buildMetadata({
@@ -31,12 +51,18 @@ export default async function BlogCategoryPage({ params }) {
   await connection();
   const { category } = await params;
   const slug = decodeBlogSlug(category);
+  if (slug === "sitemap.xml" || isBlogFileParam(slug)) notFound();
   const [nav, banner, rows] = await Promise.all([
     loadBlogNav(),
     loadBlogCategory(slug, 0, 1),
     loadBlogCategory(slug, 1, 8),
   ]);
-  if (!banner || !banner.category) notFound();
+  if (!banner || !banner.category) {
+    const data = await loadBlogPost(slug);
+    const path = canonicalBlogPostPath(data?.post);
+    if (path) permanentRedirect(path);
+    notFound();
+  }
 
   const featuredCard = banner.items[0] || null;
   const title = banner.category.title;

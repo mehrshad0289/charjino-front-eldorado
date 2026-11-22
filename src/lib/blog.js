@@ -29,6 +29,10 @@ export function decodeBlogSlug(value) {
   return current.replace(/[\u200c\u200d]/g, "").trim();
 }
 
+export function isBlogFileParam(value) {
+  return /\.(svg|xml|png|jpe?g|webp|gif|ico|txt|json)$/i.test(decodeBlogSlug(value));
+}
+
 function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -64,6 +68,20 @@ export function blogPostPath(categorySlug, postSlug) {
   const slug = asString(postSlug);
   if (!category || !slug) return "";
   return `/blog/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`;
+}
+
+export function canonicalBlogPostPath(post) {
+  const rec = asRecord(post);
+  return blogPostPath(asString(rec.category?.slug || rec.categorySlug || rec.category_slug), rec.slug);
+}
+
+function redirectedBlogSlug(to) {
+  const raw = asString(to).split("?")[0];
+  if (!raw) return "";
+  const path = raw.replace(/^https?:\/\/[^/]+/i, "");
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] !== "blog" || parts.length < 2) return "";
+  return decodeBlogSlug(parts[parts.length - 1]);
 }
 
 export function formatBlogDate(iso) {
@@ -317,8 +335,10 @@ export const loadBlogCategory = cache(async (slug, offset = 0, perPage = 8) => {
 });
 
 export const loadBlogPost = cache(async (slug) => {
+  const decoded = decodeBlogSlug(slug) || asString(slug);
+  if (!decoded) return null;
   try {
-    const data = await serverFetch(apiPaths.blogPost(decodeBlogSlug(slug) || slug));
+    const data = await serverFetch(apiPaths.blogPost(decoded));
     const rec = asRecord(data);
     const post = asRecord(rec.post);
     if (!asString(post.slug)) return null;
@@ -327,6 +347,11 @@ export const loadBlogPost = cache(async (slug) => {
       related: asArray(rec.related).map(mapBlogCard).filter(Boolean),
     };
   } catch (error) {
+    if (error instanceof ApiError && (error.statusCode === 301 || error.statusCode === 308)) {
+      const nextSlug = redirectedBlogSlug(error.data?.to);
+      if (nextSlug && nextSlug !== decoded) return loadBlogPost(nextSlug);
+      return null;
+    }
     if (error instanceof ApiError && error.statusCode === 404) return null;
     throw error;
   }
