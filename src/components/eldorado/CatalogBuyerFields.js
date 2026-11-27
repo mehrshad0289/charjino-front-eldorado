@@ -34,8 +34,17 @@ function isSelectField(field) {
 
 function fieldInputType(field) {
   const type = String(asRecord(field).type || "text").toLowerCase();
-  if (type === "password") return "password";
-  if (type === "email") return "email";
+  const name = fieldName(field).toLowerCase();
+  if (type === "email" || name === "email") return "email";
+  if (
+    type === "password" ||
+    name === "password" ||
+    name === "account_password" ||
+    name === "otp" ||
+    name === "pin"
+  ) {
+    return "password";
+  }
   return "text";
 }
 
@@ -46,7 +55,10 @@ function isSecretField(field) {
     type === "password" ||
     type === "email" ||
     name === "email" ||
+    name === "password" ||
     name === "account_password" ||
+    name === "otp" ||
+    name === "pin" ||
     name === "backup_code" ||
     name === "ea_id" ||
     name === "psn_id"

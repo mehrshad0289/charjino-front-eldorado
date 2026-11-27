@@ -4,8 +4,9 @@ import { getSessionUser } from "@/actions/auth.actions";
 import { getCurrencyOfferGames, getSellerListing, getSellerMe } from "@/actions/market.actions";
 import DashboardPageHeader from "../../../../../components/eldorado/DashboardPageHeader";
 import CurrencyListingWizard from "../../../../../components/eldorado/CurrencyListingWizard";
+import { ListingRejectionAlert } from "../../../../../components/eldorado/ListingWizardChrome";
 import { CURRENCY_LISTING_COPY, LISTING_COPY } from "../../../../../components/eldorado/data/listingData";
-import { listingSellGate, listingStatusMeta, SELL_VERIFY_PATH } from "@/lib/listing";
+import { listingSellGate, listingSellerCanEdit, listingStatusMeta, SELL_VERIFY_PATH } from "@/lib/listing";
 import { formatTomanInWords } from "@/lib/price";
 
 export const instant = false;
@@ -27,7 +28,7 @@ export default async function EditCurrencyOfferPage({ params }) {
   if (!listing.ok || !listing.data || listing.data.offer_type !== "Currency") notFound();
 
   const row = listing.data;
-  const editable = row.status === "draft";
+  const editable = listingSellerCanEdit(row.status);
   const status = listingStatusMeta(row.status);
   const unit = row.price_unit_label ? ` / ${row.price_unit_label}` : "";
   const gate = listingSellGate(seller);
@@ -41,6 +42,8 @@ export default async function EditCurrencyOfferPage({ params }) {
       />
       <div className="mt-1 w-full px-6 pb-[50px]">
             {editable ? (
+              <>
+              <ListingRejectionAlert reason={row.rejection_reason} />
               <CurrencyListingWizard
                 games={games.ok ? games.items : []}
                 listing={row}
@@ -48,6 +51,7 @@ export default async function EditCurrencyOfferPage({ params }) {
                 gateHref={gate.href || SELL_VERIFY_PATH}
                 gateLabel={gate.label}
               />
+              </>
             ) : (
               <div className="rounded-xl bg-white p-6">
                 <span className="inline-flex rounded-lg px-3 py-1 text-[13px] font-bold text-white" style={{ backgroundColor: status.bg }}>

@@ -1,0 +1,62 @@
+import {
+  giftHubPlatform,
+  loadHubByMarketGame,
+  loadProductHub,
+  normalizeGiftPlatform,
+  tabForStoreCategory,
+} from "./gift-card-shop";
+import { resolveMarketGame } from "./store-engine";
+
+export const MARKET_SHOP_CATEGORIES = ["accounts", "items", "currency", "boosting"];
+
+function asString(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function shopHubPath(category, hub) {
+  const key = asString(category).toLowerCase();
+  const raw = asString(hub);
+  if (!key || !raw) return "";
+  return `/shop/${key}/${encodeURIComponent(raw)}`;
+}
+
+export function sameShopPath(left, right) {
+  const a = decodeURIComponent(asString(left).split("?")[0]);
+  const b = decodeURIComponent(asString(right).split("?")[0]);
+  return Boolean(a) && a === b;
+}
+
+function tabHref(hub, categoryKey) {
+  const key = asString(categoryKey).toLowerCase();
+  const href = asString(tabForStoreCategory(hub, key)?.href).split("?")[0];
+  return href.startsWith(`/shop/${key}/`) ? href : "";
+}
+
+export async function canonicalShopHubPath(category, hub) {
+  const key = asString(category).toLowerCase();
+  const raw = asString(hub);
+  if (!MARKET_SHOP_CATEGORIES.includes(key) || !raw) return "";
+
+  const fromHub = tabHref(
+    await loadProductHub(giftHubPlatform(raw) || normalizeGiftPlatform(raw) || raw),
+    key,
+  );
+  if (fromHub) return fromHub;
+
+  const game = await resolveMarketGame(key, raw);
+  const source = game?.id != null ? String(game.id) : raw;
+  return tabHref(await loadHubByMarketGame(source, game?.game_name || raw), key);
+}
+
+export async function canonicalMarketGamePath(id) {
+  const source = asString(id);
+  if (!source) return "";
+  const hub = await loadHubByMarketGame(source);
+  return (
+    tabHref(hub, "accounts") ||
+    tabHref(hub, "items") ||
+    tabHref(hub, "currency") ||
+    tabHref(hub, "boosting") ||
+    ""
+  );
+}

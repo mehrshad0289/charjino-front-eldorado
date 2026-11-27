@@ -532,7 +532,16 @@ function normalizeTopupUnit(value) {
   return raw.replace(/\s+/g, "");
 }
 
+function skuHasLoginFields(fields) {
+  if (!Array.isArray(fields)) return false;
+  return fields.some((field) => {
+    const name = asString(field?.name).toLowerCase();
+    return name === "email" || name === "password" || name === "account_password";
+  });
+}
+
 function packDedupeKey(row) {
+  if (row.loginPack) return `login:${row.skuId || row.key}`;
   const n = row.sort;
   const device = asString(row.region).toLowerCase();
   if (Number.isFinite(n) && n !== Number.MAX_SAFE_INTEGER) {
@@ -1012,9 +1021,13 @@ export async function loadTopupShop(platform) {
       const split = splitTopupDenomination(title, unit);
       const original = Number(sku.originalPrice);
       const sale = discountLabel(price, original);
+      const skuFields = Array.isArray(sku.inputFields) && sku.inputFields.length ? sku.inputFields : null;
+      const loginPack = skuHasLoginFields(skuFields);
       amounts.push({
         key: `${handle}:${sku.id || name}`,
         skuId: sku.id || null,
+        buyerFields: skuFields,
+        loginPack,
         label: split.label,
         sub: split.sub,
         from: formatTomanPrice(price),

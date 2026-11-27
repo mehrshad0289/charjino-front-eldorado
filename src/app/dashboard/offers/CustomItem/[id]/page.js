@@ -4,8 +4,9 @@ import { getSessionUser } from "@/actions/auth.actions";
 import { getItemOfferGames, getSellerListing, getSellerMe } from "@/actions/market.actions";
 import DashboardPageHeader from "../../../../../components/eldorado/DashboardPageHeader";
 import ItemListingWizard from "../../../../../components/eldorado/ItemListingWizard";
+import { ListingRejectionAlert } from "../../../../../components/eldorado/ListingWizardChrome";
 import { ITEM_LISTING_COPY, LISTING_COPY } from "../../../../../components/eldorado/data/listingData";
-import { listingSellGate, listingStatusMeta, SELL_VERIFY_PATH } from "@/lib/listing";
+import { listingSellGate, listingSellerCanEdit, listingStatusMeta, SELL_VERIFY_PATH } from "@/lib/listing";
 import { formatTomanInWords } from "@/lib/price";
 
 export const instant = false;
@@ -27,7 +28,7 @@ export default async function EditItemOfferPage({ params }) {
   if (!listing.ok || !listing.data || listing.data.offer_type !== "CustomItem") notFound();
 
   const row = listing.data;
-  const editable = row.status === "draft";
+  const editable = listingSellerCanEdit(row.status);
   const status = listingStatusMeta(row.status);
   const gate = listingSellGate(seller);
 
@@ -40,6 +41,8 @@ export default async function EditItemOfferPage({ params }) {
       />
       <div className="mt-1 w-full px-6 pb-[50px]">
             {editable ? (
+              <>
+              <ListingRejectionAlert reason={row.rejection_reason} />
               <ItemListingWizard
                 games={games.ok ? games.items : []}
                 listing={row}
@@ -47,6 +50,7 @@ export default async function EditItemOfferPage({ params }) {
                 gateHref={gate.href || SELL_VERIFY_PATH}
                 gateLabel={gate.label}
               />
+              </>
             ) : (
               <div className="rounded-xl bg-white p-6">
                 <span className="inline-flex rounded-lg px-3 py-1 text-[13px] font-bold text-white" style={{ backgroundColor: status.bg }}>

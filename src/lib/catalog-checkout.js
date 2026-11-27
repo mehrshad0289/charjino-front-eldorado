@@ -5,7 +5,7 @@ import { safeNextPath } from "./safe-path";
 
 const STORAGE_PREFIX = "charjino.catalogCheckout.";
 const SKIP_REQUIREMENT = new Set(["instantuseack", "instant_use_ack", "id_ack", "idack"]);
-const SECRET_REQUIREMENT = new Set(["account_password", "backup_code"]);
+const SECRET_REQUIREMENT = new Set(["account_password", "backup_code", "password", "otp", "pin"]);
 const DEVICE_FIELD = new Set(["gamedevice", "game_device"]);
 
 function asRecord(value) {
@@ -72,7 +72,7 @@ export function catalogRequirements(fields, extras = {}) {
   for (const [rawKey, rawValue] of Object.entries(asRecord(fields))) {
     const key = String(rawKey || "").trim();
     if (!key || SKIP_REQUIREMENT.has(key.toLowerCase())) continue;
-    const text = SECRET_REQUIREMENT.has(key) ? String(rawValue ?? "") : String(rawValue ?? "").trim();
+    const text = SECRET_REQUIREMENT.has(key.toLowerCase()) ? String(rawValue ?? "") : String(rawValue ?? "").trim();
     if (text === "") continue;
     out[key] = text;
   }

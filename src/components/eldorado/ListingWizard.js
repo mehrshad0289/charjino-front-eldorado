@@ -34,6 +34,7 @@ import PriceField from "./PriceField";
 import { LISTING_COPY } from "./data/listingData";
 import LoadingSpinner from "./LoadingSpinner";
 import EldSelect from "./EldSelect";
+import OfferPlatformField, { offerPlatformReady } from "./OfferPlatformField";
 import { OFFER_PLATFORM_KEY, offerPlatformSelectOptions } from "@/lib/offer-platforms";
 
 const inputClass =
@@ -131,7 +132,10 @@ export default function ListingWizard({
   const [issues, setIssues] = useState({});
   const [listingId, setListingId] = useState(listing?.id || "");
 
-  const fields = fieldsForGame(schemaFields, custom).filter((field) => schemaFieldVisible(field, attributes));
+  const selectedGame = games.find((row) => row.game_name === gameName);
+  const fields = fieldsForGame(schemaFields, custom)
+    .filter((field) => field.key !== OFFER_PLATFORM_KEY)
+    .filter((field) => schemaFieldVisible(field, attributes));
   const photoSlots = useMemo(() => listingPhotoSlots(custom ? [] : schemaFields), [custom, schemaFields]);
 
   useEffect(() => {
@@ -161,14 +165,15 @@ export default function ListingWizard({
     return rows.slice(0, 8);
   }, [games, query]);
 
-  const selectedGame = games.find((row) => row.game_name === gameName);
   const photoReady = photoSlots.every((slot) => {
     if (!listingPhotoNeeded(slot, attributes)) return true;
     return Boolean(photos[slot.slot]?.file || photos[slot.slot]?.server);
   });
   const titleReady = title.trim().length >= LISTING_TITLE_MIN;
   const priceReady = !listingPriceError(price);
-  const detailsReady = titleReady && fields.every((field) => !field.required || schemaFieldFilled(field, attributes));
+  const platformReady = !selectedGame || offerPlatformReady(selectedGame.offer_platforms, attributes[OFFER_PLATFORM_KEY]);
+  const detailsReady =
+    titleReady && platformReady && fields.every((field) => !field.required || schemaFieldFilled(field, attributes));
   const checks = [
     { id: "listing-game", label: "بازی", ok: Boolean(gameName.trim()) },
     { id: "listing-details", label: "مشخصات", ok: detailsReady },
@@ -267,6 +272,9 @@ export default function ListingWizard({
     const next = {};
     if (!gameName.trim()) next.game = "بازی را انتخاب کن.";
     if (title.trim().length < LISTING_TITLE_MIN) next.title = "عنوان آگهی را بنویس. حداقل ۵ کاراکتر.";
+    if (selectedGame && !offerPlatformReady(selectedGame.offer_platforms, attributes[OFFER_PLATFORM_KEY])) {
+      next[OFFER_PLATFORM_KEY] = "پلتفرم را انتخاب کن.";
+    }
     for (const field of fields) {
       if (field.required && !schemaFieldFilled(field, attributes)) {
         next[field.key] = field.multiline
@@ -290,6 +298,7 @@ export default function ListingWizard({
   function firstIssueTarget(next) {
     if (next.game) return { section: "listing-game", fieldId: "listing-game-search" };
     if (next.title) return { section: "listing-details", fieldId: "listing-title" };
+    if (next[OFFER_PLATFORM_KEY]) return { section: "listing-details", fieldId: "listing-offer-platform" };
     for (const field of fields) {
       if (next[field.key]) return { section: "listing-details", fieldId: `attr-${field.key}` };
     }
@@ -307,7 +316,7 @@ export default function ListingWizard({
   function sectionIssueText(id) {
     if (id === "listing-game") return issues.game || "";
     if (id === "listing-details") {
-      return [issues.title, ...fields.map((field) => issues[field.key])].filter(Boolean).join(" · ");
+      return [issues.title, issues[OFFER_PLATFORM_KEY], ...fields.map((field) => issues[field.key])].filter(Boolean).join(" · ");
     }
     if (id === "listing-media") {
       return [issues.photo, ...photoSlots.map((slot) => issues[`photo-${slot.slot}`]), issues.video].filter(Boolean).join(" · ");
@@ -506,6 +515,19 @@ export default function ListingWizard({
               />
               <FieldNote message={issues.title} />
             </label>
+            {!custom ? (
+              <OfferPlatformField
+                payload={selectedGame?.offer_platforms}
+                value={attributes[OFFER_PLATFORM_KEY] || ""}
+                invalid={Boolean(issues[OFFER_PLATFORM_KEY])}
+                error={issues[OFFER_PLATFORM_KEY]}
+                disabled={!selectedGame}
+                onChange={(value) => {
+                  setAttributes((current) => ({ ...current, [OFFER_PLATFORM_KEY]: value }));
+                  clearIssue(OFFER_PLATFORM_KEY);
+                }}
+              />
+            ) : null}
             {fields.map((field) =>
               field.multiline ? (
                 <ItemListField

@@ -157,14 +157,19 @@ export default function TopupBuyFlow({
   const coupon = useCheckoutCoupon(selected?.skuId);
   const selectedDevice = devices.find((item) => item.key === device) || null;
   const fallbackFields = selected?.handle ? buyerFieldsByHandle[selected.handle] || [] : [];
-  const buyerFields = fieldsForDevice(selectedDevice, fallbackFields, device || "");
+  const packFields = Array.isArray(selected?.buyerFields) && selected.buyerFields.length ? selected.buyerFields : fallbackFields;
+  const buyerFields = fieldsForDevice(selectedDevice, packFields, device || "");
   const noticeTitle = String(selectedDevice?.noticeTitle || chrome.noticeTitle || "").trim();
   const noticeBody = String(selectedDevice?.noticeBody || chrome.noticeBody || "").trim();
   const hasNotice = Boolean(noticeTitle || noticeBody);
   const hasTop = showDevices || showServers || hasNotice;
 
   function checkoutFields() {
-    const fields = { ...buyerValues };
+    const allowed = new Set(buyerFields.map((field) => String(field?.name || "")).filter(Boolean));
+    const fields = {};
+    for (const [key, value] of Object.entries(buyerValues)) {
+      if (allowed.has(key)) fields[key] = value;
+    }
     if (device) fields.gameDevice = device;
     return fields;
   }

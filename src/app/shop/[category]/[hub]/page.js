@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import AccountOffersBrowser from "../../../../components/eldorado/AccountOffersBrowser";
 import BoostingRequest from "../../../../components/eldorado/BoostingRequest";
 import AccountShopSeo from "../../../../components/eldorado/AccountShopSeo";
@@ -31,6 +32,12 @@ import {
   normalizeGiftPlatform,
   tabForStoreCategory,
 } from "../../../../lib/gift-card-shop";
+import {
+  canonicalShopHubPath,
+  MARKET_SHOP_CATEGORIES,
+  sameShopPath,
+  shopHubPath,
+} from "../../../../lib/shop-hub-canonical";
 import { canonicalTopupHrefKey, topupShopHref } from "../../../../lib/topup-hub";
 import { hrefWithSku, skuIdFromQuery } from "../../../../lib/sku-query";
 import { serverFetch, ApiError } from "../../../../lib/server-fetcher";
@@ -68,26 +75,30 @@ async function loadBoostForm(gameId) {
 }
 
 export async function generateMetadata({ params }) {
+  await connection();
   const { category, hub } = await params;
   const key = String(category || "").toLowerCase();
   if (!isStoreCategoryKey(key)) return {};
   const raw = decodeURIComponent(String(hub || ""));
   const kind = SHOP_KIND_FA[key] || "";
   let name = raw;
-  if (["accounts", "items", "currency", "boosting"].includes(key)) {
+  let path = shopHubPath(key, raw) || `/shop/${key}/${encodeURIComponent(raw)}`;
+  if (MARKET_SHOP_CATEGORIES.includes(key)) {
     const game = await resolveMarketGame(key, raw);
     name = game?.game_name_fa || game?.game_name || raw;
+    path = (await canonicalShopHubPath(key, raw)) || path;
   }
   return buildMetadata({
     title: kind ? `خرید ${kind} ${name} | شارژینو` : `${name} | شارژینو`,
     description: kind
       ? `آگهی‌های ${kind} ${name} در شارژینو. مشخصات و قیمت همان صفحه است.`
       : `صفحه ${name} در شارژینو.`,
-    path: `/shop/${key}/${encodeURIComponent(raw)}`,
+    path,
   });
 }
 
 export default async function ShopHubPage({ params, searchParams }) {
+  await connection();
   const { category, hub } = await params;
   const query = searchParams ? await searchParams : {};
   const initialSkuId = skuIdFromQuery(query.sku);
@@ -95,6 +106,13 @@ export default async function ShopHubPage({ params, searchParams }) {
   const rawHub = normalizeGiftPlatform(hub) || decodeURIComponent(String(hub || ""));
   const hubKey = key === "top-ups" ? canonicalTopupHrefKey(rawHub) || rawHub : rawHub;
   if (!isStoreCategoryKey(key) || !hubKey) notFound();
+  if (MARKET_SHOP_CATEGORIES.includes(key)) {
+    const canonical = await canonicalShopHubPath(key, hubKey);
+    const current = shopHubPath(key, hubKey);
+    if (canonical && current && !sameShopPath(canonical, current)) {
+      permanentRedirect(canonical);
+    }
+  }
   if (key === "top-ups" && hubKey !== rawHub) redirect(hrefWithSku(topupShopHref(hubKey), query.sku));
   if (isPlayStationPlusPlatform(hubKey)) redirect(hrefWithSku("/playstation-plus", query.sku));
   if (isXboxGamePassPlatform(hubKey)) redirect(hrefWithSku("/xbox-game-pass", query.sku));

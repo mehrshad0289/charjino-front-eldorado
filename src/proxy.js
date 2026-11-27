@@ -4,10 +4,12 @@ import {
   AUTH_COOKIE_BASE_OPTIONS,
 } from "@/lib/auth-cookie-options";
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/constants";
+import { getBackendUrl } from "@/lib/env";
 import { needsAccessRefresh } from "@/lib/jwt-exp";
 import { RefreshAuthError, requestNewAccessToken } from "@/lib/request-access-token";
 import { isPublicCachePath, isSitemapPath, PAGE_CACHE_CONTROL } from "@/lib/page-cache";
 import { isIndexableSeoHost, seoHostFromRequest } from "@/lib/seo-host";
+import { absoluteUrl } from "@/lib/site";
 
 function buildRequestHeadersWithAccessToken(request, accessToken) {
   const headers = new Headers(request.headers);
@@ -54,7 +56,40 @@ function next(request, init) {
   return applySeoHeaders(request, NextResponse.next(init));
 }
 
+const NUMERIC_SHOP_HUB = /^\/shop\/(accounts|items|currency|boosting)\/(\d+)$/;
+
+function shopTabHref(hub, category) {
+  const tabs = Array.isArray(hub?.tabs) ? hub.tabs : [];
+  const hit = tabs.find((tab) => String(tab?.storeCategory || "").toLowerCase() === category);
+  const href = String(hit?.href || "").split("?")[0];
+  return href.startsWith(`/shop/${category}/`) ? href : "";
+}
+
+async function redirectNumericShopHub(pathname) {
+  const match = pathname.match(NUMERIC_SHOP_HUB);
+  if (!match) return null;
+  const category = match[1];
+  const gameId = match[2];
+  try {
+    const response = await fetch(`${getBackendUrl()}/catalog/product-hubs/by-market-game/${gameId}`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const dest = shopTabHref(payload?.data, category);
+    if (!dest || dest === pathname) return null;
+    return NextResponse.redirect(absoluteUrl(dest), 308);
+  } catch {
+    return null;
+  }
+}
+
 export async function proxy(request) {
+  const shopRedirect = await redirectNumericShopHub(request.nextUrl.pathname);
+  if (shopRedirect) {
+    return applySeoHeaders(request, shopRedirect);
+  }
+
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   if (!refreshToken) {
     return next(request);

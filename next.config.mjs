@@ -56,6 +56,9 @@ const nextConfig = {
       { source: "/invoices/:number", destination: "/dashboard/orders/purchased/:number", permanent: false },
       { source: "/profile/orders", destination: "/dashboard/orders/purchased", permanent: false },
       { source: "/profile/orders/:number", destination: "/dashboard/orders/purchased/:number", permanent: false },
+      { source: "/market/terms", destination: "/terms-of-service", permanent: true },
+      { source: "/market/buyer-terms", destination: "/terms-of-service", permanent: true },
+      { source: "/market/seller-terms", destination: "/support/articles/8408997-seller-rules", permanent: true },
     ];
   },
   async rewrites() {

@@ -1,7 +1,12 @@
+import { toEnDigits } from "./fa-digits";
+
 export function parseFacetNumber(value) {
   if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  const text = String(value).trim().replace(/,/g, "");
+  const text = toEnDigits(String(value))
+    .trim()
+    .replace(/[\s,\u066C\u2009\u202F\u00A0]/g, "")
+    .replace(/\u066B/g, ".");
   if (!/^-?\d+(\.\d+)?$/.test(text)) return null;
   const next = Number(text);
   return Number.isFinite(next) ? next : null;

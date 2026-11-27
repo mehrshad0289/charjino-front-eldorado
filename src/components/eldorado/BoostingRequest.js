@@ -113,7 +113,17 @@ export default function BoostingRequest({ gameId, gameName, form }) {
 function Field({ field, value, onChange, onFile }) {
   const box = "mt-1 w-full rounded-lg border-2 border-inputgray bg-inputgray px-3 py-2 outline-none focus:border-focusblue focus:bg-white";
   if (field.type === "long_text") return <textarea rows={4} className={box} value={value || ""} onChange={(event) => onChange(event.target.value)} />;
-  if (field.type === "number") return <input inputMode="numeric" className={box} value={value || ""} onChange={(event) => onChange(event.target.value)} />;
+  if (field.type === "number") {
+    return (
+      <input
+        inputMode="numeric"
+        dir="ltr"
+        className={`${box} text-start`}
+        value={value || ""}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
   if (field.type === "select") {
     return (
       <EldSelect
@@ -164,9 +174,23 @@ function Field({ field, value, onChange, onFile }) {
   if (field.type === "range") {
     const range = value || { from: "", to: "" };
     return (
-      <span className="mt-1 flex items-center gap-2">
-        <input className={box} placeholder="از" value={range.from} onChange={(event) => onChange({ ...range, from: event.target.value })} />
-        <input className={box} placeholder="تا" value={range.to} onChange={(event) => onChange({ ...range, to: event.target.value })} />
+      <span className="mt-1 flex items-center gap-2" dir="ltr">
+        <input
+          className={`${box} text-start`}
+          inputMode="numeric"
+          dir="ltr"
+          placeholder="از"
+          value={range.from}
+          onChange={(event) => onChange({ ...range, from: event.target.value })}
+        />
+        <input
+          className={`${box} text-start`}
+          inputMode="numeric"
+          dir="ltr"
+          placeholder="تا"
+          value={range.to}
+          onChange={(event) => onChange({ ...range, to: event.target.value })}
+        />
       </span>
     );
   }

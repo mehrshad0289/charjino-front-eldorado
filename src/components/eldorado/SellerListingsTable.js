@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pauseListing, resumeListing } from "@/actions/market.actions";
-import { listingCardHref, listingMediaUrl, listingStatusMeta } from "@/lib/listing";
+import { listingCardHref, listingMediaUrl, listingSellerCanEdit, listingStatusMeta } from "@/lib/listing";
 import { formatTomanInWords } from "@/lib/price";
 import { LISTING_COPY } from "./data/listingData";
 
@@ -35,7 +35,7 @@ export default function SellerListingsTable({ items = [], editBase = "/dashboard
       <div className="grid grid-cols-1 gap-3 min-[961px]:grid-cols-2">
       {items.map((row) => {
         const status = listingStatusMeta(row.status);
-        const editable = row.status === "draft";
+        const editable = listingSellerCanEdit(row.status);
         const href = listingCardHref(row, editBase);
         return (
           <article

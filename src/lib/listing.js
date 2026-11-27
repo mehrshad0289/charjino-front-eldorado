@@ -78,6 +78,10 @@ export function listingStatusMeta(status) {
   return LISTING_STATUS[status] || { label: status || "نامشخص", bg: "rgb(106, 102, 123)" };
 }
 
+export function listingSellerCanEdit(status) {
+  return status === "draft" || status === "pending_review" || status === "active" || status === "paused";
+}
+
 export function listingShopCategory(offer) {
   if (offer === "CustomItem") return "items";
   if (offer === "Currency") return "currency";

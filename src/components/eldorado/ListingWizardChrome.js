@@ -27,6 +27,15 @@ export function ListingFieldNote({ message }) {
   );
 }
 
+export function ListingRejectionAlert({ reason }) {
+  if (!reason) return null;
+  return (
+    <p className="mb-4 rounded-xl bg-[rgb(255,244,244)] p-3 text-[14px] text-[rgb(232,27,22)]" role="alert">
+      {reason}
+    </p>
+  );
+}
+
 export function ListingSection({ id, title, hint, children }) {
   return (
     <section id={id} className="scroll-mt-36 rounded-xl bg-white p-5" style={{ boxShadow: listingCardShadow }}>

@@ -216,7 +216,12 @@ export async function ShopListingPage({ category, hub, slug }) {
   const title = listing.title || listing.game_name || store.label;
   const game = listing.game_name || store.label;
   const images = imagesOf(listing, title);
-  const video = offer === "Currency" ? "" : mediaUrl(listing.videos?.[0]?.url);
+  const videos =
+    offer === "Currency"
+      ? []
+      : (Array.isArray(listing.videos) ? listing.videos : [])
+          .map((row) => ({ url: mediaUrl(row?.url), mime: row?.mime || "", alt: title }))
+          .filter((row) => row.url);
   const price = listingPrice(listing);
   const attributeRows = rowsOf(listing);
   const seller = listing.seller || {};
@@ -320,7 +325,7 @@ export async function ShopListingPage({ category, hub, slug }) {
         <ProductBreadcrumb backHref={backHref} backLabel="بازگشت به آگهی‌ها" />
         <div className="mx-auto w-full max-w-[1208px] px-0 lg:px-6">
           <div className="flex flex-col lg:hidden">
-            <ProductTitleCard product={{ title, images, video }} />
+            <ProductTitleCard product={{ title, images, videos }} />
             <ProductOfferCard offer={offerCard} />
             <div className="px-4 pb-4 pt-4">
               <ProductProtectCard title="خرید چطور محافظت می‌شود" items={PROTECT} />
@@ -355,7 +360,7 @@ export async function ShopListingPage({ category, hub, slug }) {
 
           <div className="mt-4 hidden gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_444px] lg:items-start">
             <div className="flex min-w-0 flex-col gap-6">
-              <ProductTitleCard product={{ title, images, video }} />
+              <ProductTitleCard product={{ title, images, videos }} />
               <ProductCarousel cards={carousel} allHref={backHref} heading="آگهی‌های مشابه" />
               <ProductDescriptionCard
                 copy={{
