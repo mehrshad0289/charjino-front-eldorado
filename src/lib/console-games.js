@@ -93,7 +93,8 @@ export const CONSOLE_MODELS = {
   ],
 };
 
-const PC_KEY_ALIASES = new Set(["steam", "ea", "epic", "rockstar", "ubisoft", "battlenet", "gog"]);
+export const GAME_KEY_LAUNCHERS = ["steam", "ea", "epic", "rockstar", "ubisoft", "battlenet", "gog"];
+const PC_KEY_ALIASES = new Set(GAME_KEY_LAUNCHERS);
 
 export function consolePlatform(key) {
   return CONSOLE_PLATFORMS.find((row) => row.key === key) || null;

@@ -6,7 +6,8 @@
     "dev": "next dev -p 3003",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "api:types": "npx --yes openapi-typescript ../Backend-charjino/docs/openapi.yaml -o src/types/api.gen.ts"
   },
   "dependencies": {
     "next": "16.4.4",

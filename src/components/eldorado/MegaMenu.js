@@ -141,9 +141,12 @@ export default function MegaMenu({ onClose, categoryKey, fallbackHref = SHOP_ACC
 
   const source = allGames.length > 0 ? allGames : [];
   const search = useMegaSearch(categoryKey, query, source);
+  const physical = categoryKey === "Physical";
   const all = search.rows;
-  const popularRows = query.trim() ? [] : popular.slice(0, 12);
+  const popularRows = physical ? popular : query.trim() ? [] : popular.slice(0, 12);
   const showCategory = search.showCategory;
+  const sectionTitle = physical ? FA.physicalMenuCategories : FA.popularGames;
+  const listTitle = physical ? FA.physicalMenuAll : FA.allGames;
 
   return (
     <div
@@ -155,14 +158,19 @@ export default function MegaMenu({ onClose, categoryKey, fallbackHref = SHOP_ACC
           <div className="w-[63%]">
             <div className="flex flex-col gap-6 bg-white p-6">
               {/* {showPromo ? <ItemsPromo /> : null} */}
-              <GameSection title={FA.popularGames} games={popularRows} fallbackHref={fallbackHref} />
+              <GameSection title={sectionTitle} games={popularRows} fallbackHref={fallbackHref} />
             </div>
           </div>
           <div className="w-[37%]">
             <div className="relative h-full bg-badgebg">
               <div className="absolute inset-x-0 bottom-0 top-6 flex flex-col gap-4 overflow-y-auto pb-2 ps-6 pe-4">
-                <p className="text-[14px] font-bold leading-[19.6px] tracking-[0.14px]">{FA.allGames}</p>
-                <MegaSearchField query={query} onChange={setQuery} onClear={() => setQuery("")} />
+                <p className="text-[14px] font-bold leading-[19.6px] tracking-[0.14px]">{listTitle}</p>
+                <MegaSearchField
+                  query={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery("")}
+                  placeholder={physical ? FA.physicalMenuSearch : undefined}
+                />
                 <div>
                   {categoryKey === "Gift cards" && search.kind === "other" ? <GiftNotSoldBanner /> : null}
                   {search.kind === "empty" ? <GiftMegaEmpty /> : null}

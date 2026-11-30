@@ -10,6 +10,7 @@ import { FA } from "./data/faCopy";
 export default function DynamicShopPage({
   activeCategory,
   title,
+  description = "",
   items = null,
   offers = null,
   searchable = false,

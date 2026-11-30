@@ -1,5 +1,6 @@
 import { isGiftShopProduct, isTopupProduct, storefrontProductHref } from "./gift-card-shop";
 import { pickTopupDisplayName, topupHubKeyFromProduct } from "./topup-hub";
+import { toEnDigits } from "./fa-digits";
 
 export const MEGA_OTHER_VERTICALS = ["Currency", "Accounts", "Top ups", "Items", "Boosting"];
 
@@ -12,7 +13,7 @@ function asString(value) {
 }
 
 function foldMegaText(value) {
-  return asString(value)
+  return toEnDigits(asString(value))
     .toLowerCase()
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
@@ -39,6 +40,7 @@ export function matchesMegaQuery(game, query) {
       rec.tag,
       rec.gameTitle,
       rec.gameTitleFa,
+      rec.searchText,
     ]
       .map(asString)
       .filter(Boolean)
@@ -53,6 +55,21 @@ export function matchesMegaQuery(game, query) {
 
 export function filterMegaGames(games, query) {
   return (Array.isArray(games) ? games : []).filter((game) => matchesMegaQuery(game, query));
+}
+
+export function filterTopupPacks(packs, query) {
+  return (Array.isArray(packs) ? packs : []).filter((row) => {
+    const rec = asRecord(row);
+    return matchesMegaQuery(
+      {
+        name: rec.name || rec.label,
+        nameEn: rec.nameEn,
+        title: [rec.label, rec.sub].map(asString).filter(Boolean).join(" "),
+        searchText: rec.searchText,
+      },
+      query,
+    );
+  });
 }
 
 function megaCardScore(row) {

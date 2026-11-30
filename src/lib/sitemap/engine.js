@@ -12,7 +12,7 @@ import {
 import { listingShopHref } from "../listing";
 import { NAV_VERTICALS, buildNavMegaCached } from "../nav-mega";
 import { serverFetch, ApiError } from "../server-fetcher";
-import { STORE_CATEGORY_KEYS } from "../store-engine";
+import { STORE_CATEGORY_KEYS, hubCardsFromCategory, loadStoreCategory } from "../store-engine";
 import { absoluteUrl } from "../site";
 import {
   CATALOG_PER_PAGE,
@@ -84,6 +84,17 @@ async function buildHubsChunk() {
       }
     } catch {
       /* keep other verticals */
+    }
+  }
+  for (const key of STORE_CATEGORY_KEYS) {
+    try {
+      const row = await loadStoreCategory(key);
+      for (const card of hubCardsFromCategory(row)) {
+        const href = String(card?.href || "").split("?")[0];
+        if (href.startsWith("/")) paths.push(href);
+      }
+    } catch {
+      /* keep other categories */
     }
   }
   const locs = uniqueLocs(paths);
@@ -240,7 +251,13 @@ function catalogProductPath(row) {
     const href = catalogPathFromHref(productHref(handle));
     return catalogLocHasNumericId(href) ? "" : href;
   }
-  if (isGiftShopProduct(rec) || isTopupProduct(rec)) return "";
+  if (isGiftShopProduct(rec)) {
+    if (rec.indexable === false) return "";
+    const href = catalogPathFromHref(storefrontProductHref(rec));
+    if (!href.startsWith("/gift-card/") && href !== "/playstation-plus" && href !== "/xbox-game-pass") return "";
+    return href;
+  }
+  if (isTopupProduct(rec)) return "";
   const href = catalogPathFromHref(storefrontProductHref(rec) || (isPublicCatalogHandle(handle) ? productHref(handle) : ""));
   if (!href.startsWith("/") || isCatalogHubPath(href) || catalogLocHasNumericId(href)) return "";
   if (!isPublicCatalogHandle(handle) && href.startsWith("/catalog/")) return "";

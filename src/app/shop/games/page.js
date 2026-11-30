@@ -5,23 +5,38 @@ import ChatBubble from "../../../components/eldorado/ChatBubble";
 import { FA } from "../../../components/eldorado/data/faCopy";
 import { CONSOLE_PLATFORMS } from "../../../lib/console-games";
 
-import { buildMetadata } from "@/lib/seo";
+import { metadataFromSeo, resolveShopCategorySeo } from "../../../lib/shop-seo";
+import JsonLd from "../../../components/seo/json-ld";
+import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/json-ld";
 
-export const metadata = buildMetadata({
-  title: "بازی — شارژینو",
-  description: "کنسول را انتخاب کنید. دیسک، کارتریج، اکانت و راک آگهی کاربر است. گیفت و اشتراک را شارژینو می‌فروشد.",
-  path: "/shop/games",
-});
+export const instant = false;
 
-export default function GamesShopPage() {
+export async function generateMetadata() {
+  const seo = await resolveShopCategorySeo("games");
+  return metadataFromSeo(
+    seo || {
+      title: "بازی — شارژینو",
+      description: "کنسول را انتخاب کنید. دیسک، کارتریج، اکانت و راک آگهی کاربر است. گیفت و اشتراک را شارژینو می‌فروشد.",
+      path: "/shop/games",
+    },
+  );
+}
+
+export default async function GamesShopPage() {
+  const seo = await resolveShopCategorySeo("games");
+  const title = seo?.h1 || FA.games;
+  const description =
+    seo?.body ||
+    seo?.description ||
+    "کنسول را انتخاب کنید. تب بازی آگهی‌های دیسک، کارتریج، اکانت و راک است. شارژ با آیدی، آیتم و ارز داخل بازی در دستهٔ خودشان می‌مانند.";
   return (
     <div className="min-h-screen bg-page text-ink">
+      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, { name: title, path: "/shop/games" }])} />
+      <JsonLd data={collectionPageJsonLd({ name: title, description, path: "/shop/games" })} />
       <CategoryNav activeCategory="Games" />
       <main className="mx-auto w-full max-w-[1048px] px-4 py-8">
-        <h1 className="text-[30px] font-semibold leading-[36px]">{FA.games}</h1>
-        <p className="mt-2 max-w-[640px] text-[15px] leading-7 text-graytext">
-          کنسول را انتخاب کنید. تب بازی آگهی‌های دیسک، کارتریج، اکانت و راک است. شارژ با آیدی، آیتم و ارز داخل بازی در دستهٔ خودشان می‌مانند.
-        </p>
+        <h1 className="text-[30px] font-semibold leading-[36px]">{title}</h1>
+        <p className="mt-2 max-w-[640px] text-[15px] leading-7 text-graytext">{description}</p>
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {CONSOLE_PLATFORMS.map((console) => (
             <Link

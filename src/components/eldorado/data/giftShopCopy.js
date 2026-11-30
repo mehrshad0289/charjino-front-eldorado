@@ -62,6 +62,99 @@ export const GIFT_SHOP_CHROME = {
   ],
 };
 
+export const GAME_KEY_SHOP_CHROME = {
+  selectAmount: "انتخاب بسته",
+  offerTitle: "کلید بازی",
+  steamGiftTitle: "گیفت استیم",
+  deliveryInstructions: GIFT_SHOP_CHROME.deliveryInstructions,
+  deliveryInstructionsBody:
+    "بعد از خرید، کلید را فوری تحویل می‌گیرید. کد را در استیم یا لانچر رسمی بازی فعال کنید.",
+  steamGiftDeliveryBody:
+    "بعد از خرید، گیفت را فوری تحویل می‌گیرید. لینک یا کد را در استیم باز کنید.",
+  faqTitle: GIFT_SHOP_CHROME.faqTitle,
+  trustTitle: GIFT_SHOP_CHROME.trustTitle,
+  trustSubtitle: GIFT_SHOP_CHROME.trustSubtitle,
+  trustRows: GIFT_SHOP_CHROME.trustRows,
+  processTitle: GIFT_SHOP_CHROME.processTitle,
+  processSteps: [
+    {
+      title: "۱. بسته را انتخاب کنید",
+      text: "نسخه و ریجن را از کارت‌ها بردارید.",
+    },
+    {
+      title: "۲. پرداخت را کامل کنید",
+      text: "روش پرداخت مناسب را انتخاب کنید.",
+    },
+    {
+      title: "۳. کلید آماده است",
+      text: "کد را از سفارش بردارید و بازی را فعال کنید.",
+    },
+  ],
+};
+
+export function catalogKeyShopFaq(name, kind = "gamekey") {
+  const game = name || FA.games;
+  const item = kind === "steam-gift" ? `گیفت استیم ${game}` : `کلید ${game}`;
+  return [
+    {
+      q: `چطور ${item} را فعال کنم؟`,
+      steps: [
+        "بسته را از همین صفحه انتخاب کنید",
+        "پرداخت را کامل کنید",
+        "کد را از سفارش بردارید",
+        "کد را در استیم یا لانچر رسمی بازی وارد کنید",
+      ],
+      intro: "روند ساده است:",
+      after: "اگر مشکلی پیش آمد، با پشتیبانی تماس بگیرید و شماره سفارش را بگویید.",
+    },
+    {
+      q: "ریجن بسته مهم است؟",
+      paragraphs: [
+        "بله. ریجن بسته را با حساب استیم یا لانچر خود یکی کنید. ریجن هر بسته روی همین صفحه مشخص است.",
+      ],
+    },
+    {
+      q: "تحویل چطور است؟",
+      paragraphs: [
+        "تحویل دیجیتال است. بعد از تأیید پرداخت، کد روی سفارش شما قرار می‌گیرد.",
+      ],
+    },
+    {
+      q: "اگر سفارش مشکل داشت چه کنم؟",
+      paragraphs: [
+        "با پشتیبانی تماس بگیرید و شماره سفارش را بگویید تا وضعیت تحویل بررسی شود.",
+      ],
+    },
+  ];
+}
+
+export function catalogKeyShopSeo(name, kind = "gamekey") {
+  const game = name || FA.games;
+  const noun = kind === "steam-gift" ? "گیفت استیم" : "کلید";
+  return {
+    title: `خرید ${noun} ${game}`,
+    blocks: [
+      {
+        p: `خرید ${noun} ${game} با تومان از شارژینو. بسته را از همین صفحه انتخاب کنید؛ بعد از پرداخت، کد روی سفارش شما قرار می‌گیرد.`,
+      },
+      { h2: `${noun} ${game}` },
+      {
+        p: `ریجن بسته را با حساب خود یکی کنید. قیمت‌ها تومان و از کاتالوگ همین صفحه است.`,
+      },
+      { h2: `روش خرید ${noun} ${game}` },
+      {
+        list: [
+          "در همین صفحه بسته و ریجن را انتخاب کنید",
+          "جزئیات پیشنهاد را بخوانید تا همان چیزی را بخرید که می‌خواهید",
+          "دکمهٔ خرید را بزنید و پرداخت را کامل کنید",
+          "پس از تأیید پرداخت، کد روی سفارش شماست",
+          "اگر راهنمایی لازم داشتید، از همان صفحه با پشتیبانی حرف بزنید",
+        ],
+      },
+    ],
+  };
+}
+
 export const GIFT_SHOP_TABS = [
   { key: "Accounts", label: FA.accounts, href: SHOP_ACCOUNTS_HREF },
   { key: "Game Pass", label: FA.gamePass, href: "/xbox-game-pass" },
@@ -239,6 +332,7 @@ export function psPlusSeo() {
 
 export const TOPUP_SHOP_CHROME = {
   amount: "مقدار",
+  searchPack: "جستجوی بسته",
   server: "سرور",
   gameDevice: "گیم دیوایس",
   deliveryTime: GIFT_SHOP_CHROME.deliveryTime,

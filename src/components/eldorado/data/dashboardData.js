@@ -39,6 +39,7 @@ export const DASHBOARD_NAV_GROUPS = [
     label: FA.orders,
     children: [
       { id: "Purchased orders", label: FA.purchasedOrders, href: "/dashboard/orders/purchased" },
+      { id: "Physical orders", label: FA.physicalOrders, href: "/dashboard/orders/physical" },
       { id: "Sold orders", label: FA.soldOrders, href: "/dashboard/orders/sold" },
     ],
   },
@@ -48,9 +49,7 @@ export const DASHBOARD_NAV_GROUPS = [
     label: FA.offers,
     children: [
       { id: "Accounts", label: FA.accounts, href: "/dashboard/offers/Account" },
-      { id: "Top Ups", label: FA.topUps, href: "/dashboard/offers/TopUp" },
       { id: "Items", label: FA.items, href: "/dashboard/offers/CustomItem" },
-      { id: "Gift Cards", label: FA.giftCards, href: "/dashboard/offers/GiftCard" },
       { id: "Currency", label: FA.currency, href: "/dashboard/offers/Currency" },
       { id: "Games", label: FA.games, href: "/dashboard/offers/ConsoleGame" },
     ],
@@ -186,12 +185,16 @@ export const DASHBOARD_FEEDBACK_PAGE = {
   icon: "feedback",
   title: FA.feedback,
   stats: [
-    { icon: "completed", label: "Completed orders", value: "0" },
-    { icon: "positive", label: "Positive feedback", value: "0" },
-    { icon: "negative", label: "Negative feedback", value: "0" },
-    { icon: "score", label: "Feedback score", value: "0%" },
+    { id: "completed", icon: "completed", lines: ["سفارش‌های", "تکمیل‌شده"] },
+    { id: "positive", icon: "positive", lines: ["نظرات", "مثبت"] },
+    { id: "negative", icon: "negative", lines: ["نظرات", "منفی"] },
+    { id: "score", icon: "score", lines: ["امتیاز", "نظرات"] },
   ],
-  filters: ["All", "Positive", "Negative"],
+  filters: [
+    { id: "", label: "همه" },
+    { id: "positive", label: "مثبت", chevron: true },
+    { id: "negative", label: "منفی", chevron: true },
+  ],
   emptyState: {
     image: ILLUSTRATIONS.emptyDragon,
     imageAlt: FA.nothingFound,

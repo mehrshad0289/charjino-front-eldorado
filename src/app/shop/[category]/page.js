@@ -10,13 +10,20 @@ import {
 } from "../../../lib/store-engine";
 import JsonLd from "../../../components/seo/json-ld";
 import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/json-ld";
-import { buildMetadata, notFoundMetadata, SHOP_KIND_FA } from "@/lib/seo";
+import { notFoundMetadata, SHOP_KIND_FA } from "@/lib/seo";
+import { metadataFromSeo, resolveShopCategorySeo } from "../../../lib/shop-seo";
 
-function shopCategoryJsonLd(label, path) {
+function shopCategoryJsonLd(label, path, description) {
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, { name: label, path }])} />
-      <JsonLd data={collectionPageJsonLd({ name: label, description: `خرید ${label} از شارژینو.`, path })} />
+      <JsonLd
+        data={collectionPageJsonLd({
+          name: label,
+          description: description || `خرید ${label} از شارژینو.`,
+          path,
+        })}
+      />
     </>
   );
 }
@@ -32,20 +39,22 @@ export async function generateMetadata({ params }) {
       description: "این دسته در شارژینو پیدا نشد. از فروشگاه ادامه بده.",
     });
   }
-  const row = await loadStoreCategory(key);
-  const label = row?.label || SHOP_KIND_FA[key] || "فروشگاه";
-  return buildMetadata({
-    title: `${label} | شارژینو`,
-    description: `خرید ${label} از شارژینو. آگهی‌ها و محصولات واقعی همین صفحه است.`,
-    path: `/shop/${key}`,
-  });
+  const seo = await resolveShopCategorySeo(key);
+  const label = seo?.h1 || SHOP_KIND_FA[key] || "فروشگاه";
+  return metadataFromSeo(
+    seo || {
+      title: `${label} | شارژینو`,
+      description: `خرید ${label} از شارژینو. آگهی‌ها و محصولات واقعی همین صفحه است.`,
+      path: `/shop/${key}`,
+    },
+  );
 }
 
 export default async function ShopCategoryPage({ params }) {
   const { category } = await params;
   const key = String(category || "").toLowerCase();
   if (!isStoreCategoryKey(key)) notFound();
-  const row = await loadStoreCategory(key);
+  const [row, seo] = await Promise.all([loadStoreCategory(key), resolveShopCategorySeo(key)]);
   if (!row) {
     if (key === "gift-cards") {
       const telegram = await loadCatalogGroupCards("telegram", { gift: true });
@@ -57,19 +66,35 @@ export default async function ShopCategoryPage({ params }) {
         seen.add(card.href);
         items.push(card);
       }
+      const label = seo?.h1 || "گیفت کارت";
       return (
         <>
-          {shopCategoryJsonLd("گیفت کارت", "/shop/gift-cards")}
-          <DynamicShopPage activeCategory="Gift cards" title="گیفت کارت" items={items} searchable categoryKey="gift-cards" />
+          {shopCategoryJsonLd(label, "/shop/gift-cards", seo?.description)}
+          <DynamicShopPage
+            activeCategory="Gift cards"
+            title={label}
+            description={seo?.body || seo?.description || ""}
+            items={items}
+            searchable
+            categoryKey="gift-cards"
+          />
         </>
       );
     }
     if (key === "top-ups") {
       const items = await loadCatalogGroupCards("game-topup");
+      const label = seo?.h1 || "شارژ بازی";
       return (
         <>
-          {shopCategoryJsonLd("شارژ بازی", "/shop/top-ups")}
-          <DynamicShopPage activeCategory="Top ups" title="شارژ بازی" items={items} searchable categoryKey="top-ups" />
+          {shopCategoryJsonLd(label, "/shop/top-ups", seo?.description)}
+          <DynamicShopPage
+            activeCategory="Top ups"
+            title={label}
+            description={seo?.body || seo?.description || ""}
+            items={items}
+            searchable
+            categoryKey="top-ups"
+          />
         </>
       );
     }
@@ -94,13 +119,14 @@ export default async function ShopCategoryPage({ params }) {
     (card) => !boundMarketIds.has(String(card.key)),
   );
   const items = dedupeShopGameCards([...hubCards, ...catalogCards, ...marketCards]);
-  const label = row.label || SHOP_KIND_FA[key] || "فروشگاه";
+  const label = seo?.h1 || row.label || SHOP_KIND_FA[key] || "فروشگاه";
   return (
     <>
-      {shopCategoryJsonLd(label, `/shop/${key}`)}
+      {shopCategoryJsonLd(label, `/shop/${key}`, seo?.description)}
       <DynamicShopPage
         activeCategory={row.navKey || row.label}
-        title={row.label}
+        title={label}
+        description={seo?.body || seo?.description || ""}
         items={items}
         searchable
         categoryKey={key}

@@ -46,6 +46,7 @@ function loadSearch(url) {
 
 export function useMegaSearch(categoryKey, query, localGames) {
   const q = String(query || "").trim();
+  const physical = categoryKey === "Physical";
   const group = VERTICAL_GROUP[categoryKey] || "";
   const ownLabel = VERTICAL_LABELS[categoryKey] || "";
   const local = useMemo(
@@ -56,7 +57,7 @@ export function useMegaSearch(categoryKey, query, localGames) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (q.length < 2) {
+    if (physical || q.length < 2) {
       setRemote({ q, scoped: [], global: [] });
       setPending(false);
       return undefined;
@@ -88,7 +89,17 @@ export function useMegaSearch(categoryKey, query, localGames) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [q, group]);
+  }, [q, group, physical]);
+
+  if (physical) {
+    const rows = q ? filterMegaGames(localGames, q) : Array.isArray(localGames) ? localGames : [];
+    return {
+      kind: q && rows.length === 0 ? "empty" : q ? "match" : "browse",
+      rows,
+      pending: false,
+      showCategory: true,
+    };
+  }
 
   if (!q) {
     return { kind: "browse", rows: Array.isArray(localGames) ? localGames : [], pending: false, showCategory: false };
@@ -167,16 +178,24 @@ function ClearGlyph() {
   );
 }
 
-export function MegaSearchField({ query, onChange, onClear, className = "", inputClassName = "" }) {
+export function MegaSearchField({
+  query,
+  onChange,
+  onClear,
+  className = "",
+  inputClassName = "",
+  placeholder,
+}) {
   const hasQuery = String(query || "").length > 0;
+  const label = placeholder || FA.searchForGame;
   return (
     <div className={`relative ${className}`}>
       <input
         type="text"
         value={query}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={FA.searchForGame}
-        aria-label={FA.searchForGame}
+        placeholder={label}
+        aria-label={label}
         dir="rtl"
         className={
           inputClassName ||

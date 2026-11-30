@@ -445,6 +445,22 @@ export async function loadSellerPublicReviews(sellerId, params = {}) {
   }
 }
 
+export async function loadSellerStats(sellerId) {
+  const id = asString(sellerId);
+  if (!id) return { completed_orders: 0, rating: null, rating_count: 0 };
+  try {
+    const payload = asRecord(await serverFetch(apiPaths.marketSellerStats(id)));
+    return {
+      completed_orders: Number(payload.completed_orders) || 0,
+      rating: payload.rating ?? null,
+      rating_count: Number(payload.rating_count) || 0,
+    };
+  } catch (error) {
+    if (error instanceof ApiError) return { completed_orders: 0, rating: null, rating_count: 0 };
+    throw error;
+  }
+}
+
 export async function loadMarketListing(id) {
   const listingId = String(id || "").trim();
   if (!listingId) return null;

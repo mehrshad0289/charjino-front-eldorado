@@ -1,0 +1,159 @@
+import { connection } from "next/server";
+import CategoryNav from "./CategoryNav";
+import GiftCardBanner from "./GiftCardBanner";
+import GiftCardBuyFlow from "./GiftCardBuyFlow";
+import GiftCardProcessSteps from "./GiftCardProcessSteps";
+import GiftCardFaq from "./GiftCardFaq";
+import GiftCardTrustCard from "./GiftCardTrustCard";
+import GiftCardSeoText from "./GiftCardSeoText";
+import Footer from "./Footer";
+import ChatBubble from "./ChatBubble";
+import ShopNoResults from "./ShopNoResults";
+import RecordRecentView from "./RecordRecentView";
+import { GIFT_CARD_IMAGES } from "./data/giftCardData";
+import {
+  GAME_KEY_SHOP_CHROME,
+  catalogKeyShopFaq,
+  catalogKeyShopSeo,
+} from "./data/giftShopCopy";
+import { FA, SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF } from "./data/faCopy";
+import JsonLd from "../seo/json-ld";
+import {
+  breadcrumbJsonLd,
+  catalogProductJsonLd,
+  faqFromShopItems,
+  faqPageJsonLd,
+  howToJsonLd,
+} from "../../lib/json-ld";
+import { buyGuideFaqItems, buyGuideSeoBlocks } from "../../lib/buy-guide";
+import {
+  activeHubTabKey,
+  bannerTabsFromHub,
+  catalogProductSeoBlocks,
+  loadProductHub,
+  withFallbackHubTab,
+} from "../../lib/gift-card-shop";
+import { catalogKeyHubKey, catalogKeyShopFromProduct } from "../../lib/game-key-shop";
+import { consoleShopKey } from "../../lib/console-games";
+import { headingFromSeoTitle } from "../../lib/shop-seo";
+import { formatTomanPrice, productHref } from "../../lib/format-toman";
+
+export default async function GameKeyShopPage({ product, initialSkuId = null }) {
+  const catalog = catalogKeyShopFromProduct(product);
+  const name = catalog.gameName;
+  const handle = String(product?.handle || "").trim();
+  const path = handle ? productHref(handle) : "";
+  const steamGift = catalog.kind === "steam-gift";
+  const chrome = GAME_KEY_SHOP_CHROME;
+  await connection();
+  const hubKey = catalogKeyHubKey(product);
+  const hub = (await loadProductHub(hubKey)) || (hubKey !== "pc" ? await loadProductHub("pc") : null);
+  const gamesHref = `${SHOP_GAMES_HREF}/${encodeURIComponent(consoleShopKey(catalog.platform) || "pc")}`;
+  const tabs = withFallbackHubTab(bannerTabsFromHub(hub), {
+    key: "games",
+    label: FA.games,
+    href: gamesHref,
+  });
+  const activeTab = activeHubTabKey(tabs, path, steamGift ? "gift-cards" : "games");
+  const guideFaq = buyGuideFaqItems(product?.buyGuide);
+  const faqItems = guideFaq.length ? guideFaq : catalogKeyShopFaq(name, catalog.kind);
+  const productSeo = catalogProductSeoBlocks(product, catalog.seoTitle || `خرید ${name}`);
+  const guideSeo = buyGuideSeoBlocks(product?.buyGuide, productSeo?.title || `خرید ${name}`);
+  const fallbackSeo = catalogKeyShopSeo(name, catalog.kind);
+  const seo = {
+    title:
+      headingFromSeoTitle(catalog.seoTitle) ||
+      headingFromSeoTitle(productSeo?.title) ||
+      headingFromSeoTitle(guideSeo?.title) ||
+      fallbackSeo.title,
+    blocks: productSeo?.blocks?.length
+      ? productSeo.blocks
+      : guideSeo?.blocks?.length
+        ? guideSeo.blocks
+        : fallbackSeo.blocks,
+  };
+  const parent = steamGift
+    ? { name: FA.giftCards, path: SHOP_GIFT_CARDS_HREF }
+    : { name: FA.games, path: SHOP_GAMES_HREF };
+  const icon = catalog.bannerIcon || "";
+  const price = Array.isArray(catalog.amounts) ? catalog.amounts.find((row) => row?.from)?.from || "" : "";
+
+  return (
+    <>
+      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, parent, { name, path }])} />
+      <JsonLd data={catalogProductJsonLd({ product, path, skus: product?.skus })} />
+      <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
+      <JsonLd data={howToJsonLd({ name: chrome.processTitle, steps: chrome.processSteps })} />
+      <CategoryNav activeCategory={steamGift ? "Gift cards" : "Games"} />
+      <RecordRecentView
+        product={product}
+        href={path}
+        price={price || (product?.minPrice ? formatTomanPrice(product.minPrice) : "")}
+      />
+      <main className="relative">
+        <div
+          className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block"
+          aria-hidden="true"
+        >
+          <img
+            alt=""
+            src={GIFT_CARD_IMAGES.heroBackdrop}
+            className="block h-[465px] w-full object-cover"
+            style={{ objectPosition: "50% 15%" }}
+          />
+          <div className="absolute inset-x-0 bottom-0 z-[2] h-[340px] bg-gradient-to-b from-transparent to-page" />
+        </div>
+        <div className="relative z-10">
+          <GiftCardBanner
+            active={activeTab}
+            iconAlt={name}
+            gameName={name}
+            gameIcon={icon}
+            tabs={tabs}
+          />
+          <div className="pt-6 lg:pt-8">
+            <div className="mx-auto w-full max-w-[1208px] px-4 lg:px-6">
+              {catalog.temporarilyUnavailable ? (
+                <p className="mb-6 text-base text-graytext">این کالا فعلاً موجود نیست.</p>
+              ) : null}
+              {catalog.amounts.length ? (
+                <GiftCardBuyFlow
+                  key={handle}
+                  regions={catalog.regions}
+                  amounts={catalog.amounts}
+                  productIcon={icon}
+                  buyerFieldsByHandle={catalog.buyerFieldsByHandle}
+                  initialSkuId={initialSkuId}
+                  initialRegion={catalog.initialRegion}
+                  selectLabel={chrome.selectAmount}
+                  valueLabel=""
+                  offerTitle={steamGift ? chrome.steamGiftTitle : chrome.offerTitle}
+                  deliveryInstructions={chrome.deliveryInstructions}
+                  deliveryInstructionsBody={
+                    steamGift ? chrome.steamGiftDeliveryBody : chrome.deliveryInstructionsBody
+                  }
+                />
+              ) : (
+                <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
+              )}
+            </div>
+            <div className="mx-auto mt-10 flex w-full max-w-[1208px] flex-col gap-10 px-4 lg:mt-16 lg:gap-[128px] lg:px-6">
+              <GiftCardProcessSteps title={chrome.processTitle} steps={chrome.processSteps} />
+            </div>
+            <div className="mx-auto mt-12 w-full max-w-3xl px-4 lg:mt-0 lg:px-3.5">
+              <GiftCardFaq items={faqItems} title={chrome.faqTitle} />
+              <GiftCardTrustCard
+                title={chrome.trustTitle}
+                subtitle={chrome.trustSubtitle}
+                rows={chrome.trustRows}
+              />
+            </div>
+            <GiftCardSeoText title={seo.title} blocks={seo.blocks} />
+          </div>
+        </div>
+      </main>
+      <Footer />
+      <ChatBubble />
+    </>
+  );
+}

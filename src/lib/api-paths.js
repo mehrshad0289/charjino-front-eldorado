@@ -128,6 +128,7 @@ export const apiPaths = {
     const path = `/market/sellers/${encodeURIComponent(sellerId)}/reviews`;
     return qs ? `${path}?${qs}` : path;
   },
+  marketSellerStats: (sellerUserId) => `/market/seller-stats/${encodeURIComponent(sellerUserId)}`,
   marketQuote: (listingId, quantity) => {
     const search = new URLSearchParams();
     search.set("listingId", String(listingId));
@@ -209,6 +210,37 @@ export const apiPaths = {
   blogCommentLike: (id) => `/blog/comments/${encodeURIComponent(id)}/like`,
   blogSitemap: "/blog/sitemap",
   blogCategories: "/blog/categories",
+  physicalCategories: "/physical/categories",
+  physicalCategory: (slug, query = "") =>
+    `/physical/categories/${encodeURIComponent(slug)}${query ? `?${query}` : ""}`,
+  physicalCategoryProducts: (slug, query = "") =>
+    `/physical/categories/${encodeURIComponent(slug)}/products${query ? `?${query}` : ""}`,
+  physicalProducts: (query = "") => `/physical/products${query ? `?${query}` : ""}`,
+  physicalProduct: (slug) => `/physical/products/${encodeURIComponent(slug)}`,
+  physicalProductRelated: (slug) => `/physical/products/${encodeURIComponent(slug)}/related`,
+  physicalProductComments: (slug) => `/physical/products/${encodeURIComponent(slug)}/comments`,
+  physicalCart: "/physical/cart",
+  physicalCartRow: (rowId) => `/physical/cart/${encodeURIComponent(rowId)}`,
+  physicalCartCoupon: "/physical/cart/coupon",
+  physicalCartCheckout: "/physical/cart/checkout",
+  physicalCheckout: "/physical/checkout",
+  physicalOrders: "/physical/orders",
+  physicalOrder: (id) => `/physical/orders/${encodeURIComponent(id)}`,
+  physicalZibalCallback: (params = {}) => {
+    const search = new URLSearchParams();
+    for (const key of ["trackId", "authority", "orderId", "success", "status"]) {
+      const value = params[key];
+      if (value != null && String(value).trim() !== "") search.set(key, String(value).trim());
+    }
+    const qs = search.toString();
+    return qs ? `/physical/payments/zibal/callback?${qs}` : "/physical/payments/zibal/callback";
+  },
+  physicalAddresses: "/physical/addresses",
+  physicalAddress: (id) => `/physical/addresses/${encodeURIComponent(id)}`,
+  physicalProvinces: "/physical/provinces",
+  physicalProvinceCities: (id) => `/physical/provinces/${encodeURIComponent(id)}/cities`,
+  physicalWishlist: "/physical/wishlist",
+  physicalWishlistItem: (slug) => `/physical/wishlist/${encodeURIComponent(slug)}`,
   blogCategory: (slug, params = {}) => {
     const search = new URLSearchParams();
     if (params.page && params.page > 1) search.set("page", String(params.page));

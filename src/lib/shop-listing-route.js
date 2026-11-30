@@ -76,11 +76,13 @@ export async function generateShopListingMetadata({ category, hub, slug }) {
     .trim()
     .slice(0, 160);
   const cover = mediaUrl(listing?.cover_image?.url || listing?.images?.[0]?.url);
+  const gameFa = listing?.game_name_fa || game;
   return buildMetadata({
-    title: game ? `${title} | ${kind} ${game} | شارژینو` : `${title} | شارژینو`,
-    description: description || `خرید ${title}${game ? ` برای ${game}` : ""}. مشخصات، عکس و قیمت در همین صفحه است.`,
+    title: gameFa ? `${title} | ${kind} ${gameFa} | شارژینو` : `${title} | شارژینو`,
+    description: description || `خرید ${title}${gameFa ? ` برای ${gameFa}` : ""}. مشخصات، عکس و قیمت در همین صفحه است.`,
     path,
     image: cover || undefined,
+    noIndex: listing?.status && listing.status !== "active",
   });
 }
 

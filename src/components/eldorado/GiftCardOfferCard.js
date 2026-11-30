@@ -62,6 +62,8 @@ export default function GiftCardOfferCard({
   onBuyerFieldChange,
   coupon = null,
   busy = false,
+  deliveryInstructions = GIFT_SHOP_CHROME.deliveryInstructions,
+  deliveryInstructionsBody = GIFT_SHOP_CHROME.deliveryInstructionsBody,
 }) {
   const heading = selected ? selected.faceLabel || selected.name || selected.label || title : title;
   const icon = selected?.img || productIcon;
@@ -79,16 +81,16 @@ export default function GiftCardOfferCard({
         ) : (
           <span className="block h-7 w-7 shrink-0 rounded-md bg-badgebg" />
         )}
-        <div aria-label="gift-card-offer-title" className="text-base font-bold">
+        <div aria-label="gift-card-offer-title" className="text-base font-bold" dir="auto">
           {heading}
         </div>
       </div>
 
       {selected ? (
         <>
-          <div className="block px-3.5 pt-3 text-sm font-bold md:hidden">{GIFT_SHOP_CHROME.deliveryInstructions}</div>
+          <div className="block px-3.5 pt-3 text-sm font-bold md:hidden">{deliveryInstructions}</div>
           <p className="mb-4 block px-3.5 py-3 text-base text-graytext md:hidden">
-            {GIFT_SHOP_CHROME.deliveryInstructionsBody}
+            {deliveryInstructionsBody}
           </p>
           {region ? (
             <div className="flex justify-between px-3.5 py-2.5 md:px-6 md:py-3">
@@ -194,7 +196,7 @@ export default function GiftCardOfferCard({
           type="button"
           aria-label={buyLabel}
           data-sku-id={selected?.skuId || undefined}
-          disabled={busy}
+          disabled={busy || selected?.orderable === false || !selected?.skuId}
           className={`${buyClassName} disabled:opacity-60`}
           onClick={() => onBuy?.()}
         >

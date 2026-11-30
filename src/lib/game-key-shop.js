@@ -1,5 +1,6 @@
 import { serverFetch, ApiError } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
+import { catalogNeedsIdAck } from "./catalog-checkout";
 import { formatTomanPrice, productHref } from "./format-toman";
 import { preferFaTitle } from "./catalog-region";
 import {
@@ -8,7 +9,12 @@ import {
   consolePlatform,
   consoleShopKey,
 } from "./console-games";
-import { loadProductHub, tabForStoreCategory } from "./gift-card-shop";
+import {
+  isGameKeyProduct,
+  isSteamGiftsProduct,
+  loadProductHub,
+  tabForStoreCategory,
+} from "./gift-card-shop";
 import { hubCardsFromCategory, loadStoreCategory } from "./store-engine";
 
 export { GAME_KEY_LAUNCHERS };
@@ -22,6 +28,88 @@ function asRecord(value) {
 
 function asString(value) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function stripRegion(title) {
+  return asString(title).replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
+export function isCatalogKeyProduct(product) {
+  return isGameKeyProduct(product) || isSteamGiftsProduct(product);
+}
+
+export function catalogKeyHubKey(product) {
+  const rec = asRecord(product);
+  const platform = asString(rec.platform).toLowerCase();
+  if (isGameKeyLauncher(platform) || consolePlatform(platform)) return platform;
+  return consoleShopKey(platform) || "pc";
+}
+
+export function catalogKeyShopFromProduct(product) {
+  const rec = asRecord(product);
+  const handle = asString(rec.handle);
+  const gameName =
+    stripRegion(preferFaTitle(rec)) || stripRegion(rec.title) || stripRegion(rec.titleEn) || handle;
+  const thumbnail = asString(rec.thumbnail) || asString(rec.imageUrl) || asString(rec.image);
+  const skus = Array.isArray(rec.skus) ? rec.skus : [];
+  const regions = [];
+  const seenRegion = new Set();
+  const amounts = [];
+  const orderable = rec.isOrderable !== false && rec.available !== false && !rec.temporarilyUnavailable;
+
+  for (const raw of skus) {
+    const sku = asRecord(raw);
+    const price = Number(sku.price);
+    const name = asString(sku.name) || asString(sku.nameEn);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const region = asString(sku.region) || asString(rec.region);
+    if (region && !seenRegion.has(region)) {
+      seenRegion.add(region);
+      regions.push(region);
+    }
+    const face = sku.face && typeof sku.face === "object" ? sku.face : null;
+    amounts.push({
+      key: `${handle}:${sku.id || name}`,
+      skuId: sku.id || null,
+      priceToman: price,
+      orderable,
+      label: name || gameName,
+      faceLabel: asString(face?.label),
+      usdLabel: asString(face?.usdLabel),
+      faceCurrency: asString(face?.currency),
+      faceApproximate: face?.approximate === true,
+      from: formatTomanPrice(price),
+      img: thumbnail,
+      region,
+      href: null,
+      handle,
+      name,
+      instantUse: rec.instantUse === true,
+      needsIdAck: catalogNeedsIdAck(rec),
+    });
+  }
+
+  regions.sort((a, b) => a.localeCompare(b, "fa"));
+
+  return {
+    gameName,
+    bannerIcon: thumbnail,
+    regions,
+    amounts,
+    buyerFieldsByHandle: handle
+      ? { [handle]: Array.isArray(rec.inputFields) ? rec.inputFields : [] }
+      : {},
+    heroProduct: rec,
+    subtitle: asString(rec.subtitle) || asString(rec.shortDescription),
+    seoTitle: asString(rec.seoTitle),
+    seoDescription: asString(rec.seoDescription),
+    description: asString(rec.description),
+    indexable: rec.indexable !== false,
+    initialRegion: asString(rec.region) || regions[0] || "",
+    platform: asString(rec.platform),
+    temporarilyUnavailable: rec.temporarilyUnavailable === true,
+    kind: isSteamGiftsProduct(rec) ? "steam-gift" : "gamekey",
+  };
 }
 
 export function isGameKeyLauncher(value) {

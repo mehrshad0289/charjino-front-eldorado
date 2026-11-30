@@ -21,7 +21,11 @@ import { apiPaths } from "../../../../lib/api-paths";
 import { formatTomanPrice, productHref } from "../../../../lib/format-toman";
 import { preferFaTitle } from "../../../../lib/catalog-region";
 import { listingToOffer, loadPlatformListings } from "../../../../lib/store-engine";
-import { buildMetadata } from "@/lib/seo";
+import { metadataFromSeo, resolveShopHubSeo } from "../../../../lib/shop-seo";
+import JsonLd from "../../../../components/seo/json-ld";
+import { breadcrumbJsonLd, collectionPageJsonLd } from "../../../../lib/json-ld";
+import ShopHubSeo from "../../../../components/eldorado/ShopHubSeo";
+import { toFaDigits } from "../../../../lib/fa-digits";
 
 export const instant = false;
 
@@ -29,9 +33,11 @@ export async function generateMetadata({ params }) {
   const { platform } = await params;
   const key = consoleShopKey(platform);
   const row = consolePlatform(key);
-  return buildMetadata({
-    title: row ? `${row.title} — بازی — شارژینو` : "بازی — شارژینو",
-    description: row?.text || "خرید بازی کنسول از آگهی‌های شارژینو.",
+  const seo = await resolveShopHubSeo("games", key || String(platform || ""));
+  const name = row?.title || key || "بازی";
+  return metadataFromSeo({
+    title: `خرید بازی ${name} | شارژینو`,
+    description: seo?.description || row?.text || "خرید بازی کنسول از آگهی‌های شارژینو.",
     path: `/shop/games/${key || String(platform || "")}`,
   });
 }
@@ -94,6 +100,14 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
 
   return (
     <div className="min-h-screen bg-page text-ink">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: "بازی", path: "/shop/games" },
+          { name: titleFa, path: href },
+        ])}
+      />
+      <JsonLd data={collectionPageJsonLd({ name: `خرید بازی ${titleFa}`, description: row.text, path: href })} />
       <CategoryNav activeCategory="Games" />
       <main className="relative">
         <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">
@@ -109,13 +123,18 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
             tabs={tabs}
           />
           {sell ? (
-            <AccountOffersBrowser
-              offers={offers}
-              facets={facets}
-              searchPlaceholder="جستجوی بازی"
-              countLabel="آگهی"
-              foundSuffix=""
-            />
+            <>
+              <AccountOffersBrowser
+                offers={offers}
+                facets={facets}
+                searchPlaceholder="جستجوی بازی"
+                countLabel="آگهی"
+                foundSuffix=""
+              />
+              <div className="mx-auto w-full max-w-[1208px] px-4 md:px-6">
+                <ShopHubSeo kind="games" gameName={titleFa} countLabel={toFaDigits(offers.length)} />
+              </div>
+            </>
           ) : (
             <div className="mx-auto w-full max-w-[1208px] px-4 py-8 md:px-6">
               <p className="max-w-[640px] text-[15px] leading-7 text-graytext">{row.text}</p>

@@ -6,8 +6,10 @@ import ShopAmountCards from "./ShopAmountCards";
 import ShopTopupNotice from "./ShopTopupNotice";
 import TopupOfferCard from "./TopupOfferCard";
 import ShopNoResults from "./ShopNoResults";
+import { MegaSearchField } from "./GiftMegaSearch";
 import { FA } from "./data/faCopy";
 import { TOPUP_SHOP_CHROME } from "./data/giftShopCopy";
+import { filterTopupPacks } from "../../lib/mega-gift-search";
 import { useCheckoutPreview } from "./useCheckoutPreview";
 import { useCheckoutCoupon } from "./useCheckoutCoupon";
 import { missingRequiredCatalogField } from "../../lib/catalog-checkout";
@@ -93,6 +95,7 @@ export default function TopupBuyFlow({
   const [selectedKey, setSelectedKey] = useState(
     () => preset?.key || (amounts.find((row) => row.popular) || amounts[0] || {}).key || null,
   );
+  const [packQuery, setPackQuery] = useState("");
   const [buyerValues, setBuyerValues] = useState({});
   const checkout = useCheckoutPreview();
 
@@ -101,7 +104,7 @@ export default function TopupBuyFlow({
     [amounts, productIcon],
   );
 
-  const visibleAmounts = useMemo(() => {
+  const regionAmounts = useMemo(() => {
     if (showDevices && device) {
       return catalogAmounts.filter((row) => !row.region || row.region === device);
     }
@@ -109,6 +112,11 @@ export default function TopupBuyFlow({
     const filtered = catalogAmounts.filter((row) => !row.region || row.region === region);
     return filtered.length > 0 ? filtered : catalogAmounts;
   }, [catalogAmounts, device, region, showDevices, showServers]);
+  const visibleAmounts = useMemo(
+    () => filterTopupPacks(regionAmounts, packQuery),
+    [packQuery, regionAmounts],
+  );
+  const showPackSearch = catalogAmounts.length >= 6;
 
   useEffect(() => {
     if (!showServers) {
@@ -257,6 +265,16 @@ export default function TopupBuyFlow({
           amountLabel={`${TOPUP_SHOP_CHROME.amount}:`}
           popularLabel={FA.popular}
           attached={hasTop}
+          toolbar={
+            showPackSearch ? (
+              <MegaSearchField
+                query={packQuery}
+                onChange={setPackQuery}
+                onClear={() => setPackQuery("")}
+                placeholder={TOPUP_SHOP_CHROME.searchPack}
+              />
+            ) : null
+          }
           empty={<ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} />}
           footer={
             <p aria-label="Prices disclaimer" className="text-[14px] leading-[19.6px] text-graytext">

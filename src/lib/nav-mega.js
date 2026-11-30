@@ -3,7 +3,7 @@ import { apiPaths } from "./api-paths";
 import {
   derivedGiftPlatform,
   giftShopGroupKey,
-  giftShopHref,
+  giftShopHrefFromProduct,
   isTelegramDirectProduct,
   shopTopupHrefFromProduct,
   storefrontProductHref,
@@ -29,6 +29,7 @@ import {
   SHOP_GAMES_HREF,
   SHOP_GIFT_CARDS_HREF,
   SHOP_ITEMS_HREF,
+  SHOP_PHYSICAL_HREF,
   SHOP_TOPUPS_HREF,
 } from "../components/eldorado/data/faCopy";
 
@@ -40,6 +41,7 @@ export const NAV_VERTICALS = {
   Boosting: { source: "market", offer: "RequestedBoosting", landing: SHOP_BOOSTING_HREF, shopKey: "boosting" },
   "Gift cards": { source: "catalog", slug: "gift-card", landing: SHOP_GIFT_CARDS_HREF, shopKey: "gift-cards" },
   Games: { source: "store", landing: SHOP_GAMES_HREF, shopKey: "games" },
+  Physical: { source: "physical", landing: SHOP_PHYSICAL_HREF, shopKey: "physical" },
 };
 
 function asRecord(value) {
@@ -173,6 +175,69 @@ function toTopupMegaRow(hubKey, hubTitle, extra = {}) {
     hubKey: key,
     popular: Boolean(extra.popular) || POPULAR_TOPUP_HUBS.has(key),
   };
+}
+
+function physicalIcon(icon) {
+  const value = asString(icon);
+  if (!value) return "";
+  if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("/")) return value;
+  return `/storage/${value.replace(/^\/+/, "")}`;
+}
+
+function physicalMegaRow(node, ancestors) {
+  const name = asString(node?.name);
+  const slug = asString(node?.slug);
+  if (!name || !slug) return null;
+  const path = ancestors.filter(Boolean).join(" / ");
+  return {
+    name,
+    nameEn: [path, name].filter(Boolean).join(" "),
+    img: physicalIcon(node?.icon),
+    href: `/physical/c/${encodeURIComponent(slug)}`,
+    category: path,
+  };
+}
+
+function walkPhysicalNodes(nodes, ancestors, rows) {
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    const row = physicalMegaRow(node, ancestors);
+    if (row) rows.push(row);
+    walkPhysicalNodes(node?.children, [...ancestors, asString(node?.name)], rows);
+  }
+}
+
+async function mapPhysicalMega() {
+  const payload = await serverFetch(apiPaths.physicalCategories);
+  const roots = Array.isArray(payload?.categories) ? payload.categories : [];
+  const pages = await Promise.all(
+    roots.map(async (root) => {
+      const slug = asString(root?.slug);
+      if (!slug) return { root, children: [] };
+      try {
+        const page = await serverFetch(apiPaths.physicalCategory(slug, "per_page=1"));
+        return { root, children: Array.isArray(page?.category?.children) ? page.category.children : [] };
+      } catch {
+        return { root, children: [] };
+      }
+    }),
+  );
+  const popular = [];
+  const all = [];
+  for (const entry of pages) {
+    const rootRow = physicalMegaRow(entry.root, []);
+    if (!rootRow) continue;
+    popular.push(rootRow);
+    all.push(rootRow);
+    walkPhysicalNodes(entry.children, [asString(entry.root?.name)], all);
+  }
+  const toRow = (row) => ({
+    name: row.name,
+    nameEn: row.nameEn,
+    img: row.img,
+    href: row.href,
+    category: row.category,
+  });
+  return { popular: popular.map(toRow), all: all.map(toRow) };
 }
 
 async function mapGamesMega() {
@@ -425,6 +490,10 @@ export async function buildNavMega(verticalKey) {
     if (verticalKey === "Games") {
       const storeMega = await mapGamesMega();
       return { ...storeMega, promo: false };
+    }
+    if (verticalKey === "Physical") {
+      const physicalMega = await mapPhysicalMega();
+      return { ...physicalMega, promo: false };
     }
     if (config.source === "catalog") {
       if (verticalKey === "Top ups") {

@@ -7,12 +7,13 @@ import {
   SUPPORT_SELLER_RULES,
   SUPPORT_SELLER_WALLET,
 } from "./data/supportData";
+import { SOCIAL } from "../../lib/social";
 
 const ASSET =
   "https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F";
 
-const INSTAGRAM = "https://www.instagram.com/charjino_24/";
-const TELEGRAM = "https://t.me/charjino_24";
+const INSTAGRAM = SOCIAL.instagram.href;
+const TELEGRAM = SOCIAL.telegram.href;
 
 const PAYMENTS = [
   ["Visa", "980c1fc10e7a8a10040260c05a3a59c22c038a96.svg?generation=1793788935074541&alt=media", false],

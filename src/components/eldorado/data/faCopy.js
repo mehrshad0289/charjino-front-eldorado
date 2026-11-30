@@ -43,6 +43,7 @@ export const FA = {
   settings: "تنظیمات",
   orders: "سفارش‌ها",
   purchasedOrders: "سفارش‌های خرید",
+  physicalOrders: "سفارش‌های فیزیکی",
   soldOrders: "سفارش‌های فروش",
   offers: "آگهی‌ها",
   myRequests: "درخواست‌های من",
@@ -66,6 +67,12 @@ export const FA = {
   items: "آیتم",
   boosting: "بوستینگ",
   games: "بازی",
+  physicalProducts: "محصولات فیزیکی",
+  physicalMenuCategories: "دسته‌ها",
+  physicalMenuAll: "همهٔ دسته‌ها",
+  physicalMenuSearch: "جستجوی دسته",
+  physicalProductSearch: "جستجوی محصول",
+  physicalCategoryFilter: "دسته‌بندی",
   blogGames: "بازی‌ها",
   blogCodes: "کدها",
   allCodes: "همهٔ کدها",
@@ -116,6 +123,7 @@ export const SHOP_ITEMS_HREF = "/shop/items";
 export const SHOP_BOOSTING_HREF = "/shop/boosting";
 export const SHOP_GAMES_HREF = "/shop/games";
 export const SHOP_CURRENCY_HREF = "/shop/currency";
+export const SHOP_PHYSICAL_HREF = "/physical";
 export const CONTACT_HREF = "/contact-us";
 export const SUPPORT_HREF = "/support";
 export const TERMS_HREF = "/terms-of-service";
@@ -127,4 +135,5 @@ export const CATEGORY_NAV = [
   { key: "Games", label: FA.games, href: SHOP_GAMES_HREF, mega: true },
   { key: "Gift cards", label: FA.giftCards, href: SHOP_GIFT_CARDS_HREF, mega: true },
   { key: "Currency", label: FA.currency, href: SHOP_CURRENCY_HREF, mega: true },
+  { key: "Physical", label: FA.physicalProducts, href: SHOP_PHYSICAL_HREF, mega: true },
 ];

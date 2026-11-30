@@ -1,7 +1,6 @@
 import { FA } from "./faCopy";
 
-export const PROFILE_BANNER =
-  "https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F85d513cb89885b578b89a08cd2b524bba50e910a.svg?generation=1793801447468662&alt=media";
+export const PROFILE_BANNER = "/profile/header-banner.svg";
 
 export const PROFILE_LOYALTY_BADGE =
   "https://storage.googleapis.com/download/storage/v1/b/prd-storytodesign.appspot.com/o/h2d-ext-asset%2F38035918d9d8fdcf6bac9f12adef7d0a91b47c5d.svg?generation=1793801447494222&alt=media";

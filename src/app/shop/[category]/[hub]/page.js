@@ -2,7 +2,6 @@ import { connection } from "next/server";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import AccountOffersBrowser from "../../../../components/eldorado/AccountOffersBrowser";
 import BoostingRequest from "../../../../components/eldorado/BoostingRequest";
-import AccountShopSeo from "../../../../components/eldorado/AccountShopSeo";
 import GiftCardShopPage from "../../../../components/eldorado/GiftCardShopPage";
 import DynamicShopPage from "../../../../components/eldorado/DynamicShopPage";
 import CategoryNav from "../../../../components/eldorado/CategoryNav";
@@ -58,9 +57,10 @@ import {
   resolveMarketGame,
   storeHubCover,
 } from "../../../../lib/store-engine";
-import { buildMetadata, SHOP_KIND_FA } from "@/lib/seo";
 import JsonLd from "../../../../components/seo/json-ld";
-import { shopHubProductJsonLd } from "../../../../lib/json-ld";
+import { breadcrumbJsonLd, collectionPageJsonLd, shopHubProductJsonLd } from "../../../../lib/json-ld";
+import ShopHubSeo from "../../../../components/eldorado/ShopHubSeo";
+import { metadataFromSeo, resolveShopHubSeo } from "../../../../lib/shop-seo";
 
 export const instant = false;
 
@@ -75,30 +75,15 @@ async function loadBoostForm(gameId) {
 }
 
 export async function generateMetadata({ params }) {
-  await connection();
   const { category, hub } = await params;
   const key = String(category || "").toLowerCase();
   if (!isStoreCategoryKey(key)) return {};
   const raw = decodeURIComponent(String(hub || ""));
-  const kind = SHOP_KIND_FA[key] || "";
-  let name = raw;
-  let path = shopHubPath(key, raw) || `/shop/${key}/${encodeURIComponent(raw)}`;
-  if (MARKET_SHOP_CATEGORIES.includes(key)) {
-    const game = await resolveMarketGame(key, raw);
-    name = game?.game_name_fa || game?.game_name || raw;
-    path = (await canonicalShopHubPath(key, raw)) || path;
-  }
-  return buildMetadata({
-    title: kind ? `خرید ${kind} ${name} | شارژینو` : `${name} | شارژینو`,
-    description: kind
-      ? `آگهی‌های ${kind} ${name} در شارژینو. مشخصات و قیمت همان صفحه است.`
-      : `صفحه ${name} در شارژینو.`,
-    path,
-  });
+  const seo = await resolveShopHubSeo(key, raw);
+  return metadataFromSeo(seo);
 }
 
 export default async function ShopHubPage({ params, searchParams }) {
-  await connection();
   const { category, hub } = await params;
   const query = searchParams ? await searchParams : {};
   const initialSkuId = skuIdFromQuery(query.sku);
@@ -113,9 +98,15 @@ export default async function ShopHubPage({ params, searchParams }) {
       permanentRedirect(canonical);
     }
   }
+  if (key === "gift-cards") {
+    const giftSeo = await resolveShopHubSeo(key, hubKey);
+    if (giftSeo?.redirectTo) permanentRedirect(giftSeo.redirectTo);
+    return <GiftCardShopPage platform={hubKey} initialSkuId={initialSkuId} />;
+  }
   if (key === "top-ups" && hubKey !== rawHub) redirect(hrefWithSku(topupShopHref(hubKey), query.sku));
   if (isPlayStationPlusPlatform(hubKey)) redirect(hrefWithSku("/playstation-plus", query.sku));
   if (isXboxGamePassPlatform(hubKey)) redirect(hrefWithSku("/xbox-game-pass", query.sku));
+  await connection();
 
   const [store, catalogHub] = await Promise.all([
     loadStoreCategoryMeta(key),
@@ -249,10 +240,6 @@ export default async function ShopHubPage({ params, searchParams }) {
       />
     );
   }
-  if (key === "gift-cards") {
-    notFound();
-  }
-
   if (key === "currency") {
     const game = await resolveMarketGame(key, hubKey);
     const setups = await loadCurrencyOfferGames();
@@ -273,6 +260,14 @@ export default async function ShopHubPage({ params, searchParams }) {
       const facets = itemFacetsFromOffers(offers);
       return (
         <>
+          <JsonLd
+            data={breadcrumbJsonLd([
+              { name: "خانه", path: "/" },
+              { name: "ارز", path: "/shop/currency" },
+              { name: title, path: href },
+            ])}
+          />
+          <JsonLd data={collectionPageJsonLd({ name: `خرید ارز ${title}`, description: `خرید ارز ${title} در شارژینو.`, path: href })} />
           <CategoryNav activeCategory={store.navKey || "Currency"} />
           <main className="relative">
             <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">
@@ -298,6 +293,9 @@ export default async function ShopHubPage({ params, searchParams }) {
               <p className="mx-auto max-w-[1208px] px-4 pb-10 text-[13px] leading-[20px] text-graytext md:px-6">
                 {setup.rwt_notice || CURRENCY_LISTING_COPY.rwtFallback}
               </p>
+              <div className="mx-auto w-full max-w-[1208px] px-4 md:px-6">
+                <ShopHubSeo kind="currency" gameName={title} countLabel={toFaDigits(offers.length)} />
+              </div>
             </div>
           </main>
           <Footer />
@@ -364,6 +362,20 @@ export default async function ShopHubPage({ params, searchParams }) {
     });
     return (
       <>
+        <JsonLd
+          data={breadcrumbJsonLd([
+            { name: "خانه", path: "/" },
+            { name: key === "items" ? "آیتم" : "اکانت", path: `/shop/${key}` },
+            { name: title, path: href },
+          ])}
+        />
+        <JsonLd
+          data={collectionPageJsonLd({
+            name: `خرید ${key === "items" ? "آیتم" : "اکانت"} ${title}`,
+            description: `خرید ${key === "items" ? "آیتم" : "اکانت"} ${title} در شارژینو.`,
+            path: href,
+          })}
+        />
         <CategoryNav activeCategory={store.navKey || (key === "items" ? "Items" : "Accounts")} />
         <main className="relative">
           <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">
@@ -386,11 +398,13 @@ export default async function ShopHubPage({ params, searchParams }) {
               foundSuffix={key === "items" ? "پیدا شد" : ""}
               pricePresets={key === "items" ? ITEM_PRICE_PRESETS : []}
             />
-            {key === "accounts" ? (
-              <div className="mx-auto w-full max-w-[1208px] px-4 md:px-6">
-                <AccountShopSeo gameName={title} countLabel={toFaDigits(offers.length)} />
-              </div>
-            ) : null}
+            <div className="mx-auto w-full max-w-[1208px] px-4 md:px-6">
+              <ShopHubSeo
+                kind={key === "items" ? "items" : "accounts"}
+                gameName={title}
+                countLabel={toFaDigits(offers.length)}
+              />
+            </div>
           </div>
         </main>
         <Footer />

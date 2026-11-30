@@ -1,0 +1,61 @@
+import OfferPrice from "./OfferPrice";
+import { FA } from "./data/faCopy";
+import { toFaDigits } from "../../lib/fa-digits";
+
+const CARD =
+  "rounded-lg bg-white p-[14px] text-[14px] leading-[21px] shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px]";
+const BRAND_BTN =
+  "inline-flex min-h-[42px] items-center justify-center rounded-lg bg-brand px-5 text-[14px] font-bold text-ink";
+const GHOST_BTN =
+  "inline-flex min-h-[42px] items-center justify-center rounded-lg border-2 border-ink px-5 text-[14px] font-bold";
+
+export default function PhysicalCheckoutResult({ order, error }) {
+  const paid = Number(order?.payment_status) === 1;
+  const items = Array.isArray(order?.items) ? order.items.filter(Boolean) : [];
+  const title = order ? (paid ? "پرداخت موفق" : "پرداخت ناموفق") : "نتیجه پرداخت";
+
+  return (
+    <div className="mx-auto w-full max-w-[1208px] px-4 py-8 lg:px-6">
+      <h1 className="mb-6 text-start text-2xl font-bold">{title}</h1>
+      <div className={CARD}>
+        {error ? <p className="text-start text-nav">{error}</p> : null}
+        {order ? (
+          <dl className="space-y-3 text-start">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-graytext">شماره سفارش</dt>
+              <dd className="font-bold">{toFaDigits(order.id)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-graytext">{FA.payable}</dt>
+              <dd>
+                <OfferPrice amount={Number(order.paying_amount) || 0} />
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-graytext">وضعیت پرداخت</dt>
+              <dd className="font-bold">{paid ? "موفق" : "ناموفق"}</dd>
+            </div>
+          </dl>
+        ) : null}
+        {items.length > 0 ? (
+          <ul className="mt-4 space-y-2 border-t-[0.8px] border-cardborder pt-4 text-start">
+            {items.map((item) => (
+              <li key={String(item.id)} className="flex items-center justify-between gap-3">
+                <span>تعداد {toFaDigits(Number(item.quantity) || 0)}</span>
+                <OfferPrice amount={Number(item.subtotal ?? item.price) || 0} className="text-[14px] font-bold" />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a href="/physical" className={BRAND_BTN}>
+            {FA.physicalProducts}
+          </a>
+          <a href="/physical/cart" className={GHOST_BTN}>
+            سبد خرید
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}

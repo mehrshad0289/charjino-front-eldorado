@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import GiftCardRegionStep from "./GiftCardRegionStep";
 import GiftCardAmountGrid from "./GiftCardAmountGrid";
 import GiftCardOfferCard from "./GiftCardOfferCard";
@@ -14,9 +15,18 @@ export default function GiftCardBuyFlow({
   productIcon = "",
   buyerFieldsByHandle = {},
   initialSkuId = null,
+  regionHrefs = {},
+  initialRegion = "",
+  selectLabel,
+  valueLabel,
+  offerTitle,
+  deliveryInstructions,
+  deliveryInstructionsBody,
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const preset = amountForSku(amounts, initialSkuId);
-  const [region, setRegion] = useState(preset?.region || null);
+  const [region, setRegion] = useState(preset?.region || initialRegion || null);
   const [selectedKey, setSelectedKey] = useState(preset?.key || null);
   const [buyerValues, setBuyerValues] = useState({});
   const checkout = useCheckoutPreview();
@@ -46,6 +56,8 @@ export default function GiftCardBuyFlow({
             onChange={(next) => {
               setRegion(next);
               setSelectedKey(null);
+              const href = typeof regionHrefs?.[next] === "string" ? regionHrefs[next].split("?")[0] : "";
+              if (href && href !== pathname) router.push(href);
             }}
           />
         ) : null}
@@ -56,11 +68,14 @@ export default function GiftCardBuyFlow({
             setSelectedKey(amount.key);
             setBuyerValues({});
           }}
+          selectLabel={selectLabel}
+          valueLabel={valueLabel}
         />
       </div>
       <aside className="shrink-0 lg:basis-[400px]">
         <GiftCardOfferCard
           selected={selected}
+          title={offerTitle}
           productIcon={productIcon}
           ack={checkout.ack}
           onAckChange={checkout.setAck}
@@ -70,6 +85,8 @@ export default function GiftCardBuyFlow({
           onBuyerFieldChange={(name, value) => setBuyerValues((prev) => ({ ...prev, [name]: value }))}
           coupon={coupon}
           busy={checkout.busy}
+          deliveryInstructions={deliveryInstructions}
+          deliveryInstructionsBody={deliveryInstructionsBody}
           onBuy={() =>
             checkout.preview(selected, buyerValues, {
               couponCode: coupon.quote?.code || "",

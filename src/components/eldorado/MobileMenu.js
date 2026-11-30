@@ -27,7 +27,7 @@ export default function MobileMenu({ onClose }) {
   const [openCategory, setOpenCategory] = useState(null);
 
   useEffect(() => {
-    prefetchNavMegas(CATEGORY_NAV.map((item) => item.key));
+    prefetchNavMegas(CATEGORY_NAV.filter((item) => item.mega !== false).map((item) => item.key));
   }, []);
 
   const sheet = openCategory ? (

@@ -145,6 +145,7 @@ export default function MobileCategorySheet({ category, onBack, onClose }) {
           query={query}
           onChange={setQuery}
           onClear={() => setQuery("")}
+          placeholder={categoryKey === "Physical" ? FA.physicalMenuSearch : undefined}
           inputClassName="block h-[42px] w-full rounded-lg bg-inputgray py-[7px] ps-3 pe-11 text-base text-ink outline-none placeholder:text-graytext"
         />
       </div>
@@ -179,12 +180,18 @@ export default function MobileCategorySheet({ category, onBack, onClose }) {
               </div>
             ) : null}
             <GameList
-              title={FA.popularGames}
-              games={popular.slice(0, 12)}
+              title={categoryKey === "Physical" ? FA.physicalMenuCategories : FA.popularGames}
+              games={categoryKey === "Physical" ? popular : popular.slice(0, 12)}
               fallbackHref={category.href}
               onNavigate={onClose}
             />
-            <GameList title={FA.allGames} games={filtered} fallbackHref={category.href} onNavigate={onClose} />
+            <GameList
+              title={categoryKey === "Physical" ? FA.physicalMenuAll : FA.allGames}
+              games={filtered}
+              fallbackHref={category.href}
+              showCategory={categoryKey === "Physical"}
+              onNavigate={onClose}
+            />
           </>
         )}
       </div>

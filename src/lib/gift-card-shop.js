@@ -4,7 +4,7 @@ import { catalogNeedsIdAck } from "./catalog-checkout";
 import { discountLabel, formatTomanPrice, productHref, shopTopupHref } from "./format-toman";
 import { preferFaTitle } from "./catalog-region";
 import { consoleShopKey } from "./console-games";
-import { canonicalTopupHrefKey, pickTopupDisplayName, topupHubKey, topupHubKeyFromProduct, topupShopHref } from "./topup-hub";
+import { canonicalTopupHrefKey, joinTopupSearchText, pickTopupDisplayName, topupHubKey, topupHubKeyFromProduct, topupShopHref } from "./topup-hub";
 import { SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF, SHOP_TOPUPS_HREF } from "../components/eldorado/data/faCopy";
 
 function asRecord(value) {
@@ -34,7 +34,10 @@ export function giftHubPlatform(value) {
   const id = normalizeGiftPlatform(value);
   if (isPlayStationPlusPlatform(id)) return "playstation";
   if (isXboxGamePassPlatform(id)) return "xbox";
-  return id;
+  const family = giftShopFamilyKey(id);
+  if (isPlayStationPlusPlatform(family)) return "playstation";
+  if (isXboxGamePassPlatform(family)) return "xbox";
+  return family || id;
 }
 
 export function giftCardHubHref(platform) {
@@ -195,6 +198,44 @@ function giftBrandFromHandle(handle) {
   return "";
 }
 
+export function giftCardPathKey(productOrHandle) {
+  const raw =
+    typeof productOrHandle === "string" || typeof productOrHandle === "number"
+      ? productOrHandle
+      : asRecord(productOrHandle).handle;
+  let id = normalizeGiftPlatform(raw);
+  if (!id) return "";
+  if (id.startsWith("giftcard-")) id = id.slice("giftcard-".length);
+  return id;
+}
+
+export function giftHandleCandidates(value) {
+  const id = normalizeGiftPlatform(value);
+  const path = giftCardPathKey(value);
+  return [...new Set([id, path, path ? `giftcard-${path}` : ""])].filter(Boolean);
+}
+
+export function giftShopFamilyKey(value) {
+  const id = giftCardPathKey(value) || normalizeGiftPlatform(value);
+  if (!id) return "";
+  if (isPlayStationPlusPlatform(id)) return "playstation-plus";
+  if (isXboxGamePassPlatform(id)) return "xbox-game-pass";
+  if (id === "telegram-stars" || id.startsWith("telegram-stars-")) return "telegram-stars";
+  if (id === "telegram-premium" || id.startsWith("telegram-premium-")) return "telegram-premium";
+  return giftBrandFromHandle(id) || id;
+}
+
+function isDedicatedGiftShop(value) {
+  const family = giftShopFamilyKey(value) || normalizeGiftPlatform(value);
+  return (
+    isPlayStationPlusPlatform(family) ||
+    isXboxGamePassPlatform(family) ||
+    family === "telegram-stars" ||
+    family === "telegram-premium" ||
+    isTelegramShopId(family)
+  );
+}
+
 export function derivedGiftPlatform(product) {
   const rec = asRecord(product);
   return (
@@ -213,7 +254,16 @@ export function giftShopGroupKey(product) {
 }
 
 export function giftShopHrefFromProduct(product) {
-  return giftShopHref(derivedGiftPlatform(product));
+  const rec = asRecord(product);
+  const telegram = telegramFamilyShopId(rec);
+  if (telegram) {
+    return telegram.includes("telegram-premium") ? giftShopHref("telegram-premium") : giftShopHref("telegram-stars");
+  }
+  const derived = derivedGiftPlatform(rec);
+  if (isPlayStationPlusPlatform(derived)) return "/playstation-plus";
+  if (isXboxGamePassPlatform(derived)) return "/xbox-game-pass";
+  const key = giftCardPathKey(rec);
+  return key ? giftShopHref(key) : giftShopHref(derived);
 }
 
 export function storefrontGroupHref(slug, platform) {
@@ -406,10 +456,14 @@ function skuLabel(brandLabel, skuName) {
 function belongsToShop(product, id) {
   const rec = asRecord(product);
   if (!isGiftShopProduct(rec)) return false;
-  const aliases = platformQueryIds(id);
+  const aliases = new Set([...platformQueryIds(id), ...giftHandleCandidates(id)]);
   const derived = derivedGiftPlatform(rec);
   const handle = normalizeGiftPlatform(rec.handle);
-  return aliases.includes(derived) || aliases.includes(handle);
+  const pathKey = giftCardPathKey(rec);
+  if (aliases.has(derived) || aliases.has(handle) || aliases.has(pathKey)) return true;
+  const family = giftShopFamilyKey(id);
+  if (!family) return false;
+  return derived === family || giftShopFamilyKey(handle) === family || giftShopFamilyKey(pathKey) === family;
 }
 
 function mergeGiftProducts(rows) {
@@ -453,18 +507,21 @@ async function fetchGiftProductsByQuery(id) {
 }
 
 async function fetchGiftProductByHandle(id) {
-  try {
-    const product = await serverFetch(apiPaths.catalogProduct(id));
-    return belongsToShop(product, id) ? product : null;
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    return null;
+  for (const candidate of giftHandleCandidates(id)) {
+    try {
+      const product = await serverFetch(apiPaths.catalogProduct(candidate));
+      if (product && isGiftShopProduct(product)) return product;
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+    }
   }
+  return null;
 }
 
 function emptyShop(id) {
   return {
     platform: id,
+    familyId: giftShopFamilyKey(id) || id,
     gameName: "",
     brandLabel: "",
     bannerName: "",
@@ -475,6 +532,14 @@ function emptyShop(id) {
     shop: null,
     heroProduct: null,
     subtitle: "",
+    seoTitle: "",
+    seoDescription: "",
+    description: "",
+    indexable: true,
+    regionHrefs: {},
+    initialRegion: "",
+    canonicalHref: "",
+    redirectTo: "",
   };
 }
 
@@ -643,8 +708,18 @@ export async function loadHubByMarketGame(source, fallbackKey = "") {
 
 export function activeHubTabKey(tabs, href, fallbackKey = "gift-cards") {
   const rows = Array.isArray(tabs) ? tabs : [];
-  const current = rows.find((tab) => asString(tab.href) === href);
+  const path = asString(href).split("?")[0];
+  const current = rows.find((tab) => asString(tab.href).split("?")[0] === path);
   if (current) return asString(current.key);
+  const giftFamily = path.startsWith("/gift-card/") ? giftShopFamilyKey(path.slice("/gift-card/".length)) : "";
+  const loose = giftFamily
+    ? rows.find((tab) => {
+        const tabPath = asString(tab.href).split("?")[0];
+        if (!tabPath.startsWith("/gift-card/")) return false;
+        return giftShopFamilyKey(tabPath.slice("/gift-card/".length)) === giftFamily;
+      })
+    : null;
+  if (loose) return asString(loose.key);
   const fallback = rows.find((tab) => asString(tab.key) === fallbackKey);
   return fallback ? asString(fallback.key) : asString(rows[0]?.key);
 }
@@ -745,6 +820,63 @@ export function giftBrandPageMeta(page, fallback) {
   };
 }
 
+export function catalogProductSeoBlocks(product, fallbackTitle) {
+  const rec = asRecord(product);
+  const title = asString(rec.seoTitle) || asString(fallbackTitle) || asString(rec.title);
+  const description = asString(rec.description);
+  if (!title && !description) return null;
+  const blocks = description
+    .split(/\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => ({ p: part }));
+  return { title, blocks };
+}
+
+function pickActiveGiftProduct(products, requestedId) {
+  const keys = new Set(giftHandleCandidates(requestedId));
+  const exact = products.find((item) => {
+    const rec = asRecord(item);
+    return keys.has(normalizeGiftPlatform(rec.handle)) || keys.has(giftCardPathKey(rec));
+  });
+  if (exact) return exact;
+  return products.find((item) => asRecord(item).isPopular) || products[0] || null;
+}
+
+function regionHrefsFromProducts(products) {
+  const hrefs = {};
+  const ranked = [...products].sort((left, right) => Number(Boolean(asRecord(right).isPopular)) - Number(Boolean(asRecord(left).isPopular)));
+  for (const item of ranked) {
+    const rec = asRecord(item);
+    const region = asString(rec.region);
+    if (!region || hrefs[region]) continue;
+    const href = giftShopHrefFromProduct(rec);
+    if (href) hrefs[region] = href;
+  }
+  return hrefs;
+}
+
+function overlayProductSeo(products, detail) {
+  const rec = asRecord(detail);
+  const handle = asString(rec.handle);
+  if (!handle) return products;
+  return products.map((item) => {
+    if (asString(asRecord(item).handle) !== handle) return item;
+    return {
+      ...item,
+      title: rec.title || item.title,
+      seoTitle: rec.seoTitle ?? item.seoTitle,
+      seoDescription: rec.seoDescription ?? item.seoDescription,
+      description: rec.description ?? item.description,
+      descriptionHtml: rec.descriptionHtml ?? item.descriptionHtml,
+      indexable: rec.indexable ?? item.indexable,
+      isPopular: rec.isPopular ?? item.isPopular,
+      subtitle: rec.subtitle || item.subtitle,
+      shortDescription: rec.shortDescription || item.shortDescription,
+    };
+  });
+}
+
 function matchesGiftDelivery(product, giftDelivery) {
   const rec = asRecord(product);
   const instant = rec.instantUse === true || asString(rec.giftDelivery) === "instant_use";
@@ -755,7 +887,8 @@ export async function loadGiftCardShop(platform, options = {}) {
   const id = normalizeGiftPlatform(platform);
   if (!id) return emptyShop(id);
   const giftDelivery = asString(options.giftDelivery) || "standard";
-  const aliases = platformQueryIds(id);
+  const family = giftShopFamilyKey(id) || id;
+  const aliases = [...new Set([family, ...platformQueryIds(family)])];
 
   let products = [];
   for (const alias of aliases) {
@@ -764,15 +897,16 @@ export async function loadGiftCardShop(platform, options = {}) {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
     }
-    try {
-      const byHandle = await fetchGiftProductByHandle(alias);
-      if (byHandle) products = mergeGiftProducts([...products, byHandle]);
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-    }
+  }
+  let byHandle = null;
+  try {
+    byHandle = await fetchGiftProductByHandle(id);
+    if (byHandle) products = overlayProductSeo(mergeGiftProducts([...products, byHandle]), byHandle);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
   }
 
-  if (id.startsWith("telegram")) {
+  if (id.startsWith("telegram") || family.startsWith("telegram")) {
     try {
       products = mergeGiftProducts([...products, ...(await fetchGiftProductPages({ category: "telegram", withSkus: true }))]);
     } catch (error) {
@@ -782,7 +916,7 @@ export async function loadGiftCardShop(platform, options = {}) {
 
   if (products.length === 0) {
     try {
-      products = (await fetchGiftProductsByQuery(id)).filter((item) => belongsToShop(item, id));
+      products = (await fetchGiftProductsByQuery(family)).filter((item) => belongsToShop(item, family));
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       products = [];
@@ -790,27 +924,49 @@ export async function loadGiftCardShop(platform, options = {}) {
   }
   if (products.length === 0) {
     try {
-      products = (await fetchGiftProductPages({ q: id, withSkus: true })).filter((item) => belongsToShop(item, id));
+      products = (await fetchGiftProductPages({ q: family, withSkus: true })).filter((item) => belongsToShop(item, family));
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
     }
   }
-  products = products.filter((item) => belongsToShop(item, id) && matchesGiftDelivery(item, giftDelivery));
+  const activeHandle = asString(byHandle?.handle);
+  products = products.filter((item) => {
+    if (activeHandle && asString(asRecord(item).handle) === activeHandle) return true;
+    return belongsToShop(item, family) && matchesGiftDelivery(item, giftDelivery);
+  });
   products.sort((left, right) => Number(isTelegramDirectProduct(right)) - Number(isTelegramDirectProduct(left)));
 
   let buyerFieldsByHandle = {};
   if (products.some(isTelegramDirectProduct)) {
     const loaded = await loadCatalogProductDetails(products);
     buyerFieldsByHandle = loaded.buyerFieldsByHandle;
-    const detailed = loaded.details.filter((row) => asString(row.handle) && belongsToShop(row, id));
+    const detailed = loaded.details.filter((row) => asString(row.handle) && belongsToShop(row, family));
     if (detailed.length) products = detailed;
   }
+
+  const active = pickActiveGiftProduct(products, id) || asRecord(products[0]);
+  if (asString(active.handle) && !asString(active.seoTitle) && !asString(active.description)) {
+    try {
+      const full = await fetchGiftProductByHandle(asString(active.handle));
+      if (full) {
+        products = overlayProductSeo(mergeGiftProducts([full, ...products]), full);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+    }
+  }
+  const heroProduct = pickActiveGiftProduct(products, id) || asRecord(products[0]);
 
   const regions = [];
   const seenRegion = new Set();
   const amounts = [];
-  let bannerIcon = "";
-  let gameName = "";
+  let bannerIcon = asString(heroProduct.thumbnail) || asString(heroProduct.imageUrl) || asString(heroProduct.image);
+  let gameName =
+    stripRegion(preferFaTitle(heroProduct)) ||
+    stripRegion(heroProduct.title) ||
+    stripRegion(heroProduct.titleEn) ||
+    heroProduct.brand ||
+    id;
 
   for (const item of products) {
     const rec = asRecord(item);
@@ -818,9 +974,6 @@ export async function loadGiftCardShop(platform, options = {}) {
     const region = asString(rec.region);
     const thumbnail = asString(rec.thumbnail) || asString(rec.imageUrl) || asString(rec.image);
     if (!bannerIcon && thumbnail) bannerIcon = thumbnail;
-    if (!gameName) {
-      gameName = stripRegion(preferFaTitle(rec)) || stripRegion(rec.title) || stripRegion(rec.titleEn) || rec.brand || id;
-    }
     if (region && !seenRegion.has(region)) {
       seenRegion.add(region);
       regions.push(region);
@@ -865,10 +1018,14 @@ export async function loadGiftCardShop(platform, options = {}) {
   regions.sort((a, b) => a.localeCompare(b, "fa"));
   amounts.sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label, "fa"));
 
-  const heroProduct = asRecord(products[0]);
+  const canonicalHref = giftShopHrefFromProduct(heroProduct);
+  const requestedHref = giftShopHref(id);
+  const redirectTo =
+    !isDedicatedGiftShop(id) && family === id && canonicalHref && canonicalHref !== requestedHref ? canonicalHref : "";
 
   return {
     platform: id,
+    familyId: family,
     gameName,
     brandLabel: gameName,
     bannerName: giftShopBannerName(gameName, id),
@@ -878,8 +1035,17 @@ export async function loadGiftCardShop(platform, options = {}) {
     buyerFieldsByHandle,
     heroProduct,
     subtitle: asString(heroProduct.subtitle) || asString(heroProduct.shortDescription),
+    seoTitle: asString(heroProduct.seoTitle),
+    seoDescription: asString(heroProduct.seoDescription),
+    description: asString(heroProduct.description),
+    indexable: heroProduct.indexable !== false,
+    regionHrefs: regionHrefsFromProducts(products),
+    initialRegion: asString(heroProduct.region),
+    canonicalHref,
+    redirectTo,
   };
 }
+
 
 function belongsToTopupShop(product, id) {
   const rec = asRecord(product);
@@ -960,7 +1126,7 @@ async function loadCatalogProductDetails(products) {
 
 async function loadTopupDetails(products) {
   const { details, buyerFieldsByHandle, ackModeByHandle } = await loadCatalogProductDetails(products);
-  return { buyerFieldsByHandle, ackModeByHandle, shop: pickTopupShop(details) };
+  return { details, buyerFieldsByHandle, ackModeByHandle, shop: pickTopupShop(details) };
 }
 
 export async function loadTopupShop(platform) {
@@ -987,6 +1153,8 @@ export async function loadTopupShop(platform) {
     const region = asString(rec.region);
     const thumbnail = asString(rec.thumbnail) || asString(rec.imageUrl) || asString(rec.image);
     if (!bannerIcon && thumbnail) bannerIcon = thumbnail;
+    const productFa = stripRegion(preferFaTitle(rec) || rec.title);
+    const productEn = stripRegion(asString(rec.titleEn) || asString(rec.nameEn) || asString(rec.brand));
     if (!gameName) {
       gameName =
         pickTopupDisplayName({
@@ -994,9 +1162,8 @@ export async function loadTopupShop(platform) {
           nameEn: rec.titleEn || rec.nameEn || rec.brand,
           faTitle: preferFaTitle(rec) || rec.title,
         }) ||
-        stripRegion(preferFaTitle(rec)) ||
-        stripRegion(rec.title) ||
-        stripRegion(rec.titleEn) ||
+        productFa ||
+        productEn ||
         rec.brand ||
         id;
     }
@@ -1017,6 +1184,7 @@ export async function loadTopupShop(platform) {
         seenRegion.add(amountRegion);
         regions.push(amountRegion);
       }
+      const nameEn = asString(sku.nameEn) || asString(sku.name_en);
       const title = topupSkuTitle(gameName, name);
       const split = splitTopupDenomination(title, unit);
       const original = Number(sku.originalPrice);
@@ -1030,6 +1198,18 @@ export async function loadTopupShop(platform) {
         loginPack,
         label: split.label,
         sub: split.sub,
+        nameEn,
+        searchText: joinTopupSearchText(
+          name,
+          nameEn,
+          title,
+          split.label,
+          split.sub,
+          gameName,
+          productFa,
+          productEn,
+          rec.handle,
+        ),
         from: formatTomanPrice(price),
         priceValue: price,
         priceToman: price,
@@ -1055,12 +1235,15 @@ export async function loadTopupShop(platform) {
   });
   const popularIndex = uniqueAmounts.length >= 3 ? Math.min(2, uniqueAmounts.length - 1) : 0;
   if (uniqueAmounts[popularIndex]) uniqueAmounts[popularIndex].popular = true;
-  const { buyerFieldsByHandle, ackModeByHandle, shop } = await loadTopupDetails(products);
+  const { details, buyerFieldsByHandle, ackModeByHandle, shop } = await loadTopupDetails(products);
   const configuredDevices = Array.isArray(shop?.devices) ? shop.devices.filter((item) => asString(item?.key)) : [];
   const pickerRegions = configuredDevices.length > 0 ? [] : pickerRegionsForTopup(regions);
   for (const row of uniqueAmounts) {
     row.needsIdAck = Boolean(ackModeByHandle[row.handle]);
   }
+  const firstHandle = asString(asRecord(products[0]).handle);
+  const heroProduct =
+    (Array.isArray(details) ? details.find((row) => asString(row.handle) === firstHandle) : null) || asRecord(products[0]);
 
   return {
     platform: id,
@@ -1072,6 +1255,9 @@ export async function loadTopupShop(platform) {
     bannerIcon,
     buyerFieldsByHandle,
     shop,
-    heroProduct: asRecord(products[0]),
+    heroProduct,
+    seoTitle: asString(heroProduct.seoTitle) || asString(shop?.seoTitle),
+    seoDescription: asString(heroProduct.seoDescription) || asString(shop?.seoDescription),
+    indexable: heroProduct.indexable !== false,
   };
 }

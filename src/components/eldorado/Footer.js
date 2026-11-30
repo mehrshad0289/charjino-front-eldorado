@@ -9,9 +9,10 @@ import {
   SUPPORT_SELLER_RULES,
   SUPPORT_SELLER_WALLET,
 } from "./data/supportData";
+import { SOCIAL } from "../../lib/social";
 
-const INSTAGRAM = "https://www.instagram.com/charjino_24/";
-const TELEGRAM = "https://t.me/charjino_24";
+const INSTAGRAM = SOCIAL.instagram.href;
+const TELEGRAM = SOCIAL.telegram.href;
 
 const LINK_COLS = [
   {

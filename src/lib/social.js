@@ -1,8 +1,8 @@
 export const SOCIAL = {
   instagram: {
     title: "اینستاگرام",
-    handle: "@charjino_24",
-    href: "https://www.instagram.com/charjino_24/",
+    handle: "@charjino24",
+    href: "https://www.instagram.com/charjino24/",
   },
   telegram: {
     title: "تلگرام",

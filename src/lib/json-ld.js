@@ -184,7 +184,7 @@ function hubAmountRows(amounts) {
 }
 
 function productDescriptionText(product, fallback) {
-  return asString(product?.description || product?.subtitle || product?.shortDescription || fallback)
+  return asString(product?.seoDescription || product?.description || product?.subtitle || product?.shortDescription || fallback)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 300);
@@ -414,7 +414,7 @@ function productJsonLdBase({ name, description, path, image, brand, family, sku,
 }
 
 export function catalogProductJsonLd({ product, path, skus }) {
-  const title = asString(product?.title);
+  const title = asString(product?.seoTitle) || asString(product?.title);
   const data = productJsonLdBase({
     name: title,
     description: productDescriptionText(product),
@@ -445,7 +445,7 @@ export function shopHubProductJsonLd({
   amounts,
   product,
 } = {}) {
-  const title = asString(name) || asString(product?.title);
+  const title = asString(name) || asString(product?.seoTitle) || asString(product?.title);
   const fam = asString(family) || fulfillmentFamily(product);
   const data = productJsonLdBase({
     name: title,

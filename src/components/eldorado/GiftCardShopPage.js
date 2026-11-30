@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
 import GiftCardBuyFlow from "./GiftCardBuyFlow";
@@ -23,8 +23,10 @@ import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, sho
 import {
   activeHubTabKey,
   bannerTabsFromHub,
+  catalogProductSeoBlocks,
   giftBrandPageSeo,
   giftHubPlatform,
+  giftShopFamilyKey,
   isPlayStationPlusPlatform,
   isTelegramShopId,
   isXboxGamePassPlatform,
@@ -34,21 +36,24 @@ import {
   normalizeGiftPlatform,
   telegramShopHref,
 } from "../../lib/gift-card-shop";
+import { headingFromSeoTitle } from "../../lib/shop-seo";
 import { PS_PLUS_BANNER } from "./data/shopSubscriptionData";
 
 export default async function GiftCardShopPage({ platform, initialSkuId = null }) {
-  await connection();
   const id = normalizeGiftPlatform(platform || "");
   if (!id) notFound();
   const telegramHref = telegramShopHref(id);
-  if (telegramHref) redirect(telegramHref);
-  if (isPlayStationPlusPlatform(id)) redirect("/playstation-plus");
-  if (isXboxGamePassPlatform(id)) redirect("/xbox-game-pass");
-  const [catalog, plus, brandPage, hub] = await Promise.all([
-    loadGiftCardShop(id),
+  if (telegramHref) permanentRedirect(telegramHref);
+  if (isPlayStationPlusPlatform(id)) permanentRedirect("/playstation-plus");
+  if (isXboxGamePassPlatform(id)) permanentRedirect("/xbox-game-pass");
+  const family = giftShopFamilyKey(id) || id;
+  const catalog = await loadGiftCardShop(id);
+  if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
+  await connection();
+  const [plus, brandPage, hub] = await Promise.all([
     id === "playstation" ? loadGiftCardShop("playstation-plus") : Promise.resolve(null),
-    loadGiftBrandPage(id),
-    loadProductHub(giftHubPlatform(id) || id),
+    loadGiftBrandPage(family),
+    loadProductHub(giftHubPlatform(id) || family || id),
   ]);
   if (!catalog.gameName && !plus?.gameName) notFound();
   const href = `/gift-card/${id}`;
@@ -58,16 +63,38 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   }
   if (!name) notFound();
   const telegram = isTelegramShopId(id);
-  const seo =
-    giftBrandPageSeo(brandPage, `خرید ${name}`) ||
-    (telegram ? telegramShopSeo(name, catalog.heroProduct?.description) : giftShopSeo(name));
+  const productSeo = catalogProductSeoBlocks(catalog.heroProduct, catalog.seoTitle || `خرید ${name}`);
+  const brandSeo = giftBrandPageSeo(brandPage, `خرید ${name}`);
+  const fallbackSeo = brandSeo || (telegram ? telegramShopSeo(name, catalog.heroProduct?.description) : giftShopSeo(name));
+  const seo = {
+    title:
+      headingFromSeoTitle(catalog.seoTitle) ||
+      headingFromSeoTitle(productSeo?.title) ||
+      fallbackSeo?.title ||
+      `خرید ${name}`,
+    blocks: productSeo?.blocks?.length ? productSeo.blocks : fallbackSeo?.blocks || [],
+  };
   const faqItems = telegram ? telegramShopFaq() : giftShopFaq(name);
   const tabs = bannerTabsFromHub(hub);
   const activeTab = activeHubTabKey(tabs, href);
 
   return (
     <>
-      <JsonLd data={collectionPageJsonLd({ name: `خرید ${name}`, path: href })} />
+      <JsonLd data={collectionPageJsonLd({ name: catalog.seoTitle || `خرید ${name}`, path: href })} />
+      <JsonLd
+        data={shopHubProductJsonLd({
+          name: catalog.seoTitle || name,
+          path: href,
+          description: catalog.seoDescription || catalog.description || catalog.subtitle,
+          image: catalog.bannerIcon || plus?.bannerIcon,
+          platform: catalog.familyId || id,
+          family: "giftcard",
+          amounts: Array.isArray(catalog.amounts)
+            ? catalog.amounts.filter((row) => !catalog.initialRegion || !row.region || row.region === catalog.initialRegion)
+            : catalog.amounts,
+          product: catalog.heroProduct,
+        })}
+      />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <JsonLd data={howToJsonLd({ name: GIFT_SHOP_CHROME.processTitle, steps: GIFT_SHOP_CHROME.processSteps })} />
       <CategoryNav activeCategory="Gift cards" />
@@ -104,11 +131,14 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
           <div className="pt-6 lg:pt-8">
             <div className="mx-auto w-full max-w-[1208px] px-4 lg:px-6">
               <GiftCardBuyFlow
+                key={catalog.heroProduct?.handle || id}
                 regions={catalog.regions}
                 amounts={catalog.amounts}
                 productIcon={catalog.bannerIcon || plus?.bannerIcon || ""}
                 buyerFieldsByHandle={catalog?.buyerFieldsByHandle || {}}
                 initialSkuId={initialSkuId}
+                regionHrefs={catalog.regionHrefs}
+                initialRegion={catalog.initialRegion}
               />
             </div>
             <div className="mx-auto mt-10 flex w-full max-w-[1208px] flex-col gap-10 px-4 lg:mt-16 lg:gap-[128px] lg:px-6">

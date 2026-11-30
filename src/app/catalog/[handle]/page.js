@@ -1,17 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import CategoryNav from "../../../components/eldorado/CategoryNav";
-import ProductTitleCard from "../../../components/eldorado/ProductTitleCard";
-import RecordRecentView from "../../../components/eldorado/RecordRecentView";
-import Footer from "../../../components/eldorado/Footer";
-import ChatBubble from "../../../components/eldorado/ChatBubble";
+import GameKeyShopPage from "../../../components/eldorado/GameKeyShopPage";
 import { serverFetch, ApiError } from "../../../lib/server-fetcher";
 import { apiPaths } from "../../../lib/api-paths";
-import { formatTomanPrice, productHref } from "../../../lib/format-toman";
+import { productHref } from "../../../lib/format-toman";
 import { storefrontProductHref } from "../../../lib/gift-card-shop";
-import { hrefWithSku } from "../../../lib/sku-query";
-import { FA } from "../../../components/eldorado/data/faCopy";
-import JsonLd from "../../../components/seo/json-ld";
-import { breadcrumbJsonLd, catalogProductJsonLd } from "../../../lib/json-ld";
+import { hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
 import { buildMetadata, notFoundMetadata } from "@/lib/seo";
 
 export const instant = false;
@@ -28,15 +21,18 @@ export async function generateMetadata({ params }) {
     }
     const shopHref = storefrontProductHref(product);
     const path = shopHref || productHref(handle);
+    const seoTitle = String(product.seoTitle || "").trim();
+    const seoDescription = String(product.seoDescription || "").trim();
     const description = String(product.description || product.subtitle || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 160);
     return buildMetadata({
-      title: `${product.title} | شارژینو`,
-      description: description || `خرید ${product.title} از شارژینو.`,
+      title: seoTitle || `${product.title} | شارژینو`,
+      description: seoDescription || description || `خرید ${product.title} از شارژینو.`,
       path,
       image: product.thumbnail || product.image || undefined,
+      noIndex: product.indexable === false,
     });
   } catch {
     return notFoundMetadata({
@@ -44,13 +40,6 @@ export async function generateMetadata({ params }) {
       description: "این محصول در شارژینو پیدا نشد. از فروشگاه یا دسته‌ها ادامه بده.",
     });
   }
-}
-
-function selectedSku(product, raw) {
-  const id = Number(Array.isArray(raw) ? raw[0] : raw);
-  const skus = Array.isArray(product?.skus) ? product.skus : [];
-  if (!Number.isFinite(id) || id < 1) return null;
-  return skus.find((sku) => Number(sku?.id) === id) || null;
 }
 
 export default async function CatalogProductPage({ params, searchParams }) {
@@ -70,41 +59,5 @@ export default async function CatalogProductPage({ params, searchParams }) {
   if (shopHref && shopHref !== productHref(handle)) {
     redirect(hrefWithSku(shopHref, query.sku));
   }
-  const sku = selectedSku(product, query.sku);
-  const price = sku?.price > 0 ? sku.price : product.minPrice;
-  const canBuy = Boolean(product.isOrderable && sku?.id);
-  const path = shopHref || productHref(handle);
-
-  return (
-    <>
-      <JsonLd
-        data={breadcrumbJsonLd([
-          { name: "خانه", path: "/" },
-          { name: product.title, path },
-        ])}
-      />
-      <JsonLd data={catalogProductJsonLd({ product, path, skus: product.skus })} />
-      <CategoryNav />
-      <RecordRecentView
-        product={product}
-        href={productHref(handle)}
-        price={price ? formatTomanPrice(price) : ""}
-      />
-      <main className="relative mx-auto max-w-[1208px] px-4 py-8 md:px-6">
-        <ProductTitleCard product={{ title: product.title, image: product.thumbnail }} />
-        {sku?.name ? <p className="mt-4 text-base text-secondary">{sku.name}</p> : null}
-        {price ? <p className="mt-6 text-2xl font-bold text-ink">{formatTomanPrice(price)}</p> : null}
-        {product.temporarilyUnavailable ? (
-          <p className="mt-4 text-base text-secondary">این کالا فعلاً موجود نیست.</p>
-        ) : null}
-        {canBuy ? (
-          <a href={`/checkout?sku=${encodeURIComponent(sku.id)}`} className="mt-6 inline-flex h-11 items-center rounded-lg bg-brand px-5 text-sm font-bold text-ink">
-            {FA.buyNow}
-          </a>
-        ) : null}
-      </main>
-      <Footer />
-      <ChatBubble />
-    </>
-  );
+  return <GameKeyShopPage product={product} initialSkuId={skuIdFromQuery(query.sku)} />;
 }

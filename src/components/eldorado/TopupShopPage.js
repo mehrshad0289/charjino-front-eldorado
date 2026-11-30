@@ -12,6 +12,7 @@ import { TOPUP_SHOP_CHROME, topupShopFaq, topupShopSeo } from "./data/giftShopCo
 import { SHOP_SUBSCRIPTION_IMAGES } from "./data/shopSubscriptionData";
 import JsonLd from "../seo/json-ld";
 import { shopHubProductJsonLd } from "../../lib/json-ld";
+import { headingFromSeoTitle } from "../../lib/shop-seo";
 
 function hubFaq(shop, name) {
   const rows = Array.isArray(shop?.faq) ? shop.faq : [];
@@ -27,25 +28,39 @@ function hubFaq(shop, name) {
   return custom.length ? custom : topupShopFaq(name);
 }
 
-function hubSeo(shop, name) {
-  const text = String(shop?.description || "").trim();
-  if (!text) return topupShopSeo(name);
+function hubSeo(shop, name, product) {
+  const title = headingFromSeoTitle(product?.seoTitle) || `خرید شارژ ${name}`;
+  const text = String(product?.description || shop?.description || "").trim();
+  if (!text) return { ...topupShopSeo(name), title };
   const blocks = text
     .split(/\n\s*\n/)
     .map((part) => part.trim())
     .filter(Boolean)
     .map((paragraph) => ({ p: paragraph }));
-  return { title: `خرید شارژ ${name}`, blocks: blocks.length ? blocks : [{ p: text }] };
+  return { title, blocks: blocks.length ? blocks : [{ p: text }] };
 }
 
 export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up", href, initialSkuId = null }) {
   const name = catalog?.bannerName || catalog?.gameName || "";
   const icon = catalog?.bannerIcon || "";
-  const seo = hubSeo(catalog?.shop, name);
+  const seo = hubSeo(catalog?.shop, name, catalog?.heroProduct);
   const faqItems = hubFaq(catalog?.shop, name);
 
+  const path = href || "/shop/top-ups";
   return (
     <>
+      <JsonLd
+        data={shopHubProductJsonLd({
+          name: seo.title || name,
+          path,
+          description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
+          image: icon,
+          platform: catalog?.platform,
+          family: "topup",
+          amounts: catalog?.amounts,
+          product: catalog?.heroProduct,
+        })}
+      />
       <CategoryNav activeCategory="Top ups" />
       <RecordRecentView
         product={{

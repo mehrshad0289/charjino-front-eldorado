@@ -108,6 +108,7 @@ export default function ShopAmountCards({
   empty = null,
   attached = true,
   footer = null,
+  toolbar = null,
 }) {
   const [selected, setSelected] = useState(defaultSelected);
   const scrollerRef = useRef(null);
@@ -135,6 +136,7 @@ export default function ShopAmountCards({
     <div
       className={`${attached ? "rounded-b-lg" : "rounded-lg"} bg-white px-4 pb-4 pt-4 shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px] lg:px-6 lg:pb-5`}
     >
+      {toolbar ? <div className="mb-3">{toolbar}</div> : null}
       <div className="mb-3 text-[16px] leading-[24px]">
         <span className="font-bold">{amountLabel} </span>
         <span className="text-graytext">{selectedText}</span>
