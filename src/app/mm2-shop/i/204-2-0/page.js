@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Mm2 Shop - Eldorado",
-  description:
-    "Buy Mm2 Shop from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "فروشگاه Murder Mystery 2 | شارژینو",
+  description: "خرید آیتم Murder Mystery 2 از شارژینو.",
+  path: "/mm2-shop/i/204-2-0",
 });
 
 export default function Page() {

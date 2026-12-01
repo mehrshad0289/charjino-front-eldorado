@@ -14,9 +14,9 @@ import { BUG_BOUNTY_PAGE } from "../../components/eldorado/data/staticPagesData"
    for them (nothing invented). */
 
 export const metadata = noIndexMetadata({
-  title: "Bug Bounty - Eldorado",
-  description:
-    "Report bugs and vulnerabilities on Eldorado and earn cash rewards — from $10 for minor issues to over $5,000 for critical flaws.",
+  title: "باگ‌بانتی | شارژینو",
+  description: "گزارش باگ امنیتی در شارژینو.",
+  path: "/bug-bounty",
 });
 
 export default function BugBountyPage() {

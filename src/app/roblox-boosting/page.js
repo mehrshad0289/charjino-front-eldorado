@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Roblox Boosting - Eldorado",
-  description:
-    "Buy Roblox Boosting from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "بوست روبلاکس | شارژینو",
+  description: "درخواست بوست روبلاکس در شارژینو.",
+  path: "/roblox-boosting",
 });
 
 export default function Page() {

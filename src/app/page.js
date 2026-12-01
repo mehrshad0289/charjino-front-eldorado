@@ -14,11 +14,19 @@ import { loadRecentlyViewed } from "../lib/recently-viewed";
 import JsonLd from "../components/seo/json-ld";
 import { howToJsonLd } from "../lib/json-ld";
 import { HOW_BUYING_STEPS } from "../components/eldorado/HowBuyingWorks";
+import { homeMetadata } from "@/lib/seo";
+import CrawlerLinkList from "../components/seo/crawler-link-list";
+import { loadIndexableGameKeyCards } from "../lib/game-key-shop";
 
 export const instant = false;
+export const metadata = homeMetadata();
 
 export default async function Home() {
-  const [home, recentlyViewed] = await Promise.all([getCatalogHome(), loadRecentlyViewed()]);
+  const [home, recentlyViewed, gameKeys] = await Promise.all([
+    getCatalogHome(),
+    loadRecentlyViewed(),
+    loadIndexableGameKeyCards(24),
+  ]);
   const catalog = home.ok ? home.data : {};
   const popularCards = mapPopularCards(catalog);
   const popularGames = mapPopularGames(catalog);
@@ -28,6 +36,10 @@ export default async function Home() {
   return (
     <>
       <JsonLd data={howToJsonLd({ name: "خرید مطمئن از شارژینو", steps: HOW_BUYING_STEPS })} />
+      <CrawlerLinkList
+        items={gameKeys.map((item) => ({ href: item.href, title: item.name }))}
+        label="کلید بازی"
+      />
       <CategoryNav />
       <main className="relative">
         <Hero />

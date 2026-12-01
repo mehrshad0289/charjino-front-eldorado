@@ -22,6 +22,7 @@ import {
 } from "./topup-hub";
 import { ALL_GAMES, POPULAR_GAMES, RECENTLY_VIEWED_GAMES } from "../components/eldorado/data/referenceData";
 import { CONSOLE_PLATFORMS } from "./console-games";
+import { cleanPublicLabel } from "./public-label";
 import {
   SHOP_ACCOUNTS_HREF,
   SHOP_BOOSTING_HREF,
@@ -207,7 +208,7 @@ function walkPhysicalNodes(nodes, ancestors, rows) {
 }
 
 async function mapPhysicalMega() {
-  const payload = await serverFetch(apiPaths.physicalCategories);
+  const payload = await serverFetch(apiPaths.physicalCategories, { signal: AbortSignal.timeout(2500) });
   const roots = Array.isArray(payload?.categories) ? payload.categories : [];
   const pages = await Promise.all(
     roots.map(async (root) => {
@@ -336,6 +337,7 @@ function uniqueCatalogGames(products, verticalKey) {
     const current = seen.get(key);
     const rank =
       (rec.isPopular ? 2 : 0) + (verticalKey === "Gift cards" && isTelegramDirectProduct(rec) ? 1 : 0);
+    const lastmod = rec.updatedAt || rec.updated_at || rec.createdAt || rec.created_at || "";
     const row = {
       name: stripRegion(title) || title,
       nameEn: stripRegion(asString(rec.titleEn) || asString(rec.nameEn)),
@@ -344,13 +346,18 @@ function uniqueCatalogGames(products, verticalKey) {
       popular: Boolean(rec.isPopular),
       platform,
       rank,
+      lastmod,
     };
     if (!current) {
       seen.set(key, row);
       continue;
     }
-    if (rank > (current.rank || 0)) seen.set(key, { ...row, img: row.img || current.img });
-    else if (!current.img && row.img) current.img = row.img;
+    if (rank > (current.rank || 0)) {
+      seen.set(key, { ...row, img: row.img || current.img, lastmod: lastmod || current.lastmod });
+    } else {
+      if (!current.img && row.img) current.img = row.img;
+      if (lastmod && (!current.lastmod || lastmod > current.lastmod)) current.lastmod = lastmod;
+    }
   }
   return [...seen.values()].filter((row) => row.href);
 }
@@ -398,7 +405,13 @@ function mapCatalogMega(products, verticalKey) {
       : POPULAR_CATALOG_PLATFORMS.includes(row.platform),
   );
   const popular = (flagged.length > 0 ? flagged : byPlatform.length > 0 ? byPlatform : unique).slice(0, 12);
-  const toRow = (row) => ({ name: row.name, nameEn: row.nameEn || "", img: row.img, href: row.href });
+  const toRow = (row) => ({
+    name: row.name,
+    nameEn: row.nameEn || "",
+    img: row.img,
+    href: row.href,
+    lastmod: row.lastmod || "",
+  });
   return { popular: popular.map(toRow), all: all.map(toRow) };
 }
 
@@ -406,7 +419,7 @@ function mapMarketMega(items, offer, shopKey) {
   const rows = (Array.isArray(items) ? items : [])
     .map((item) => {
       const rec = asRecord(item);
-      const name = asString(rec.game_name_fa) || asString(rec.game_name);
+      const name = cleanPublicLabel(asString(rec.game_name_fa) || asString(rec.game_name));
       if (!name) return null;
       const offers = Array.isArray(rec.popular_offers) ? rec.popular_offers : [];
       const href = shopGameHref(shopKey, rec);

@@ -12,6 +12,7 @@ export const instant = false;
 export const metadata = noIndexMetadata({
   title: "نتیجه پرداخت | شارژینو",
   description: "نتیجه پرداخت سفارش فیزیکی شارژینو.",
+  path: "/physical/checkout/result",
 });
 
 const CALLBACK_KEYS = ["trackId", "authority", "orderId", "success", "status"];

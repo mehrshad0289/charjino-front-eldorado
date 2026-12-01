@@ -535,7 +535,7 @@ function emptyShop(id) {
     seoTitle: "",
     seoDescription: "",
     description: "",
-    indexable: true,
+    indexable: false,
     regionHrefs: {},
     initialRegion: "",
     canonicalHref: "",
@@ -935,6 +935,7 @@ export async function loadGiftCardShop(platform, options = {}) {
     return belongsToShop(item, family) && matchesGiftDelivery(item, giftDelivery);
   });
   products.sort((left, right) => Number(isTelegramDirectProduct(right)) - Number(isTelegramDirectProduct(left)));
+  if (products.length === 0) return emptyShop(id);
 
   let buyerFieldsByHandle = {};
   if (products.some(isTelegramDirectProduct)) {
@@ -965,8 +966,8 @@ export async function loadGiftCardShop(platform, options = {}) {
     stripRegion(preferFaTitle(heroProduct)) ||
     stripRegion(heroProduct.title) ||
     stripRegion(heroProduct.titleEn) ||
-    heroProduct.brand ||
-    id;
+    asString(heroProduct.brand) ||
+    (asString(heroProduct.handle) ? id : "");
 
   for (const item of products) {
     const rec = asRecord(item);

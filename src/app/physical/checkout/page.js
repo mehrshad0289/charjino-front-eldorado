@@ -17,6 +17,7 @@ export const instant = false;
 export const metadata = noIndexMetadata({
   title: "تسویه سفارش | شارژینو",
   description: "تسویه سفارش محصولات فیزیکی شارژینو.",
+  path: "/physical/checkout",
 });
 
 const LOGIN_NEXT = "/login?next=/physical/checkout";

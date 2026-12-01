@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Donutsmp Money - Eldorado",
-  description:
-    "Buy Donutsmp Money from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "ارز DonutSMP | شارژینو",
+  description: "خرید ارز DonutSMP از شارژینو.",
+  path: "/donutsmp-money/g/278",
 });
 
 export default function Page() {

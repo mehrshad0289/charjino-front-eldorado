@@ -46,9 +46,9 @@ function Disclaimer({ className }) {
 }
 
 export const metadata = noIndexMetadata({
-  title: "Buy Amazon Prime Subscription Cheap | Amazon Subscription from $1.27 for Prime Video - 1 Month",
-  description:
-    "Top up your Amazon Prime Video balance at Eldorado.gg and start streaming your favorite movies and series in seconds. No long-term subscriptions, just fast and flexible access from verified sellers.",
+  title: "اشتراک Amazon Prime | شارژینو",
+  description: "خرید اشتراک Amazon Prime Video از شارژینو با پرداخت ریالی.",
+  path: "/amazon-prime",
 });
 
 export default function AmazonPrimePage() {

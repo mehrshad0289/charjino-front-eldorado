@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Razer Gold - Eldorado",
-  description:
-    "Buy Razer Gold from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید Razer Gold | شارژینو",
+  description: "خرید ریزر گلد از شارژینو با پرداخت ریالی.",
+  path: "/razer-gold/v/260",
 });
 
 export default function Page() {

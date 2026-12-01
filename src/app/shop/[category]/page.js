@@ -9,11 +9,16 @@ import {
   loadStoreCategory,
 } from "../../../lib/store-engine";
 import JsonLd from "../../../components/seo/json-ld";
-import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/json-ld";
-import { notFoundMetadata, SHOP_KIND_FA } from "@/lib/seo";
+import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from "@/lib/json-ld";
+import CrawlerLinkList from "../../../components/seo/crawler-link-list";
+import { SHOP_KIND_FA } from "@/lib/seo";
 import { metadataFromSeo, resolveShopCategorySeo } from "../../../lib/shop-seo";
 
-function shopCategoryJsonLd(label, path, description) {
+function shopCategoryJsonLd(label, path, description, items = []) {
+  const offers = (Array.isArray(items) ? items : [])
+    .filter((item) => item?.href && (item.name || item.title))
+    .map((item) => ({ href: item.href, title: item.name || item.title }));
+  const itemList = shopHubItemListJsonLd({ name: label, path, offers });
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, { name: label, path }])} />
@@ -22,8 +27,11 @@ function shopCategoryJsonLd(label, path, description) {
           name: label,
           description: description || `خرید ${label} از شارژینو.`,
           path,
+          itemList,
         })}
       />
+      <JsonLd data={itemList} />
+      <CrawlerLinkList items={offers} label={label} />
     </>
   );
 }
@@ -33,12 +41,7 @@ export const instant = false;
 export async function generateMetadata({ params }) {
   const { category } = await params;
   const key = String(category || "").toLowerCase();
-  if (!isStoreCategoryKey(key)) {
-    return notFoundMetadata({
-      title: "دسته پیدا نشد | شارژینو",
-      description: "این دسته در شارژینو پیدا نشد. از فروشگاه ادامه بده.",
-    });
-  }
+  if (!isStoreCategoryKey(key)) notFound();
   const seo = await resolveShopCategorySeo(key);
   const label = seo?.h1 || SHOP_KIND_FA[key] || "فروشگاه";
   return metadataFromSeo(
@@ -69,7 +72,7 @@ export default async function ShopCategoryPage({ params }) {
       const label = seo?.h1 || "گیفت کارت";
       return (
         <>
-          {shopCategoryJsonLd(label, "/shop/gift-cards", seo?.description)}
+          {shopCategoryJsonLd(label, "/shop/gift-cards", seo?.description, items)}
           <DynamicShopPage
             activeCategory="Gift cards"
             title={label}
@@ -86,7 +89,7 @@ export default async function ShopCategoryPage({ params }) {
       const label = seo?.h1 || "شارژ بازی";
       return (
         <>
-          {shopCategoryJsonLd(label, "/shop/top-ups", seo?.description)}
+          {shopCategoryJsonLd(label, "/shop/top-ups", seo?.description, items)}
           <DynamicShopPage
             activeCategory="Top ups"
             title={label}
@@ -122,7 +125,7 @@ export default async function ShopCategoryPage({ params }) {
   const label = seo?.h1 || row.label || SHOP_KIND_FA[key] || "فروشگاه";
   return (
     <>
-      {shopCategoryJsonLd(label, `/shop/${key}`, seo?.description)}
+      {shopCategoryJsonLd(label, `/shop/${key}`, seo?.description, items)}
       <DynamicShopPage
         activeCategory={row.navKey || row.label}
         title={label}

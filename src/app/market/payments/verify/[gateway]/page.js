@@ -11,6 +11,7 @@ export const instant = false;
 
 export const metadata = noIndexMetadata({
   title: "تأیید پرداخت بازارچه — شارژینو",
+  path: "/market/payments/verify",
 });
 
 const GATEWAYS = new Set(["zibal", "zarinpal", "fake"]);

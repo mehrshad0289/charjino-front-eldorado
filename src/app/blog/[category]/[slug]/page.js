@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import BlogHeader from "../../../../components/eldorado/BlogHeader";
@@ -31,7 +30,9 @@ import {
   blogPostJsonLd,
   breadcrumbJsonLd,
   faqPageJsonLd,
+  shopHubItemListJsonLd,
 } from "../../../../lib/json-ld";
+import CrawlerLinkList from "../../../../components/seo/crawler-link-list";
 import { mediaUrl } from "../../../../lib/store-engine";
 import { absoluteUrl } from "../../../../lib/site";
 import { buildMetadata } from "@/lib/seo";
@@ -42,12 +43,12 @@ export async function generateMetadata({ params }) {
   const raw = await params;
   const category = decodeBlogSlug(raw.category);
   const slug = decodeBlogSlug(raw.slug);
-  if (isBlogFileParam(category) || isBlogFileParam(slug)) return {};
+  if (isBlogFileParam(category) || isBlogFileParam(slug)) notFound();
   const data = await loadBlogPost(slug);
   const post = data?.post;
-  if (!post) return {};
+  if (!post) notFound();
   const path = blogPostPath(post.category?.slug, post.slug);
-  if (!path) return {};
+  if (!path) notFound();
   if (post.category?.slug !== category) permanentRedirect(path);
   const image = post.ogImage || post.cover;
   return buildMetadata({
@@ -60,7 +61,6 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function BlogArticlePage({ params }) {
-  await connection();
   const raw = await params;
   const category = decodeBlogSlug(raw.category);
   const slug = decodeBlogSlug(raw.slug);
@@ -115,6 +115,14 @@ export default async function BlogArticlePage({ params }) {
         })}
       />
       {faq.length ? <JsonLd data={faqPageJsonLd(faq)} /> : null}
+      <JsonLd
+        data={shopHubItemListJsonLd({
+          name: `محصولات مرتبط ${post.title}`,
+          path,
+          offers: data.products || [],
+        })}
+      />
+      <CrawlerLinkList items={data.products || []} label="محصولات مرتبط" />
       <BlogHeader
         games={nav.games}
         codes={nav.codes}

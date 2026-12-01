@@ -17,6 +17,8 @@ export const instant = false;
 export const metadata = noIndexMetadata({
   title: "احراز فروشنده — شارژینو",
   description: "برای فروش اکانت، احراز هویت را شروع کن.",
+  path: "/verify/status",
+  follow: true,
 });
 
 function InfoIcon() {

@@ -7,7 +7,9 @@ import { CONSOLE_PLATFORMS } from "../../../lib/console-games";
 
 import { metadataFromSeo, resolveShopCategorySeo } from "../../../lib/shop-seo";
 import JsonLd from "../../../components/seo/json-ld";
-import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/json-ld";
+import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from "@/lib/json-ld";
+import CrawlerLinkList from "../../../components/seo/crawler-link-list";
+import { loadIndexableGameKeyCards } from "../../../lib/game-key-shop";
 
 export const instant = false;
 
@@ -24,15 +26,26 @@ export async function generateMetadata() {
 
 export default async function GamesShopPage() {
   const seo = await resolveShopCategorySeo("games");
+  const keyCards = await loadIndexableGameKeyCards(24);
   const title = seo?.h1 || FA.games;
   const description =
     seo?.body ||
     seo?.description ||
     "کنسول را انتخاب کنید. تب بازی آگهی‌های دیسک، کارتریج، اکانت و راک است. شارژ با آیدی، آیتم و ارز داخل بازی در دستهٔ خودشان می‌مانند.";
+  const keyList = shopHubItemListJsonLd({
+    name: "کلید بازی",
+    path: "/shop/games",
+    offers: keyCards.map((item) => ({ href: item.href, title: item.name })),
+  });
   return (
     <div className="min-h-screen bg-page text-ink">
       <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, { name: title, path: "/shop/games" }])} />
-      <JsonLd data={collectionPageJsonLd({ name: title, description, path: "/shop/games" })} />
+      <JsonLd data={collectionPageJsonLd({ name: title, description, path: "/shop/games", itemList: keyList })} />
+      <JsonLd data={keyList} />
+      <CrawlerLinkList
+        items={keyCards.map((item) => ({ href: item.href, title: item.name }))}
+        label="کلید بازی"
+      />
       <CategoryNav activeCategory="Games" />
       <main className="mx-auto w-full max-w-[1048px] px-4 py-8">
         <h1 className="text-[30px] font-semibold leading-[36px]">{title}</h1>

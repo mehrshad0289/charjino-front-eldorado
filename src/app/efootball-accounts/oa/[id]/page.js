@@ -34,9 +34,9 @@ export function generateStaticParams() {
 }
 
 export const metadata = noIndexMetadata({
-  title: "[ ANDROID ] ACC 3000 COINS, 2.5M GP - Eldorado",
-  description:
-    "Buy eFootball accounts with full email access on Eldorado. Instant delivery from verified sellers, money-back guarantee protected by TradeShield and 24/7 live support.",
+  title: "خرید اکانت eFootball | شارژینو",
+  description: "خرید اکانت ای‌فوتبال از فروشنده‌های تأییدشده در شارژینو.",
+  path: "/efootball-accounts",
 });
 
 export default async function ProductSinglePage({ params }) {

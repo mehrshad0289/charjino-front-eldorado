@@ -5,41 +5,46 @@ import { apiPaths } from "../../../lib/api-paths";
 import { productHref } from "../../../lib/format-toman";
 import { storefrontProductHref } from "../../../lib/gift-card-shop";
 import { hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
-import { buildMetadata, notFoundMetadata } from "@/lib/seo";
+import { buildMetadata } from "@/lib/seo";
+import { cleanPublicLabel } from "../../../lib/public-label";
 
 export const instant = false;
 
+function catalogMetaDescription(product, name) {
+  const seoDescription = String(product.seoDescription || "").trim();
+  if (seoDescription && !/^کلید بازی بعد از پرداخت/u.test(seoDescription) && seoDescription.length >= 40) {
+    return cleanPublicLabel(seoDescription).slice(0, 160);
+  }
+  const desc = cleanPublicLabel(String(product.description || "").replace(/\s+/g, " "));
+  const sub = cleanPublicLabel(String(product.subtitle || "").replace(/\s+/g, " "));
+  const source = desc.length >= sub.length ? desc : sub;
+  if (source.length >= 40 && !/^کلید بازی بعد از پرداخت/u.test(source)) return source.slice(0, 160);
+  return `خرید ${name} از شارژینو با پرداخت تومانی و تحویل پس از پرداخت.`;
+}
+
 export async function generateMetadata({ params }) {
   const { handle } = await params;
+  let product;
   try {
-    const product = await serverFetch(apiPaths.catalogProduct(handle));
-    if (!product?.title) {
-      return notFoundMetadata({
-        title: "محصول پیدا نشد | شارژینو",
-        description: "این محصول در شارژینو پیدا نشد. از فروشگاه یا دسته‌ها ادامه بده.",
-      });
+    product = await serverFetch(apiPaths.catalogProduct(handle));
+  } catch (error) {
+    if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 301 || error.statusCode === 308)) {
+      notFound();
     }
-    const shopHref = storefrontProductHref(product);
-    const path = shopHref || productHref(handle);
-    const seoTitle = String(product.seoTitle || "").trim();
-    const seoDescription = String(product.seoDescription || "").trim();
-    const description = String(product.description || product.subtitle || "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 160);
-    return buildMetadata({
-      title: seoTitle || `${product.title} | شارژینو`,
-      description: seoDescription || description || `خرید ${product.title} از شارژینو.`,
-      path,
-      image: product.thumbnail || product.image || undefined,
-      noIndex: product.indexable === false,
-    });
-  } catch {
-    return notFoundMetadata({
-      title: "محصول پیدا نشد | شارژینو",
-      description: "این محصول در شارژینو پیدا نشد. از فروشگاه یا دسته‌ها ادامه بده.",
-    });
+    throw error;
   }
+  if (!product?.title) notFound();
+  const shopHref = storefrontProductHref(product);
+  const path = shopHref || productHref(handle);
+  const name = cleanPublicLabel(product.title);
+  const seoTitle = cleanPublicLabel(product.seoTitle);
+  return buildMetadata({
+    title: seoTitle || `خرید ${name} | شارژینو`,
+    description: catalogMetaDescription(product, name),
+    path,
+    image: product.thumbnail || product.image || undefined,
+    noIndex: product.indexable === false,
+  });
 }
 
 export default async function CatalogProductPage({ params, searchParams }) {

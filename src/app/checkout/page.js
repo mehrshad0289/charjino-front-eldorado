@@ -56,6 +56,7 @@ export const instant = false;
 export const metadata = noIndexMetadata({
   title: "پرداخت — شارژینو",
   description: "پرداخت امن سفارش شارژینو.",
+  path: "/checkout",
 });
 
 function LockIcon() {

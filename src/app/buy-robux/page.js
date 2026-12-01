@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Buy Robux - Eldorado",
-  description:
-    "Buy Buy Robux from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید روباکس | شارژینو",
+  description: "خرید روباکس روبلاکس از شارژینو با پرداخت ریالی.",
+  path: "/buy-robux",
 });
 
 export default function Page() {

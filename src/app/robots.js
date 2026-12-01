@@ -18,17 +18,7 @@ export default async function robots() {
     rules: {
       userAgent: "*",
       allow: ["/_next/image", "/_next/static", "/"],
-      disallow: [
-        "/login",
-        "/dashboard",
-        "/checkout",
-        "/orders",
-        "/payments",
-        "/verify",
-        "/sell",
-        "/pagelist",
-        "/api/",
-      ],
+      disallow: ["/login", "/dashboard", "/checkout", "/orders", "/payments", "/api/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: "charjino.ir",

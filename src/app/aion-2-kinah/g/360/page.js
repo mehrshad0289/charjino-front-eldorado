@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Aion 2 Kinah - Eldorado",
-  description:
-    "Buy Aion 2 Kinah from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید Kinah Aion 2 | شارژینو",
+  description: "خرید ارز Aion 2 از شارژینو.",
+  path: "/aion-2-kinah/g/360",
 });
 
 export default function Page() {

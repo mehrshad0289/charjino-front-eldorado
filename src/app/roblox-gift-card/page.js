@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Roblox Gift Card - Eldorado",
-  description:
-    "Buy Roblox Gift Card from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "گیفت کارت روبلاکس | شارژینو",
+  description: "خرید گیفت کارت روبلاکس از شارژینو با پرداخت ریالی.",
+  path: "/roblox-gift-card",
 });
 
 export default function Page() {

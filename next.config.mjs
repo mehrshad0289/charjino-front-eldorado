@@ -59,6 +59,23 @@ const nextConfig = {
       { source: "/market/terms", destination: "/terms-of-service", permanent: true },
       { source: "/market/buyer-terms", destination: "/terms-of-service", permanent: true },
       { source: "/market/seller-terms", destination: "/support/articles/8408997-seller-rules", permanent: true },
+      { source: "/efootball-accounts", destination: "/shop/accounts/efootball-accounts", permanent: true },
+      { source: "/efootball-accounts/:path*", destination: "/shop/accounts/efootball-accounts", permanent: true },
+      { source: "/roblox-accounts-for-sale", destination: "/shop/accounts/roblox", permanent: true },
+      { source: "/roblox-items", destination: "/shop/items/roblox-items", permanent: true },
+      { source: "/roblox-gift-card", destination: "/gift-card/roblox", permanent: true },
+      { source: "/xbox-gift-card", destination: "/gift-card/xbox", permanent: true },
+      { source: "/amazon-prime", destination: "/gift-card/amazon-prime", permanent: true },
+      { source: "/shop/top-ups/roblox", destination: "/shop/currency/roblox-currency", permanent: true },
+      { source: "/buy-robux", destination: "/shop/currency/roblox-currency", permanent: true },
+      { source: "/top-up-roblox", destination: "/shop/currency/roblox-currency", permanent: true },
+      { source: "/shop/currency/roblox", destination: "/shop/currency/roblox-currency", permanent: true },
+      { source: "/valorant-accounts", destination: "/shop/accounts/valorant-accounts", permanent: true },
+      { source: "/valorant-accounts/:path*", destination: "/shop/accounts/valorant-accounts", permanent: true },
+      { source: "/fortnite-vbucks", destination: "/shop/top-ups/fortnite", permanent: true },
+      { source: "/fortnite-vbucks/:path*", destination: "/shop/top-ups/fortnite", permanent: true },
+      { source: "/razer-gold", destination: "/gift-card/razer-gold", permanent: true },
+      { source: "/razer-gold/:path*", destination: "/gift-card/razer-gold", permanent: true },
     ];
   },
   async rewrites() {
@@ -78,8 +95,24 @@ const nextConfig = {
     };
   },
   async headers() {
+    const noIndexFollow = [{ key: "X-Robots-Tag", value: "noindex, follow" }];
+    const noIndexNoFollow = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/pagelist", headers: noIndexFollow },
+      { source: "/pagelist/:path*", headers: noIndexFollow },
+      { source: "/sell", headers: noIndexFollow },
+      { source: "/verify/:path*", headers: noIndexFollow },
+      { source: "/coming-soon", headers: noIndexFollow },
+      { source: "/dsa", headers: noIndexFollow },
+      { source: "/pay/test", headers: noIndexNoFollow },
+      { source: "/login", headers: noIndexNoFollow },
+      { source: "/dashboard/:path*", headers: noIndexNoFollow },
+      { source: "/checkout", headers: noIndexNoFollow },
+      { source: "/checkout/:path*", headers: noIndexNoFollow },
+      { source: "/orders", headers: noIndexNoFollow },
+      { source: "/orders/:path*", headers: noIndexNoFollow },
+      { source: "/payments/:path*", headers: noIndexNoFollow },
       {
         source: "/fonts/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

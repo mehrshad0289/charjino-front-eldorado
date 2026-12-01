@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Roblox Accounts For Sale - Eldorado",
-  description:
-    "Buy Roblox Accounts For Sale from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید اکانت روبلاکس | شارژینو",
+  description: "خرید اکانت روبلاکس از فروشنده‌های تأییدشده در شارژینو.",
+  path: "/roblox-accounts-for-sale",
 });
 
 export default function Page() {

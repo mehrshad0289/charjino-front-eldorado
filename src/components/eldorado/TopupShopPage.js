@@ -11,7 +11,7 @@ import RecordRecentView from "./RecordRecentView";
 import { TOPUP_SHOP_CHROME, topupShopFaq, topupShopSeo } from "./data/giftShopCopy";
 import { SHOP_SUBSCRIPTION_IMAGES } from "./data/shopSubscriptionData";
 import JsonLd from "../seo/json-ld";
-import { shopHubProductJsonLd } from "../../lib/json-ld";
+import { faqFromShopItems, faqPageJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
 
 function hubFaq(shop, name) {
@@ -52,7 +52,7 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
       <JsonLd
         data={shopHubProductJsonLd({
           name: seo.title || name,
-          path,
+          path: String(path).startsWith("/shop/") ? path : "/shop/top-ups",
           description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
           image: icon,
           platform: catalog?.platform,
@@ -61,6 +61,7 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
           product: catalog?.heroProduct,
         })}
       />
+      <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <CategoryNav activeCategory="Top ups" />
       <RecordRecentView
         product={{

@@ -8,7 +8,7 @@ import { FA } from "../../../../components/eldorado/data/faCopy";
 import { serverFetch, ApiError } from "../../../../lib/server-fetcher";
 import { apiPaths } from "../../../../lib/api-paths";
 import { ensureAccessToken } from "../../../../lib/ensure-access-token";
-import { buildMetadata, notFoundMetadata } from "@/lib/seo";
+import { buildMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd } from "../../../../lib/json-ld";
 import {
   decodePhysicalSlug,
@@ -31,12 +31,7 @@ function productDescription(product) {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const product = await loadPhysicalProduct(slug);
-  if (!product?.name) {
-    return notFoundMetadata({
-      title: "محصول پیدا نشد | شارژینو",
-      description: "این محصول در محصولات فیزیکی شارژینو پیدا نشد.",
-    });
-  }
+  if (!product?.name) notFound();
   return buildMetadata({
     title: `${product.name} | شارژینو`,
     description: productDescription(product),

@@ -18,9 +18,9 @@ import ChatBubble from "../../components/eldorado/ChatBubble";
    (documented). */
 
 export const metadata = noIndexMetadata({
-  title: "Roblox Items For Sale - Eldorado",
-  description:
-    "Buy Roblox items from verified sellers: limiteds, game items and more with fast delivery and TradeShield protection.",
+  title: "خرید آیتم روبلاکس | شارژینو",
+  description: "خرید آیتم روبلاکس از فروشنده‌های تأییدشده در شارژینو.",
+  path: "/roblox-items",
 });
 
 export default function RobloxItemsPage() {

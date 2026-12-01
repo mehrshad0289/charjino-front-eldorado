@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import BlogHeader from "../../../components/eldorado/BlogHeader";
@@ -17,38 +16,35 @@ import {
   loadBlogPost,
 } from "../../../lib/blog";
 import { breadcrumbJsonLd, collectionPageJsonLd } from "../../../lib/json-ld";
-import { buildMetadata, notFoundMetadata } from "@/lib/seo";
+import { buildMetadata } from "@/lib/seo";
 
 export const instant = false;
 
 export async function generateMetadata({ params }) {
   const { category } = await params;
   const slug = decodeBlogSlug(category);
-  if (slug === "sitemap.xml" || isBlogFileParam(slug)) {
-    return notFoundMetadata();
-  }
+  if (slug === "sitemap.xml" || isBlogFileParam(slug)) notFound();
   const banner = await loadBlogCategory(slug, 0, 1);
   if (!banner || !banner.category) {
     const data = await loadBlogPost(slug);
     const path = canonicalBlogPostPath(data?.post);
     if (path) permanentRedirect(path);
-    return notFoundMetadata({
-      title: "مطلب پیدا نشد | شارژینو",
-      description: "این مطلب در بلاگ شارژینو پیدا نشد.",
-    });
+    notFound();
   }
   const seo = banner.seo || {};
   const title = seo.title || `${banner.category.title} | بلاگ شارژینو`;
+  const postCount = Number(banner.meta?.total);
+  const thinCategory = Number.isFinite(postCount) && postCount < 2;
   return buildMetadata({
     title,
     description: seo.description || banner.category.description || `مطالب ${banner.category.title} در بلاگ شارژینو.`,
     path: blogCategoryPath(banner.category.slug),
-    noIndex: Boolean(seo.noindex || banner.category.noindex),
+    noIndex: Boolean(seo.noindex || banner.category.noindex || thinCategory),
+    follow: true,
   });
 }
 
 export default async function BlogCategoryPage({ params }) {
-  await connection();
   const { category } = await params;
   const slug = decodeBlogSlug(category);
   if (slug === "sitemap.xml" || isBlogFileParam(slug)) notFound();

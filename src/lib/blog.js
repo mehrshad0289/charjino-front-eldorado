@@ -1,5 +1,7 @@
 import { cache } from "react";
 import { apiPaths } from "./api-paths";
+import { productHref } from "./format-toman";
+import { storefrontProductHref } from "./gift-card-shop";
 import { ApiError, serverFetch } from "./server-fetcher";
 import { ensureAccessToken } from "./ensure-access-token";
 import { mediaUrl } from "./store-engine";
@@ -334,6 +336,20 @@ export const loadBlogCategory = cache(async (slug, offset = 0, perPage = 8) => {
   }
 });
 
+function mapBlogProduct(row) {
+  const rec = asRecord(row);
+  const handle = asString(rec.handle);
+  const title = asString(rec.title);
+  if (!handle || !title) return null;
+  const href = storefrontProductHref(rec) || productHref(handle);
+  if (!href) return null;
+  return {
+    href,
+    title,
+    image: asString(rec.image),
+  };
+}
+
 export const loadBlogPost = cache(async (slug) => {
   const decoded = decodeBlogSlug(slug) || asString(slug);
   if (!decoded) return null;
@@ -345,6 +361,7 @@ export const loadBlogPost = cache(async (slug) => {
     return {
       post,
       related: asArray(rec.related).map(mapBlogCard).filter(Boolean),
+      products: asArray(rec.products).map(mapBlogProduct).filter(Boolean),
     };
   } catch (error) {
     if (error instanceof ApiError && (error.statusCode === 301 || error.statusCode === 308)) {
@@ -383,11 +400,11 @@ export function emptyBlogComments(page = 1) {
   };
 }
 
-export async function loadBlogComments(slug, page = 1) {
+export async function loadBlogComments(slug, page = 1, { withAuth = false } = {}) {
   const key = decodeBlogSlug(slug) || slug;
   if (!asString(key)) return emptyBlogComments(page);
   try {
-    const accessToken = await ensureAccessToken();
+    const accessToken = withAuth ? await ensureAccessToken() : null;
     const data = await serverFetch(apiPaths.blogPostComments(key, { page, perPage: BLOG_COMMENTS_PER_PAGE }), {
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     });

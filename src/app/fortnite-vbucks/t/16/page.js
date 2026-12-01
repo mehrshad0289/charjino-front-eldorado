@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Fortnite Vbucks - Eldorado",
-  description:
-    "Buy Fortnite Vbucks from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید ویباکس فورتنایت | شارژینو",
+  description: "خرید ویباکس فورتنایت از شارژینو با پرداخت ریالی.",
+  path: "/fortnite-vbucks/t/16",
 });
 
 export default function Page() {

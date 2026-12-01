@@ -96,6 +96,21 @@ const COPY = {
   },
 };
 
+export function shopHubFaqItems(kind = "accounts", gameName) {
+  const name = gameName || "بازی";
+  const copy = COPY[kind] || COPY.accounts;
+  return [
+    { q: copy.h1(name), a: copy.intro(name) },
+    { q: copy.listTitle(name), a: copy.listBody(name) },
+    { q: copy.buyTitle(name), a: copy.buyBody(name) },
+    { q: copy.howTitle(name), a: copy.steps(name).join(" ") },
+    {
+      q: "پول شما چطور امن می‌ماند",
+      a: SAFETY.map((item) => `${item.title}. ${item.text}`).join(" "),
+    },
+  ];
+}
+
 export default function ShopHubSeo({ kind = "accounts", gameName, countLabel, title, intro }) {
   const name = gameName || "بازی";
   const copy = COPY[kind] || COPY.accounts;

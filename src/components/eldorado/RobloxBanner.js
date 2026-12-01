@@ -6,7 +6,7 @@ export default function RobloxBanner() {
     <div className="relative z-10 mb-16">
       <div className="mx-auto max-w-[1208px] px-4 md:px-6">
         <a
-          href="https://www.eldorado.gg/roblox-items/i/70-2-0"
+          href="/shop/currency/roblox"
           className="block h-[76px] overflow-hidden rounded-lg"
         >
           <img

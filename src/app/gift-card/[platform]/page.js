@@ -8,21 +8,25 @@ import {
   normalizeGiftPlatform,
 } from "../../../lib/gift-card-shop";
 import { skuIdFromQuery } from "../../../lib/sku-query";
+import { notFound } from "next/navigation";
 import { buildMetadata } from "@/lib/seo";
-import { loadCatalogGroupSeo } from "../../../lib/shop-seo";
+import { cleanPublicLabel, loadCatalogGroupSeo } from "../../../lib/shop-seo";
 
 export const instant = false;
 
 export async function generateMetadata({ params }) {
   const { platform } = await params;
   const id = normalizeGiftPlatform(platform);
-  const shop = id ? await loadGiftCardShop(id) : null;
+  if (!id) notFound();
+  const shop = await loadGiftCardShop(id);
+  const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
+  if (!shop?.gameName && !plus?.gameName) notFound();
   const family = shop?.familyId || giftShopFamilyKey(id) || id;
   const [brandPage, group] = await Promise.all([
     family ? loadGiftBrandPage(family) : Promise.resolve(null),
     family ? loadCatalogGroupSeo(family) : Promise.resolve(null),
   ]);
-  const name = shop?.bannerName || shop?.gameName || group?.title || id || "گیفت کارت";
+  const name = cleanPublicLabel(shop?.bannerName || shop?.gameName || plus?.bannerName || plus?.gameName || "گیفت کارت");
   const telegram = isTelegramShopId(id);
   const fallback = telegram
     ? {

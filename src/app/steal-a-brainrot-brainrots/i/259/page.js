@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Steal A Brainrot Brainrots - Eldorado",
-  description:
-    "Buy Steal A Brainrot Brainrots from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "آیتم Steal a Brainrot | شارژینو",
+  description: "خرید آیتم Steal a Brainrot از شارژینو.",
+  path: "/steal-a-brainrot-brainrots/i/259",
 });
 
 export default function Page() {

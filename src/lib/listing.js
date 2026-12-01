@@ -1,6 +1,7 @@
 import { onlyDigits, toFaDigits } from "./fa-digits";
 import { defaultOfferPlatforms } from "./offer-platforms";
 import { formatTomanInWords } from "./price";
+import { shopHubSlug } from "./shop-hub-slug";
 
 export const LISTING_PRICE_MIN = 10_000;
 export const LISTING_PRICE_MAX = 2_000_000_000;
@@ -91,15 +92,21 @@ export function listingShopCategory(offer) {
 
 export function listingShopHub(row) {
   if (row?.offer_type === "ConsoleGame") {
-    return String(row?.attributes?.platform || "").trim();
+    return shopHubSlug(row?.attributes?.platform);
   }
-  return String(row?.game_name || "").trim();
+  return shopHubSlug(row?.game_name);
+}
+
+export function listingPublicSlug(value) {
+  const raw = String(value || "").trim();
+  if (!raw || /^\d+$/.test(raw)) return "";
+  return raw.replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
 export function listingShopHref(row) {
-  const slug = String(row?.slug || "").trim();
+  const slug = listingPublicSlug(row?.slug);
   const hub = listingShopHub(row);
-  if (!slug || !hub || /^\d+$/.test(slug)) return "";
+  if (!slug || !hub || /^\d+$/.test(slug) || /^\d+$/.test(hub)) return "";
   return `/shop/${listingShopCategory(row.offer_type)}/${encodeURIComponent(hub)}/${encodeURIComponent(slug)}`;
 }
 

@@ -2,6 +2,7 @@ export const PAGE_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=3
 
 const PUBLIC_EXACT = new Set([
   "/",
+  "/blog",
   "/become-seller",
   "/contact-us",
   "/playstation-plus",
@@ -12,6 +13,7 @@ const PUBLIC_PREFIXES = [
   "/shop/",
   "/gift-card/",
   "/catalog/",
+  "/blog/",
   "/users/",
   "/top-up-",
 ];

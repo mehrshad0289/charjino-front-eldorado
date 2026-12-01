@@ -15,9 +15,9 @@ const BANNER_IMG =
   "https://assetsdelivery.eldorado.gg/v7/_assets_/miscellaneous/v8/4-percent-city-banner-desktop.png";
 
 export const metadata = noIndexMetadata({
-  title: "eFootball Accounts For Sale - Eldorado",
-  description:
-    "Buy eFootball accounts with high collective strength, delivered instantly with full access. Compare offers from verified sellers.",
+  title: "خرید اکانت eFootball | شارژینو",
+  description: "خرید اکانت ای‌فوتبال از فروشنده‌های تأییدشده در شارژینو.",
+  path: "/efootball-accounts",
 });
 
 export default function EFootballAccountsPage() {

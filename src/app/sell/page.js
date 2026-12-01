@@ -9,6 +9,8 @@ export const instant = false;
 
 export const metadata = noIndexMetadata({
   title: "فروش — شارژینو",
+  path: "/sell",
+  follow: true,
 });
 
 export default async function SellEntryPage() {

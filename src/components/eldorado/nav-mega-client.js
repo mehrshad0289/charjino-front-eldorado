@@ -5,6 +5,11 @@ export function peekNavMega(vertical) {
   return cache.get(vertical) ?? null;
 }
 
+export function hasPhysicalMegaItems() {
+  const mega = peekNavMega("Physical");
+  return Array.isArray(mega?.all) && mega.all.length > 0;
+}
+
 export function loadNavMega(vertical) {
   if (!vertical) return Promise.resolve(null);
   const hit = cache.get(vertical);

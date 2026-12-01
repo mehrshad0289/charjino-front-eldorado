@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Ea Fc Coins - Eldorado",
-  description:
-    "Buy Ea Fc Coins from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید کوین EA FC | شارژینو",
+  description: "خرید کوین EA FC از شارژینو با پرداخت ریالی.",
+  path: "/ea-fc-coins/g/142-0-0",
 });
 
 export default function Page() {

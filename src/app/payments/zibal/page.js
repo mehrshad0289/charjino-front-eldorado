@@ -10,6 +10,7 @@ export const instant = false;
 
 export const metadata = noIndexMetadata({
   title: "تأیید پرداخت — شارژینو",
+  path: "/payments/zibal",
 });
 
 export default async function ZibalPaymentReturnPage() {

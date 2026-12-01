@@ -10,7 +10,8 @@ import {
 import { canonicalShopHubPath, MARKET_SHOP_CATEGORIES, shopHubPath } from "./shop-hub-canonical";
 import { canonicalTopupHrefKey } from "./topup-hub";
 import { isStoreCategoryKey, loadStoreCategoryMeta, resolveMarketGame } from "./store-engine";
-import { consolePlatform } from "./console-games";
+import { consolePlatform, consoleShopKey } from "./console-games";
+import { cleanPublicLabel } from "./public-label";
 import { buildMetadata, SHOP_KIND_FA } from "./seo";
 
 export const CATALOG_GROUP_BY_SHOP_KEY = {
@@ -28,15 +29,26 @@ function asString(value) {
 }
 
 function clipMeta(text, max = 160) {
-  return asString(text).replace(/\s+/g, " ").trim().slice(0, max);
+  const cleaned = cleanPublicLabel(
+    asString(text)
+      .replace(/مشخصات و قیمت همان صفحه است[.،.]?/gu, " ")
+      .replace(/^کلید بازی بعد از پرداخت(?:[.،])?$/u, "")
+      .replace(/\s+/g, " "),
+  );
+  if (cleaned.length < 24) return "";
+  return cleaned.slice(0, max);
 }
 
+export { cleanPublicLabel };
+
 export function headingFromSeoTitle(title) {
-  return asString(title)
-    .replace(/\s*[|\-–]\s*قیمت مناسب\s*[|\-–]\s*شارژینو\s*$/u, "")
-    .replace(/\s*[|\-–]\s*شارژینو\s*$/u, "")
-    .replace(/\s*[|\-–]\s*قیمت مناسب\s*$/u, "")
-    .trim();
+  return cleanPublicLabel(
+    asString(title)
+      .replace(/\s*[|\-–]\s*قیمت مناسب\s*[|\-–]\s*شارژینو\s*$/u, "")
+      .replace(/\s*[|\-–]\s*شارژینو\s*$/u, "")
+      .replace(/\s*[|\-–]\s*قیمت مناسب\s*$/u, "")
+      .trim(),
+  );
 }
 
 export function shopKindLabel(categoryKey) {
@@ -68,12 +80,14 @@ export async function loadCatalogGroupSeo(slug) {
 }
 
 function fallbackCategoryDescription(label) {
-  return `خرید ${label} از شارژینو. آگهی‌ها و محصولات واقعی همین صفحه است.`;
+  const name = cleanPublicLabel(label);
+  return `خرید ${name} از شارژینو با پرداخت تومانی.`;
 }
 
 function fallbackHubDescription(kind, name) {
-  if (!kind) return `صفحه ${name} در شارژینو.`;
-  return `خرید ${kind} ${name} در شارژینو. مشخصات و قیمت همان صفحه است.`;
+  const label = cleanPublicLabel(name);
+  if (!kind) return `خرید ${label} از شارژینو با پرداخت تومانی.`;
+  return `خرید ${kind} ${label} از شارژینو با پرداخت تومانی و تحویل پس از پرداخت.`;
 }
 
 export function pickDocumentSeo({
@@ -86,7 +100,7 @@ export function pickDocumentSeo({
   image,
   noIndex = false,
 } = {}) {
-  const title = asString(seoTitle) || asString(fallbackTitle);
+  const title = cleanPublicLabel(asString(seoTitle) || asString(fallbackTitle));
   const metaDescription =
     clipMeta(seoDescription) || clipMeta(description) || asString(fallbackDescription);
   return {
@@ -106,7 +120,7 @@ export function metadataFromSeo(seo) {
   return buildMetadata({
     title: rec.title,
     description: rec.description,
-    path: rec.path || "/",
+    path: rec.path,
     image: rec.image,
     noIndex: rec.noIndex === true,
   });
@@ -141,8 +155,17 @@ export async function resolveShopHubSeo(categoryKey, hub) {
   if (key === "top-ups") {
     const hubKey = canonicalTopupHrefKey(raw) || normalizeGiftPlatform(raw) || raw;
     const shop = await loadTopupShop(hubKey);
+    if (!asString(shop?.gameName)) {
+      const currencyGame = await resolveMarketGame("currency", hubKey);
+      if (currencyGame) {
+        const dest = (await canonicalShopHubPath("currency", hubKey)) || `/shop/currency/${encodeURIComponent(hubKey)}`;
+        return { redirectTo: dest };
+      }
+      return { missing: true };
+    }
     const group = await loadCatalogGroupSeo(hubKey);
-    const name = asString(shop?.bannerName) || asString(shop?.gameName) || asString(group?.title) || hubKey;
+    const name = cleanPublicLabel(asString(shop?.bannerName) || asString(shop?.gameName));
+    const slugRedirect = hubKey !== raw ? `/shop/top-ups/${encodeURIComponent(hubKey)}` : "";
     return {
       ...pickDocumentSeo({
         seoTitle: shop?.seoTitle || group?.seoTitle,
@@ -156,17 +179,21 @@ export async function resolveShopHubSeo(categoryKey, hub) {
       }),
       name,
       kind,
-      redirectTo: hubKey !== raw ? `/shop/top-ups/${encodeURIComponent(hubKey)}` : "",
+      redirectTo: slugRedirect,
     };
   }
 
   if (key === "gift-cards") {
     const id = normalizeGiftPlatform(raw) || raw;
     const shop = await loadGiftCardShop(id);
+    const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
+    if (!asString(shop?.gameName) && !asString(plus?.gameName)) return { missing: true };
     const family = asString(shop?.familyId) || id;
     const group = (await loadCatalogGroupSeo(id)) || (await loadCatalogGroupSeo(family));
     const href = asString(shop?.redirectTo) || asString(shop?.canonicalHref) || giftShopHref(id);
-    const name = asString(shop?.bannerName) || asString(shop?.gameName) || asString(group?.title) || id;
+    const name = cleanPublicLabel(
+      asString(shop?.bannerName) || asString(shop?.gameName) || asString(plus?.bannerName) || asString(plus?.gameName),
+    );
     return {
       ...pickDocumentSeo({
         seoTitle: shop?.seoTitle || group?.seoTitle,
@@ -186,7 +213,8 @@ export async function resolveShopHubSeo(categoryKey, hub) {
 
   if (MARKET_SHOP_CATEGORIES.includes(key)) {
     const game = await resolveMarketGame(key, raw);
-    const name = asString(game?.game_name_fa) || asString(game?.game_name) || raw;
+    if (!game) return { missing: true };
+    const name = cleanPublicLabel(asString(game?.game_name_fa) || asString(game?.game_name));
     const canonical = (await canonicalShopHubPath(key, raw)) || currentPath;
     return {
       ...pickDocumentSeo({
@@ -201,26 +229,24 @@ export async function resolveShopHubSeo(categoryKey, hub) {
   }
 
   if (key === "games") {
+    const platformKey = consoleShopKey(raw) || asString(raw).toLowerCase();
+    const row = consolePlatform(platformKey);
+    if (!row) return { missing: true };
     const group = await loadCatalogGroupSeo("game-keys");
-    const row = consolePlatform(raw);
-    const name = asString(row?.title) || raw;
+    const name = cleanPublicLabel(asString(row?.title) || platformKey);
     return {
       ...pickDocumentSeo({
         seoDescription: group?.seoDescription,
         description: group?.description || asString(row?.text),
         fallbackTitle: `خرید بازی ${name} | شارژینو`,
         fallbackDescription: asString(row?.text) || fallbackHubDescription("بازی", name),
-        path: `/shop/games/${encodeURIComponent(raw)}`,
+        path: `/shop/games/${encodeURIComponent(platformKey)}`,
       }),
       name,
       kind: "بازی",
-      redirectTo: "",
+      redirectTo: platformKey !== raw ? `/shop/games/${encodeURIComponent(platformKey)}` : "",
     };
   }
 
-  return pickDocumentSeo({
-    fallbackTitle: kind ? `خرید ${kind} ${raw} | شارژینو` : `${raw} | شارژینو`,
-    fallbackDescription: fallbackHubDescription(kind, raw),
-    path: currentPath,
-  });
+  return { missing: true };
 }

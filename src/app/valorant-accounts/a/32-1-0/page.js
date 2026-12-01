@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Valorant Accounts - Eldorado",
-  description:
-    "Buy Valorant Accounts from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "خرید اکانت Valorant | شارژینو",
+  description: "خرید اکانت ولورانت از فروشنده‌های تأییدشده در شارژینو.",
+  path: "/valorant-accounts/a/32-1-0",
 });
 
 export default function Page() {

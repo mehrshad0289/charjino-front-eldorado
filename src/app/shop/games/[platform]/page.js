@@ -15,15 +15,18 @@ import {
   labelConsoleOffer,
   schemaConsoleFacets,
 } from "../../../../lib/console-games";
-import { activeHubTabKey, bannerTabsFromHub, loadProductHub, withFallbackHubTab } from "../../../../lib/gift-card-shop";
-import { serverFetch, ApiError } from "../../../../lib/server-fetcher";
-import { apiPaths } from "../../../../lib/api-paths";
-import { formatTomanPrice, productHref } from "../../../../lib/format-toman";
-import { preferFaTitle } from "../../../../lib/catalog-region";
+import { activeHubTabKey, bannerTabsFromHub, loadProductHub, tabForStoreCategory, withFallbackHubTab } from "../../../../lib/gift-card-shop";
+import { productHref } from "../../../../lib/format-toman";
 import { listingToOffer, loadPlatformListings } from "../../../../lib/store-engine";
+import {
+  catalogPlatformForGameKeys,
+  loadGameKeyProducts,
+  showGameKeyCatalog,
+} from "../../../../lib/game-key-shop";
 import { metadataFromSeo, resolveShopHubSeo } from "../../../../lib/shop-seo";
 import JsonLd from "../../../../components/seo/json-ld";
-import { breadcrumbJsonLd, collectionPageJsonLd } from "../../../../lib/json-ld";
+import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from "../../../../lib/json-ld";
+import CrawlerLinkList from "../../../../components/seo/crawler-link-list";
 import ShopHubSeo from "../../../../components/eldorado/ShopHubSeo";
 import { toFaDigits } from "../../../../lib/fa-digits";
 
@@ -72,31 +75,18 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
     .map(labelConsoleOffer);
   const schemaFields = schema.ok && schema.fields?.length ? schema.fields : defaultConsoleSchemaFields(hubKey);
   const facets = schemaFields.length ? schemaConsoleFacets(schemaFields, offers) : consoleOfferFacets(hubKey, offers);
-
-  let keys = [];
-  if (!sell && q) {
-    try {
-      const payload = await serverFetch(
-        apiPaths.catalogProducts({
-          category: "game-keys",
-          platform: "pc",
+  const gamesTab = tabForStoreCategory(hub, "games");
+  const showKeys = showGameKeyCatalog({ shopSlug: hubKey, sell, gamesTab });
+  const keys = showKeys
+    ? (
+        await loadGameKeyProducts({
+          platform: catalogPlatformForGameKeys(hubKey, gamesTab),
           q,
           page: 1,
-          perPage: 48,
-        }),
-      );
-      keys = (Array.isArray(payload?.items) ? payload.items : [])
-        .map((item) => ({
-          handle: item.handle,
-          name: preferFaTitle(item) || item.title,
-          price: formatTomanPrice(item.minPrice),
-          img: item.thumbnail || "",
-        }))
-        .filter((item) => item.handle && item.name);
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-    }
-  }
+        })
+      ).items
+    : [];
+  const keyLinks = keys.map((item) => ({ href: productHref(item.handle), title: item.name }));
 
   return (
     <div className="min-h-screen bg-page text-ink">
@@ -107,7 +97,17 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
           { name: titleFa, path: href },
         ])}
       />
-      <JsonLd data={collectionPageJsonLd({ name: `خرید بازی ${titleFa}`, description: row.text, path: href })} />
+      <JsonLd
+        data={collectionPageJsonLd({
+          name: `خرید بازی ${titleFa}`,
+          description: row.text,
+          path: href,
+          itemList: shopHubItemListJsonLd({ name: `آگهی بازی ${titleFa}`, path: href, offers }),
+        })}
+      />
+      <JsonLd data={shopHubItemListJsonLd({ name: `آگهی بازی ${titleFa}`, path: href, offers })} />
+      <CrawlerLinkList items={offers} label={`آگهی بازی ${titleFa}`} />
+      <CrawlerLinkList items={keyLinks} label={`کلید بازی ${titleFa}`} />
       <CategoryNav activeCategory="Games" />
       <main className="relative">
         <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">

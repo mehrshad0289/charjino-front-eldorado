@@ -160,6 +160,24 @@ function mapGameKeyCard(item) {
   };
 }
 
+export async function loadIndexableGameKeyCards(limit = 24) {
+  const size = Math.min(100, Math.max(1, Number(limit) || 24));
+  try {
+    const payload = await serverFetch(
+      apiPaths.catalogProducts({
+        category: "game-keys",
+        page: 1,
+        perPage: size,
+        indexable: 1,
+      }),
+    );
+    return (Array.isArray(payload?.items) ? payload.items : []).map(mapGameKeyCard).filter(Boolean).slice(0, size);
+  } catch (error) {
+    if (error instanceof ApiError) return [];
+    throw error;
+  }
+}
+
 export async function loadGameKeyProducts({ platform, q, page = 1, perPage = GAME_KEY_PER_PAGE } = {}) {
   const id = asString(platform).toLowerCase();
   if (!id) return { items: [], total: 0, totalPages: 1, page: 1 };

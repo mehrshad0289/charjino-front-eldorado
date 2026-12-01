@@ -23,7 +23,7 @@ export async function generateMetadata({ params }) {
   const { username } = await params;
   const slug = decodeSlug(username);
   const profile = await loadPublicProfile(slug);
-  if (!profile) return buildMetadata({ title: "فروشنده پیدا نشد — شارژینو", noIndex: true });
+  if (!profile) notFound();
   return buildMetadata({
     title: `${profile.name} — شارژینو`,
     description: `فروشگاه، نظرات و درباره ${profile.name} در شارژینو.`,
@@ -32,7 +32,6 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function UserProfileRoute({ params, searchParams }) {
-  await connection();
   const { username, tab } = await params;
   const query = searchParams ? await searchParams : {};
   const tabName = tab?.[0] || "shop";
@@ -41,6 +40,7 @@ export default async function UserProfileRoute({ params, searchParams }) {
   const slug = decodeSlug(username);
   const profile = await loadPublicProfile(slug);
   if (!profile) notFound();
+  await connection();
 
   const canonical = profile.slug || profile.id;
   const rest = tab?.[0] ? `/${tab[0]}` : "";

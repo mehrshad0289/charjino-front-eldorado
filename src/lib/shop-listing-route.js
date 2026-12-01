@@ -26,8 +26,9 @@ import {
   loadStoreCategoryMeta,
   mediaUrl,
 } from "./store-engine";
-import { listingShopHref, listingShopHub } from "./listing";
+import { listingPublicSlug, listingShopHref, listingShopHub } from "./listing";
 import { buildMetadata, SHOP_KIND_FA } from "./seo";
+import { cleanPublicLabel } from "./public-label";
 import JsonLd from "../components/seo/json-ld";
 import { breadcrumbJsonLd, listingProductJsonLd } from "./json-ld";
 
@@ -61,25 +62,24 @@ function decodeSegment(value) {
 
 export async function generateShopListingMetadata({ category, hub, slug }) {
   const listing = await loadMarketListing(decodeSegment(slug));
-  if (!listing) {
-    return buildMetadata({ title: "آگهی پیدا نشد | شارژینو", noIndex: true });
-  }
+  if (!listing) notFound();
   const path = listingShopHref(listing);
-  if (!path) {
-    return buildMetadata({ title: "آگهی پیدا نشد | شارژینو", noIndex: true });
-  }
+  if (!path) notFound();
   const kind = offerKind(listing?.offer_type);
-  const title = listing?.title || `آگهی ${kind}`;
+  const title = cleanPublicLabel(listing?.title || `آگهی ${kind}`);
   const game = listing?.game_name || "";
   const description = String(listing?.description || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
   const cover = mediaUrl(listing?.cover_image?.url || listing?.images?.[0]?.url);
-  const gameFa = listing?.game_name_fa || game;
+  const gameFa = cleanPublicLabel(listing?.game_name_fa || game);
   return buildMetadata({
     title: gameFa ? `${title} | ${kind} ${gameFa} | شارژینو` : `${title} | شارژینو`,
-    description: description || `خرید ${title}${gameFa ? ` برای ${gameFa}` : ""}. مشخصات، عکس و قیمت در همین صفحه است.`,
+    description:
+      description.length >= 40
+        ? description
+        : `خرید ${title}${gameFa ? ` ${kind} ${gameFa}` : ""} از شارژینو با پرداخت تومانی.`,
     path,
     image: cover || undefined,
     noIndex: listing?.status && listing.status !== "active",
@@ -211,11 +211,15 @@ export async function ShopListingPage({ category, hub, slug }) {
   const path = listingShopHref(listing);
   if (!path) notFound();
   const expectedHub = listingShopHub(listing);
-  if (canonical !== key || expectedHub !== hubKey || decodeSegment(listing.slug) !== listingSlug) {
+  if (
+    canonical !== key ||
+    expectedHub !== hubKey ||
+    listingPublicSlug(listing.slug) !== listingPublicSlug(listingSlug)
+  ) {
     permanentRedirect(path);
   }
 
-  const title = listing.title || listing.game_name || store.label;
+  const title = cleanPublicLabel(listing.title || listing.game_name || store.label);
   const game = listing.game_name || store.label;
   const images = imagesOf(listing, title);
   const videos =

@@ -15,6 +15,7 @@ export const instant = false;
 export const metadata = noIndexMetadata({
   title: "سبد خرید | شارژینو",
   description: "سبد خرید محصولات فیزیکی شارژینو.",
+  path: "/physical/cart",
 });
 
 const LOGIN_NEXT = "/login?next=/physical/cart";

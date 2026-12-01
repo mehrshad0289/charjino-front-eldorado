@@ -53,9 +53,9 @@ function Caret() {
 }
 
 export const metadata = noIndexMetadata({
-  title: "Roblox items price history - Garama and Madundung - Eldorado",
-  description:
-    "See how a Roblox items price changes over time and find the lowest current price. Track the Garama and Madundung 90-day daily price, high, low and buy from verified sellers.",
+  title: "تاریخچه قیمت آیتم روبلاکس | شارژینو",
+  description: "تاریخچه قیمت آیتم‌های روبلاکس در شارژینو.",
+  path: "/sab-values/garama-and-madundung",
 });
 
 export default function RobloxPriceHistoryPage() {

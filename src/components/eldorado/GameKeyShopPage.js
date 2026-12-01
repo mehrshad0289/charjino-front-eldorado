@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
 import GiftCardBuyFlow from "./GiftCardBuyFlow";
@@ -33,7 +32,8 @@ import {
   loadProductHub,
   withFallbackHubTab,
 } from "../../lib/gift-card-shop";
-import { catalogKeyHubKey, catalogKeyShopFromProduct } from "../../lib/game-key-shop";
+import { catalogKeyHubKey, catalogKeyShopFromProduct, loadGameKeyProducts } from "../../lib/game-key-shop";
+import CrawlerLinkList from "../seo/crawler-link-list";
 import { consoleShopKey } from "../../lib/console-games";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
 import { formatTomanPrice, productHref } from "../../lib/format-toman";
@@ -45,7 +45,6 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
   const path = handle ? productHref(handle) : "";
   const steamGift = catalog.kind === "steam-gift";
   const chrome = GAME_KEY_SHOP_CHROME;
-  await connection();
   const hubKey = catalogKeyHubKey(product);
   const hub = (await loadProductHub(hubKey)) || (hubKey !== "pc" ? await loadProductHub("pc") : null);
   const gamesHref = `${SHOP_GAMES_HREF}/${encodeURIComponent(consoleShopKey(catalog.platform) || "pc")}`;
@@ -77,6 +76,12 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
     : { name: FA.games, path: SHOP_GAMES_HREF };
   const icon = catalog.bannerIcon || "";
   const price = Array.isArray(catalog.amounts) ? catalog.amounts.find((row) => row?.from)?.from || "" : "";
+  const siblingKeys = steamGift
+    ? []
+    : ((await loadGameKeyProducts({ platform: hubKey || "pc", page: 1, perPage: 24 })).items || [])
+        .filter((item) => item.handle && item.handle !== handle)
+        .slice(0, 20)
+        .map((item) => ({ href: item.href || productHref(item.handle), title: item.name }));
 
   return (
     <>
@@ -84,6 +89,7 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
       <JsonLd data={catalogProductJsonLd({ product, path, skus: product?.skus })} />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <JsonLd data={howToJsonLd({ name: chrome.processTitle, steps: chrome.processSteps })} />
+      <CrawlerLinkList items={siblingKeys} label="کلید بازی مرتبط" />
       <CategoryNav activeCategory={steamGift ? "Gift cards" : "Games"} />
       <RecordRecentView
         product={product}

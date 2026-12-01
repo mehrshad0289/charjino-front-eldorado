@@ -9,6 +9,7 @@ import { needsAccessRefresh } from "@/lib/jwt-exp";
 import { RefreshAuthError, requestNewAccessToken } from "@/lib/request-access-token";
 import { isPublicCachePath, isSitemapPath, PAGE_CACHE_CONTROL } from "@/lib/page-cache";
 import { isIndexableSeoHost, seoHostFromRequest } from "@/lib/seo-host";
+import { shopHubSlug } from "@/lib/shop-hub-slug";
 import { absoluteUrl } from "@/lib/site";
 
 function buildRequestHeadersWithAccessToken(request, accessToken) {
@@ -30,6 +31,13 @@ function isRefreshAuthError(error) {
   );
 }
 
+const NOINDEX_FOLLOW_PREFIXES = ["/pagelist", "/sell", "/verify", "/coming-soon", "/dsa", "/pay/test"];
+const NOINDEX_NOFOLLOW_PREFIXES = ["/login", "/dashboard", "/checkout", "/orders", "/payments"];
+
+function pathHasPrefix(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 function applySeoHeaders(request, response) {
   const pathname = request.nextUrl.pathname;
   response.headers.set("X-Content-Type-Options", "nosniff");
@@ -38,6 +46,10 @@ function applySeoHeaders(request, response) {
   const indexable = isIndexableSeoHost(seoHostFromRequest(request));
   if (!indexable) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  } else if (NOINDEX_NOFOLLOW_PREFIXES.some((prefix) => pathHasPrefix(pathname, prefix))) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  } else if (NOINDEX_FOLLOW_PREFIXES.some((prefix) => pathHasPrefix(pathname, prefix))) {
+    response.headers.set("X-Robots-Tag", "noindex, follow");
   }
   const authed = Boolean(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value);
   if (
@@ -57,6 +69,7 @@ function next(request, init) {
 }
 
 const NUMERIC_SHOP_HUB = /^\/shop\/(accounts|items|currency|boosting)\/(\d+)$/;
+const SHOP_HUB_PATH = /^\/shop\/(accounts|items|currency|boosting|top-ups|gift-cards|games)\/([^/]+)(\/.*)?$/;
 
 function shopTabHref(hub, category) {
   const tabs = Array.isArray(hub?.tabs) ? hub.tabs : [];
@@ -84,8 +97,48 @@ async function redirectNumericShopHub(pathname) {
   }
 }
 
+function hyphenateSegment(value) {
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  return decoded.replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+}
+
+function redirectSpacedShopHub(pathname) {
+  const match = pathname.match(SHOP_HUB_PATH);
+  if (!match) return null;
+  const category = match[1];
+  const hub = match[2];
+  const rest = match[3] || "";
+  let decoded = hub;
+  try {
+    decoded = decodeURIComponent(hub);
+  } catch {
+    decoded = hub;
+  }
+  if (/^\d+$/.test(decoded)) return null;
+  const slug = shopHubSlug(decoded) || decoded;
+  const restParts = rest
+    .split("/")
+    .filter(Boolean)
+    .map((part) => hyphenateSegment(part))
+    .filter(Boolean);
+  const restPath = restParts.length ? `/${restParts.map((part) => encodeURIComponent(part)).join("/")}` : "";
+  const dest = `/shop/${category}/${encodeURIComponent(slug)}${restPath}`;
+  if (dest === pathname) return null;
+  return NextResponse.redirect(absoluteUrl(dest), 301);
+}
+
 export async function proxy(request) {
-  const shopRedirect = await redirectNumericShopHub(request.nextUrl.pathname);
+  const pathname = request.nextUrl.pathname;
+  const spacedHub = redirectSpacedShopHub(pathname);
+  if (spacedHub) {
+    return applySeoHeaders(request, spacedHub);
+  }
+  const shopRedirect = await redirectNumericShopHub(pathname);
   if (shopRedirect) {
     return applySeoHeaders(request, shopRedirect);
   }

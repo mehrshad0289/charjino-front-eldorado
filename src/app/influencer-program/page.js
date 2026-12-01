@@ -41,9 +41,9 @@ import {
    live (closed in the capture); CTA buttons scroll to the form. */
 
 export const metadata = noIndexMetadata({
-  title: "Influencer Program | Eldorado.gg",
-  description:
-    "Share the best deals in gaming with your community and get paid generously. Join the Eldorado.gg influencer program.",
+  title: "برنامه اینفلوئنسر | شارژینو",
+  description: "همکاری تبلیغاتی با شارژینو برای معرفی محصولات فروشگاه.",
+  path: "/influencer-program",
 });
 
 function ChipIcon({ name }) {

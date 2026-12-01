@@ -49,13 +49,13 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   const family = giftShopFamilyKey(id) || id;
   const catalog = await loadGiftCardShop(id);
   if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
+  const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
+  if (!catalog.gameName && !plus?.gameName) notFound();
   await connection();
-  const [plus, brandPage, hub] = await Promise.all([
-    id === "playstation" ? loadGiftCardShop("playstation-plus") : Promise.resolve(null),
+  const [brandPage, hub] = await Promise.all([
     loadGiftBrandPage(family),
     loadProductHub(giftHubPlatform(id) || family || id),
   ]);
-  if (!catalog.gameName && !plus?.gameName) notFound();
   const href = `/gift-card/${id}`;
   let name = catalog.bannerName || catalog.gameName || plus?.bannerName || plus?.gameName;
   if (id === "playstation" && (!catalog.gameName || /plus|پلاس/i.test(name))) {

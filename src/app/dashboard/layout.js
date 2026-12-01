@@ -3,7 +3,7 @@ import DashboardShell from "../../components/eldorado/DashboardShell";
 import ChatBubble from "../../components/eldorado/ChatBubble";
 import { noIndexMetadata } from "@/lib/seo";
 
-export const metadata = noIndexMetadata({ title: "داشبورد | شارژینو" });
+export const metadata = noIndexMetadata({ title: "داشبورد | شارژینو", path: "/dashboard" });
 
 export default function DashboardLayout({ children }) {
   return (

@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Top Up Roblox - Eldorado",
-  description:
-    "Buy Top Up Roblox from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "شارژ روبلاکس | شارژینو",
+  description: "خرید شارژ روبلاکس از شارژینو با پرداخت ریالی.",
+  path: "/top-up-roblox",
 });
 
 export default function Page() {

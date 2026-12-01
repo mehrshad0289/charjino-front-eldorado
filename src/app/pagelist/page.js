@@ -19,6 +19,8 @@ import { noIndexMetadata } from "@/lib/seo";
 
 export const metadata = noIndexMetadata({
   title: "فهرست صفحات — شارژینو",
+  path: "/pagelist",
+  follow: true,
 });
 
 const PRODUCT_HREF = `/efootball-accounts/oa/${PRODUCT_ID}`;

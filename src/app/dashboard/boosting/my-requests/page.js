@@ -10,8 +10,8 @@ import { FA } from "../../../../components/eldorado/data/faCopy";
    Sidebar active row: My requests. */
 
 export const metadata = {
-  title: "My Boosting Requests - Eldorado",
-  description: "Track your Eldorado boosting requests and the offers boosters sent you.",
+  title: "درخواست‌های بوست | شارژینو",
+  description: "پیگیری درخواست‌های بوست در داشبورد شارژینو.",
 };
 
 export default function DashboardBoostingRequestsPage() {

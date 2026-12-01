@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import MegaMenu from "./MegaMenu";
 import { CATEGORY_NAV, FA } from "./data/faCopy";
-import { loadNavMega, peekNavMega, prefetchNavMegas } from "./nav-mega-client";
+import { hasPhysicalMegaItems, loadNavMega, peekNavMega, prefetchNavMegas } from "./nav-mega-client";
 
 function HeadsetIcon() {
   return (
@@ -114,7 +114,7 @@ export default function CategoryNav({ activeCategory = null }) {
     >
       <div className="flex h-10 items-center justify-between lg:px-6">
         <ul ref={triggersRef} className="ms-3 flex items-center overflow-x-auto whitespace-nowrap">
-          {CATEGORY_NAV.map((c) => {
+          {CATEGORY_NAV.filter((item) => item.key !== "Physical" || hasPhysicalMegaItems()).map((c) => {
             const expanded = openCategory === c.key;
             const active = expanded || activeCategory === c.key;
             const itemClass = `flex h-10 items-center gap-1 px-3 pb-0.5 text-sm font-bold tracking-[0.48px] ${

@@ -24,7 +24,7 @@ import {
 } from "./config";
 import { markStale, readChunk, writeChunk } from "./file-cache";
 import { catalogFileIds, listingFileIds, parseSitemapFileId, sitemapFileId } from "./ids";
-import { chunkPublicUrl, sitemapIndexXml, sitemapLastmod, urlsetXml } from "./xml";
+import { chunkPublicUrl, isSitemapIndexablePath, sitemapIndexXml, sitemapLastmod, urlsetXml } from "./xml";
 
 const inflight = new Map();
 let revalidateTimer = null;
@@ -61,11 +61,58 @@ function uniqueLocs(paths) {
   const locs = [];
   for (const path of paths) {
     const raw = String(path || "").split("?")[0].trim();
-    if (!raw || !raw.startsWith("/") || seen.has(raw)) continue;
+    if (!raw || !isSitemapIndexablePath(raw) || seen.has(raw)) continue;
     seen.add(raw);
     locs.push(absoluteUrl(raw));
   }
   return locs;
+}
+
+function uniqueLocsFromEntries(entries) {
+  const seen = new Map();
+  for (const entry of entries) {
+    const raw = String(entry?.path || "").split("?")[0].trim();
+    if (!raw || !isSitemapIndexablePath(raw)) continue;
+    const loc = absoluteUrl(raw);
+    const lastmod = sitemapLastmod(entry?.lastmod) || null;
+    const prev = seen.get(loc);
+    if (!seen.has(loc)) {
+      seen.set(loc, lastmod);
+      continue;
+    }
+    if (lastmod && (!prev || lastmod > prev)) seen.set(loc, lastmod);
+  }
+  const locs = [...seen.keys()];
+  return { locs, lastmods: locs.map((loc) => seen.get(loc) || null) };
+}
+
+function hubPathFromListingLoc(loc) {
+  try {
+    const url = new URL(loc);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const idx = path.indexOf("/l/");
+    return idx > 0 ? path.slice(0, idx) : "";
+  } catch {
+    return "";
+  }
+}
+
+async function listingLastmodByHubPath() {
+  const map = new Map();
+  try {
+    const all = await collectListings();
+    for (let i = 0; i < all.locs.length; i += 1) {
+      const hub = hubPathFromListingLoc(all.locs[i]);
+      if (!hub) continue;
+      const lastmod = all.lastmods[i] || null;
+      if (!lastmod) continue;
+      const prev = map.get(hub);
+      if (!prev || lastmod > prev) map.set(hub, lastmod);
+    }
+  } catch {
+    /* hubs still emit; lastmod stays empty when the source has no date */
+  }
+  return map;
 }
 
 async function buildPagesChunk() {
@@ -74,13 +121,18 @@ async function buildPagesChunk() {
 }
 
 async function buildHubsChunk() {
-  const paths = [];
+  const listingLastmod = await listingLastmodByHubPath();
+  const entries = [];
   for (const key of Object.keys(NAV_VERTICALS)) {
     try {
       const mega = await buildNavMegaCached(key);
       for (const row of [...(mega.popular || []), ...(mega.all || [])]) {
         const href = String(row?.href || "").split("?")[0];
-        if (href.startsWith("/")) paths.push(href);
+        if (!href.startsWith("/")) continue;
+        entries.push({
+          path: href,
+          lastmod: row?.lastmod || row?.updatedAt || row?.updated_at || listingLastmod.get(href) || null,
+        });
       }
     } catch {
       /* keep other verticals */
@@ -91,14 +143,18 @@ async function buildHubsChunk() {
       const row = await loadStoreCategory(key);
       for (const card of hubCardsFromCategory(row)) {
         const href = String(card?.href || "").split("?")[0];
-        if (href.startsWith("/")) paths.push(href);
+        if (!href.startsWith("/")) continue;
+        entries.push({
+          path: href,
+          lastmod: card?.lastmod || card?.updatedAt || card?.updated_at || listingLastmod.get(href) || null,
+        });
       }
     } catch {
       /* keep other categories */
     }
   }
-  const locs = uniqueLocs(paths);
-  return { generatedAt: Date.now(), locs, lastmods: locs.map(() => null), excluded: 0, lastError: null };
+  const { locs, lastmods } = uniqueLocsFromEntries(entries);
+  return { generatedAt: Date.now(), locs, lastmods, excluded: 0, lastError: null };
 }
 
 function blogRows(value) {
@@ -148,22 +204,12 @@ async function categorySlugByPostSlug(needed) {
 }
 
 async function buildBlogChunk() {
-  const entries = [{ path: "/blog", lastmod: null }];
+  const entries = [];
+  let blogIndexLastmod = null;
   let excluded = 0;
   let lastError = null;
   try {
     const data = await serverFetch(apiPaths.blogSitemap);
-    for (const category of blogRows(data?.categories)) {
-      const slug = String(category?.slug || "").trim();
-      if (!isPublicSlug(slug)) {
-        excluded += 1;
-        continue;
-      }
-      entries.push({
-        path: blogCategoryPath(slug),
-        lastmod: sitemapLastmod(category?.lastmod || category?.updatedAt || category?.updated_at) || null,
-      });
-    }
     const posts = blogRows(data?.posts);
     const missing = new Set();
     for (const post of posts) {
@@ -175,6 +221,30 @@ async function buildBlogChunk() {
       if (!isPublicSlug(categorySlugFromPost(post))) missing.add(slug);
     }
     const lookedUp = await categorySlugByPostSlug(missing);
+    const postsPerCategory = new Map();
+    for (const post of posts) {
+      const slug = String(post?.slug || "").trim();
+      if (!isPublicSlug(slug)) continue;
+      const categorySlug = categorySlugFromPost(post) || lookedUp.get(slug) || "";
+      if (!isPublicSlug(categorySlug)) continue;
+      postsPerCategory.set(categorySlug, (postsPerCategory.get(categorySlug) || 0) + 1);
+    }
+    for (const category of blogRows(data?.categories)) {
+      const slug = String(category?.slug || "").trim();
+      if (!isPublicSlug(slug)) {
+        excluded += 1;
+        continue;
+      }
+      const postCount = postsPerCategory.get(slug) || 0;
+      if (postCount < 2) {
+        excluded += 1;
+        continue;
+      }
+      entries.push({
+        path: blogCategoryPath(slug),
+        lastmod: sitemapLastmod(category?.lastmod || category?.updatedAt || category?.updated_at) || null,
+      });
+    }
     for (const post of posts) {
       const slug = String(post?.slug || "").trim();
       if (!isPublicSlug(slug)) continue;
@@ -184,15 +254,18 @@ async function buildBlogChunk() {
         excluded += 1;
         continue;
       }
+      const stamp = sitemapLastmod(post?.lastmod || post?.updatedAt || post?.updated_at) || null;
       entries.push({
         path,
-        lastmod: sitemapLastmod(post?.lastmod || post?.updatedAt || post?.updated_at) || null,
+        lastmod: stamp,
       });
+      if (stamp && (!blogIndexLastmod || stamp > blogIndexLastmod)) blogIndexLastmod = stamp;
     }
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     lastError = String(error?.message || error);
   }
+  entries.unshift({ path: "/blog", lastmod: blogIndexLastmod });
   const seen = new Set();
   const locs = [];
   const lastmods = [];
@@ -300,13 +373,15 @@ async function collectCatalog() {
   const seen = new Set();
   for (const row of rows) {
     const href = catalogProductPath(row);
-    if (!href || seen.has(href)) {
+    if (!href || !isSitemapIndexablePath(href) || seen.has(href)) {
       excluded += 1;
       continue;
     }
     seen.add(href);
     locs.push(absoluteUrl(href));
-    lastmods.push(sitemapLastmod(row.updatedAt || row.updated_at) || null);
+    lastmods.push(
+      sitemapLastmod(row.updatedAt || row.updated_at || row.createdAt || row.created_at) || null,
+    );
   }
   return { locs, lastmods, excluded, total: locs.length };
 }
@@ -334,7 +409,7 @@ async function fetchListingPage(page, offer) {
       page,
       perPage: LISTING_PER_PAGE,
       sort: "newest",
-      offer,
+      ...(offer ? { offer } : {}),
     }),
   );
 }
@@ -360,15 +435,21 @@ async function collectOfferListings(offer) {
 async function collectListings() {
   const rows = [];
   const errors = [];
-  for (const offer of PUBLIC_OFFERS) {
-    try {
-      rows.push(...(await collectOfferListings(offer)));
-    } catch (error) {
-      errors.push(`${offer}: ${error?.message || error}`);
-      if (!(error instanceof ApiError)) throw error;
+  try {
+    rows.push(...(await collectOfferListings("")));
+  } catch (error) {
+    errors.push(`all: ${error?.message || error}`);
+    if (!(error instanceof ApiError)) throw error;
+    for (const offer of PUBLIC_OFFERS) {
+      try {
+        rows.push(...(await collectOfferListings(offer)));
+      } catch (inner) {
+        errors.push(`${offer}: ${inner?.message || inner}`);
+        if (!(inner instanceof ApiError)) throw inner;
+      }
     }
   }
-  if (errors.length === PUBLIC_OFFERS.length) {
+  if (!rows.length && errors.length) {
     throw new Error(errors.join("; "));
   }
   const locs = [];
@@ -377,7 +458,8 @@ async function collectListings() {
   const seen = new Set();
   for (const row of rows) {
     const href = listingShopHref(row);
-    if (!href || /\/l\/\d+(\/|$)/.test(href) || seen.has(href)) {
+    const status = String(row?.status || "active");
+    if (!href || status !== "active" || !isSitemapIndexablePath(href) || seen.has(href)) {
       excluded += 1;
       continue;
     }

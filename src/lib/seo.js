@@ -34,6 +34,8 @@ const ICON_PNG = [
   { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
 ];
 
+const HOME_TITLE = `${APP_NAME} | خرید گیفت کارت، شارژ بازی و اکانت`;
+
 function noIndexRobots() {
   return {
     index: false,
@@ -69,15 +71,21 @@ function robotsFor({ noIndex, follow }) {
   return noIndexRobots();
 }
 
+function canonicalPath(path) {
+  const raw = typeof path === "string" ? path.trim() : "";
+  return raw || "";
+}
+
 export function buildMetadata({
   title,
   description = DEFAULT_DESCRIPTION,
-  path = "/",
+  path,
   image,
   noIndex = false,
   follow,
 } = {}) {
-  const canonical = absoluteUrl(path);
+  const href = canonicalPath(path);
+  const canonical = href ? absoluteUrl(href) : undefined;
   const pageTitle = title || APP_NAME;
   const ogImage = image
     ? [{ url: absoluteUrl(image), alt: pageTitle }]
@@ -88,12 +96,12 @@ export function buildMetadata({
     title: pageTitle,
     description,
     applicationName: APP_NAME,
-    alternates: { canonical },
+    ...(canonical ? { alternates: { canonical } } : {}),
     robots: robotsFor({ noIndex, follow }),
     openGraph: {
       type: "website",
       locale: SITE_OG_LOCALE,
-      url: canonical,
+      ...(canonical ? { url: canonical } : {}),
       siteName: APP_NAME,
       title: pageTitle,
       description,
@@ -108,14 +116,31 @@ export function buildMetadata({
   };
 }
 
+export function homeMetadata() {
+  return buildMetadata({
+    title: HOME_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    path: "/",
+  });
+}
+
 export function rootMetadata() {
+  const home = homeMetadata();
   return {
-    ...buildMetadata({
-      title: `${APP_NAME} | خرید گیفت کارت، شارژ بازی و اکانت`,
-      description: DEFAULT_DESCRIPTION,
-      path: "/",
-    }),
     metadataBase: new URL(SITE_URL),
+    title: home.title,
+    description: home.description,
+    applicationName: home.applicationName,
+    robots: home.robots,
+    openGraph: {
+      type: home.openGraph.type,
+      locale: home.openGraph.locale,
+      siteName: home.openGraph.siteName,
+      title: home.openGraph.title,
+      description: home.openGraph.description,
+      images: home.openGraph.images,
+    },
+    twitter: home.twitter,
     icons: {
       icon: ICON_PNG,
       apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
@@ -132,11 +157,13 @@ export function rootMetadata() {
   };
 }
 
-export function noIndexMetadata({ title, description } = {}) {
+export function noIndexMetadata({ title, description, path, follow } = {}) {
   return buildMetadata({
     title: title || APP_NAME,
     description: description || DEFAULT_DESCRIPTION,
+    path,
     noIndex: true,
+    follow,
   });
 }
 

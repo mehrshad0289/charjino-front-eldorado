@@ -58,8 +58,18 @@ import {
   storeHubCover,
 } from "../../../../lib/store-engine";
 import JsonLd from "../../../../components/seo/json-ld";
-import { breadcrumbJsonLd, collectionPageJsonLd, shopHubProductJsonLd } from "../../../../lib/json-ld";
-import ShopHubSeo from "../../../../components/eldorado/ShopHubSeo";
+import {
+  breadcrumbJsonLd,
+  collectionPageJsonLd,
+  faqPageJsonLd,
+  shopHubItemListJsonLd,
+  shopHubMarketJsonLd,
+  shopHubProductJsonLd,
+} from "../../../../lib/json-ld";
+import CrawlerLinkList from "../../../../components/seo/crawler-link-list";
+import ShopHubSeo, { shopHubFaqItems } from "../../../../components/eldorado/ShopHubSeo";
+import { consolePlatform, consoleShopKey } from "../../../../lib/console-games";
+import { cleanPublicLabel } from "../../../../lib/public-label";
 import { metadataFromSeo, resolveShopHubSeo } from "../../../../lib/shop-seo";
 
 export const instant = false;
@@ -77,9 +87,11 @@ async function loadBoostForm(gameId) {
 export async function generateMetadata({ params }) {
   const { category, hub } = await params;
   const key = String(category || "").toLowerCase();
-  if (!isStoreCategoryKey(key)) return {};
+  if (!isStoreCategoryKey(key)) notFound();
   const raw = decodeURIComponent(String(hub || ""));
   const seo = await resolveShopHubSeo(key, raw);
+  if (seo?.redirectTo) permanentRedirect(seo.redirectTo);
+  if (!seo || seo.missing) notFound();
   return metadataFromSeo(seo);
 }
 
@@ -101,11 +113,35 @@ export default async function ShopHubPage({ params, searchParams }) {
   if (key === "gift-cards") {
     const giftSeo = await resolveShopHubSeo(key, hubKey);
     if (giftSeo?.redirectTo) permanentRedirect(giftSeo.redirectTo);
+    if (!giftSeo || giftSeo.missing) notFound();
     return <GiftCardShopPage platform={hubKey} initialSkuId={initialSkuId} />;
   }
   if (key === "top-ups" && hubKey !== rawHub) redirect(hrefWithSku(topupShopHref(hubKey), query.sku));
   if (isPlayStationPlusPlatform(hubKey)) redirect(hrefWithSku("/playstation-plus", query.sku));
   if (isXboxGamePassPlatform(hubKey)) redirect(hrefWithSku("/xbox-game-pass", query.sku));
+  if (key === "top-ups") {
+    const catalog = await loadTopupShop(hubKey);
+    if (!catalog.gameName) {
+      const catalogHub = await loadProductHub(giftHubPlatform(hubKey) || hubKey);
+      if (String(catalogHub?.storeCategoryKey || "").toLowerCase() === "currency") {
+        redirect(`/shop/currency/${encodeURIComponent(hubKey)}`);
+      }
+      const currencyGame = await resolveMarketGame("currency", hubKey);
+      if (currencyGame) redirect(`/shop/currency/${encodeURIComponent(hubKey)}`);
+      notFound();
+    }
+  } else if (MARKET_SHOP_CATEGORIES.includes(key)) {
+    const game = await resolveMarketGame(key, hubKey);
+    if (!game) {
+      if (key === "currency") {
+        const target = await currencyHubKeyForMarket(hubKey);
+        if (target && target !== hubKey) redirect(`/shop/currency/${encodeURIComponent(target)}`);
+      }
+      notFound();
+    }
+  } else if (key === "games") {
+    if (!consoleShopKey(hubKey) && !consolePlatform(hubKey)) notFound();
+  }
   await connection();
 
   const [store, catalogHub] = await Promise.all([
@@ -173,18 +209,43 @@ export default async function ShopHubPage({ params, searchParams }) {
       ? await loadTopupShop(sourceId)
       : await loadGiftCardShop(sourceId, { giftDelivery: tab.deliveryMode || "standard" });
     if (!catalog.gameName) notFound();
-    const href = tab.href || `/shop/${key}/${hubKey}`;
+    const pageHref = `/shop/${key}/${encodeURIComponent(hubKey)}`;
+    const href = String(tab.href || "").startsWith("/shop/") ? tab.href : pageHref;
     const tabs = isTopup ? topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey) : bannerTabsFromHub(catalogHub);
     if (isTopup) {
       catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
+      const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
+      const description = `خرید ارز ${title} از شارژینو با پرداخت تومانی.`;
       return (
-        <TopupShopPage
-          catalog={catalog}
-          tabs={tabs}
-          activeTab={activeHubTabKey(tabs, href, isFcFamilyHub(hubKey) || tabs.some((item) => item.key === hubKey) ? hubKey : tab.tabKey || "top-up")}
-          href={href}
-          initialSkuId={initialSkuId}
-        />
+        <>
+          <JsonLd
+            data={breadcrumbJsonLd([
+              { name: "خانه", path: "/" },
+              { name: key === "currency" ? "ارز" : "شارژ بازی", path: key === "currency" ? "/shop/currency" : "/shop/top-ups" },
+              { name: title, path: pageHref },
+            ])}
+          />
+          <JsonLd data={collectionPageJsonLd({ name: `خرید ارز ${title}`, description, path: pageHref })} />
+          <JsonLd
+            data={shopHubProductJsonLd({
+              name: title,
+              path: pageHref,
+              description: catalog.heroProduct?.seoDescription || catalog.heroProduct?.description || description,
+              image: catalog.bannerIcon,
+              platform: sourceId,
+              family: "topup",
+              amounts: catalog.amounts,
+              product: catalog.heroProduct,
+            })}
+          />
+          <TopupShopPage
+            catalog={catalog}
+            tabs={tabs}
+            activeTab={activeHubTabKey(tabs, href, isFcFamilyHub(hubKey) || tabs.some((item) => item.key === hubKey) ? hubKey : tab.tabKey || "top-up")}
+            href={pageHref}
+            initialSkuId={initialSkuId}
+          />
+        </>
       );
     }
     return (
@@ -227,17 +288,41 @@ export default async function ShopHubPage({ params, searchParams }) {
   if (key === "top-ups") {
     const catalog = await loadTopupShop(hubKey);
     if (!catalog.gameName) notFound();
-    const href = `/shop/top-ups/${hubKey}`;
+    const href = `/shop/top-ups/${encodeURIComponent(hubKey)}`;
     const tabs = topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey);
     catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
+    const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
+    const description = `خرید شارژ ${title} از شارژینو با پرداخت تومانی.`;
     return (
-      <TopupShopPage
-        catalog={catalog}
-        tabs={tabs}
-        activeTab={activeHubTabKey(tabs, href, isFcFamilyHub(hubKey) || tabs.some((item) => item.key === hubKey) ? hubKey : "top-up")}
-        href={href}
-        initialSkuId={initialSkuId}
-      />
+      <>
+        <JsonLd
+          data={breadcrumbJsonLd([
+            { name: "خانه", path: "/" },
+            { name: "شارژ بازی", path: "/shop/top-ups" },
+            { name: title, path: href },
+          ])}
+        />
+        <JsonLd data={collectionPageJsonLd({ name: `خرید شارژ ${title}`, description, path: href })} />
+        <JsonLd
+          data={shopHubProductJsonLd({
+            name: title,
+            path: href,
+            description: catalog.heroProduct?.seoDescription || catalog.heroProduct?.description || description,
+            image: catalog.bannerIcon,
+            platform: hubKey,
+            family: "topup",
+            amounts: catalog.amounts,
+            product: catalog.heroProduct,
+          })}
+        />
+        <TopupShopPage
+          catalog={catalog}
+          tabs={tabs}
+          activeTab={activeHubTabKey(tabs, href, isFcFamilyHub(hubKey) || tabs.some((item) => item.key === hubKey) ? hubKey : "top-up")}
+          href={href}
+          initialSkuId={initialSkuId}
+        />
+      </>
     );
   }
   if (key === "currency") {
@@ -247,7 +332,7 @@ export default async function ShopHubPage({ params, searchParams }) {
       (row) => game && (String(row.id) === String(game.id) || row.game_name === game.game_name),
     );
     if (setup) {
-      const title = setup.game_name_fa || setup.game_name || store.label;
+      const title = cleanPublicLabel(setup.game_name_fa || setup.game_name || store.label);
       const listings = await loadMarketListings(setup.game_name, "Currency", 60);
       const offers = listings.items.map((row) => listingToOffer(row, "currency")).filter(Boolean);
       const hubRecord = await loadHubByMarketGame(game?.id || setup.game_name, setup.game_name);
@@ -267,7 +352,27 @@ export default async function ShopHubPage({ params, searchParams }) {
               { name: title, path: href },
             ])}
           />
-          <JsonLd data={collectionPageJsonLd({ name: `خرید ارز ${title}`, description: `خرید ارز ${title} در شارژینو.`, path: href })} />
+          <JsonLd
+            data={collectionPageJsonLd({
+              name: `خرید ارز ${title}`,
+              description: `خرید ارز ${title} از شارژینو با پرداخت تومانی.`,
+              path: href,
+              itemList: shopHubItemListJsonLd({ name: `آگهی ارز ${title}`, path: href, offers }),
+            })}
+          />
+          <JsonLd
+            data={shopHubMarketJsonLd({
+              name: title,
+              path: href,
+              description: `خرید ارز ${title} از شارژینو با پرداخت تومانی.`,
+              image: storeHubCover(store, hubKey, hubRecord, game, setup),
+              offers,
+              kind: "currency",
+            })}
+          />
+          <JsonLd data={shopHubItemListJsonLd({ name: `آگهی ارز ${title}`, path: href, offers })} />
+          <CrawlerLinkList items={offers} label={`آگهی ارز ${title}`} />
+          <JsonLd data={faqPageJsonLd(shopHubFaqItems("currency", title))} />
           <CategoryNav activeCategory={store.navKey || "Currency"} />
           <main className="relative">
             <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">
@@ -309,7 +414,7 @@ export default async function ShopHubPage({ params, searchParams }) {
 
   if (key === "boosting") {
     const game = await resolveMarketGame(key, hubKey);
-    const title = game?.game_name_fa || game?.game_name || store.label;
+    const title = cleanPublicLabel(game?.game_name_fa || game?.game_name || store.label);
     const hub = await loadHubByMarketGame(game?.id || game?.game_name || hubKey, game?.game_name);
     const href = `/shop/boosting/${encodeURIComponent(hubKey)}`;
     const tabs = withFallbackHubTab(bannerTabsFromHub(hub), {
@@ -351,7 +456,7 @@ export default async function ShopHubPage({ params, searchParams }) {
     facets = mergeFacetFields(itemFacetsFromOffers(offers), catalogNumberFacets(setup));
   }
   if (key === "accounts" || key === "items") {
-    const title = game?.game_name_fa || game?.game_name || store.label;
+    const title = cleanPublicLabel(game?.game_name_fa || game?.game_name || store.label);
     const hub = await loadHubByMarketGame(game?.id || gameName, game?.game_name || gameName);
     const href = `/shop/${key}/${encodeURIComponent(hubKey)}`;
     const tabKey = key === "items" ? "items" : "accounts";
@@ -372,10 +477,37 @@ export default async function ShopHubPage({ params, searchParams }) {
         <JsonLd
           data={collectionPageJsonLd({
             name: `خرید ${key === "items" ? "آیتم" : "اکانت"} ${title}`,
-            description: `خرید ${key === "items" ? "آیتم" : "اکانت"} ${title} در شارژینو.`,
+            description: `خرید ${key === "items" ? "آیتم" : "اکانت"} ${title} از شارژینو با پرداخت تومانی.`,
             path: href,
+            itemList: shopHubItemListJsonLd({
+              name: `${key === "items" ? "آیتم‌های" : "آگهی‌های اکانت"} ${title}`,
+              path: href,
+              offers,
+            }),
           })}
         />
+        <CrawlerLinkList
+          items={offers}
+          label={`${key === "items" ? "آیتم‌های" : "آگهی‌های اکانت"} ${title}`}
+        />
+        <JsonLd
+          data={shopHubMarketJsonLd({
+            name: title,
+            path: href,
+            description: `خرید ${key === "items" ? "آیتم" : "اکانت"} ${title} از شارژینو با پرداخت تومانی.`,
+            image: storeHubCover(store, hubKey, hub, game),
+            offers,
+            kind: key,
+          })}
+        />
+        <JsonLd
+          data={shopHubItemListJsonLd({
+            name: `${key === "items" ? "آیتم‌های" : "آگهی‌های اکانت"} ${title}`,
+            path: href,
+            offers,
+          })}
+        />
+        <JsonLd data={faqPageJsonLd(shopHubFaqItems(key === "items" ? "items" : "accounts", title))} />
         <CategoryNav activeCategory={store.navKey || (key === "items" ? "Items" : "Accounts")} />
         <main className="relative">
           <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">
@@ -412,11 +544,86 @@ export default async function ShopHubPage({ params, searchParams }) {
       </>
     );
   }
+  if (key === "currency") {
+    const catalog = await loadTopupShop(hubKey);
+    if (catalog.gameName) {
+      const href = `/shop/currency/${encodeURIComponent(hubKey)}`;
+      catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
+      const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
+      const description = `خرید ارز ${title} از شارژینو با پرداخت تومانی.`;
+      const tabs = topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey);
+      return (
+        <>
+          <JsonLd
+            data={breadcrumbJsonLd([
+              { name: "خانه", path: "/" },
+              { name: "ارز", path: "/shop/currency" },
+              { name: title, path: href },
+            ])}
+          />
+          <JsonLd data={collectionPageJsonLd({ name: `خرید ارز ${title}`, description, path: href })} />
+          <JsonLd
+            data={shopHubProductJsonLd({
+              name: title,
+              path: href,
+              description: catalog.heroProduct?.seoDescription || catalog.heroProduct?.description || description,
+              image: catalog.bannerIcon,
+              platform: hubKey,
+              family: "topup",
+              amounts: catalog.amounts,
+              product: catalog.heroProduct,
+            })}
+          />
+          <TopupShopPage
+            catalog={catalog}
+            tabs={tabs}
+            activeTab={activeHubTabKey(tabs, href, isFcFamilyHub(hubKey) || tabs.some((item) => item.key === hubKey) ? hubKey : "top-up")}
+            href={href}
+            initialSkuId={initialSkuId}
+          />
+        </>
+      );
+    }
+  }
+
+  const fallbackTitle = cleanPublicLabel(game?.game_name_fa || game?.game_name || store.label);
+  const fallbackHref = `/shop/${key}/${encodeURIComponent(hubKey)}`;
+  const fallbackKind = key === "currency" ? "currency" : key === "items" ? "items" : "accounts";
+  const fallbackDescription = `خرید ${fallbackTitle} از شارژینو با پرداخت تومانی.`;
   return (
-    <DynamicShopPage
-      activeCategory={store.navKey || store.label}
-      title={game?.game_name_fa || game?.game_name || store.label}
-      offers={offers}
-    />
+    <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: store.label || key, path: `/shop/${key}` },
+          { name: fallbackTitle, path: fallbackHref },
+        ])}
+      />
+      <JsonLd
+        data={collectionPageJsonLd({
+          name: fallbackTitle,
+          description: fallbackDescription,
+          path: fallbackHref,
+          itemList: shopHubItemListJsonLd({ name: fallbackTitle, path: fallbackHref, offers }),
+        })}
+      />
+      <CrawlerLinkList items={offers} label={fallbackTitle} />
+      <JsonLd
+        data={shopHubMarketJsonLd({
+          name: fallbackTitle,
+          path: fallbackHref,
+          description: fallbackDescription,
+          image: storeHubCover(store, hubKey, catalogHub, game),
+          offers,
+          kind: fallbackKind,
+        })}
+      />
+      <JsonLd data={faqPageJsonLd(shopHubFaqItems(fallbackKind, fallbackTitle))} />
+      <DynamicShopPage
+        activeCategory={store.navKey || store.label}
+        title={fallbackTitle}
+        offers={offers}
+      />
+    </>
   );
 }

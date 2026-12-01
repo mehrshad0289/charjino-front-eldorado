@@ -11,6 +11,7 @@ export const instant = false;
 export const metadata = noIndexMetadata({
   title: "ورود — شارژینو",
   description: "ورود به شارژینو",
+  path: "/login",
 });
 
 export default async function LoginPage({ searchParams }) {

@@ -17,6 +17,8 @@ import { preferFaTitle } from "./catalog-region";
 import { humanizeTopupHub, joinTopupSearchText, pickTopupDisplayName, topupShopHref } from "./topup-hub";
 import { looksLikeNumericRange, numericExtent } from "./numeric-facet";
 import { listingShopHref } from "./listing";
+import { shopHubSlug } from "./shop-hub-slug";
+import { cleanPublicLabel } from "./public-label";
 
 export const STORE_CATEGORY_KEYS = ["currency", "accounts", "top-ups", "items", "boosting", "games", "gift-cards"];
 
@@ -204,6 +206,7 @@ export function hubCardsFromCategory(category) {
       hubTitle: title,
       img: gameCoverUrl(row),
       href,
+      lastmod: row.updatedAt || row.updated_at || item.updatedAt || item.updated_at || "",
     });
   }
   if (categoryKey === "top-ups") return labelTopupHubCards(cards);
@@ -315,19 +318,20 @@ export async function loadMarketGameCards(offer, categoryKey) {
     return items
       .map((row) => {
         const rec = asRecord(row);
-        const name = asString(rec.game_name_fa) || asString(rec.game_name);
-        const id = rec.id != null ? String(rec.id) : asString(rec.game_name);
-        if (!name || !id) return null;
+        const name = cleanPublicLabel(asString(rec.game_name_fa) || asString(rec.game_name));
+        const id = rec.id != null ? String(rec.id) : "";
+        const hub = shopHubSlug(rec.game_name) || asString(rec.game_name);
+        if (!name || !hub || /^\d+$/.test(hub)) return null;
         return {
-          key: id,
+          key: id || hub,
           name,
           nameEn: asString(rec.game_name),
           tag: asString(rec.publisher),
           img: gameCoverUrl(rec),
-          href: `/shop/${categoryKey}/${encodeURIComponent(id)}`,
+          href: `/shop/${categoryKey}/${encodeURIComponent(hub)}`,
           gameName: asString(rec.game_name),
           gameTitle: asString(rec.game_name),
-          gameTitleFa: asString(rec.game_name_fa),
+          gameTitleFa: cleanPublicLabel(asString(rec.game_name_fa)),
         };
       })
       .filter(Boolean);

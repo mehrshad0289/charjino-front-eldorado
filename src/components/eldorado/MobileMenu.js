@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { CATEGORY_NAV, FA } from "./data/faCopy";
 import MobileCategorySheet from "./MobileCategorySheet";
-import { prefetchNavMegas } from "./nav-mega-client";
+import { hasPhysicalMegaItems, loadNavMega, prefetchNavMegas } from "./nav-mega-client";
 
 function ChevronRight() {
   return (
@@ -25,10 +25,15 @@ function CloseIcon() {
 
 export default function MobileMenu({ onClose }) {
   const [openCategory, setOpenCategory] = useState(null);
+  const [, setNavTick] = useState(0);
 
   useEffect(() => {
-    prefetchNavMegas(CATEGORY_NAV.filter((item) => item.mega !== false).map((item) => item.key));
+    const keys = CATEGORY_NAV.filter((item) => item.mega !== false).map((item) => item.key);
+    prefetchNavMegas(keys);
+    loadNavMega("Physical").finally(() => setNavTick((n) => n + 1));
   }, []);
+
+  const navItems = CATEGORY_NAV.filter((item) => item.key !== "Physical" || hasPhysicalMegaItems());
 
   const sheet = openCategory ? (
     <MobileCategorySheet
@@ -58,7 +63,7 @@ export default function MobileMenu({ onClose }) {
       </div>
 
       <ul className="px-4 pt-1">
-        {CATEGORY_NAV.map((category) => (
+        {navItems.map((category) => (
           <li key={category.key} className="mb-2">
             {category.mega === false ? (
               <Link

@@ -8,9 +8,9 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
    amounts follow official store tiers where public). */
 
 export const metadata = noIndexMetadata({
-  title: "Arc Raiders Items - Eldorado",
-  description:
-    "Buy Arc Raiders Items from verified sellers on Eldorado — fast delivery, TradeShield buyer protection and 24/7 support.",
+  title: "آیتم Arc Raiders | شارژینو",
+  description: "خرید آیتم Arc Raiders از شارژینو.",
+  path: "/arc-raiders-items/i/319",
 });
 
 export default function Page() {

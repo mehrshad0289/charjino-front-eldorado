@@ -67,9 +67,9 @@ import {
    capture: comboboxes closed, Solo active, switches off. */
 
 export const metadata = noIndexMetadata({
-  title: "Buy EA Sports FC 27 Boosting Services | Eldorado.gg",
-  description:
-    "Get deals from expert EA FC 27 boosters in under 2 minutes. Division Rivals boosting with TradeShield protection and a money-back guarantee.",
+  title: "بوست EA Sports FC | شارژینو",
+  description: "درخواست بوست EA Sports FC در شارژینو.",
+  path: "/ea-fc-boosting/b/142-4",
 });
 
 /* Yellow seal badge behind the 98% / 4.9 ratings — icomoon glyph empty

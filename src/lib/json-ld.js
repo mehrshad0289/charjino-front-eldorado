@@ -6,7 +6,6 @@ const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
 const NEW_CONDITION = "https://schema.org/NewCondition";
 const USED_CONDITION = "https://schema.org/UsedCondition";
-const GPC_SET = "https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt";
 const GPC_VIDEO_GAME_SOFTWARE = "1279";
 const GPC_VIRTUAL_CURRENCY = "5935";
 const GPC_GIFT_CARDS = "53";
@@ -72,13 +71,53 @@ function fulfillmentFamily(product) {
 }
 
 function googleProductCategory(family) {
-  const code =
-    family === "giftcard"
-      ? GPC_GIFT_CARDS
-      : family === "topup" || family === "steam-topup" || String(family).startsWith("telegram")
-        ? GPC_VIRTUAL_CURRENCY
-        : GPC_VIDEO_GAME_SOFTWARE;
-  return { "@type": "CategoryCode", inCodeSet: GPC_SET, codeValue: code };
+  if (family === "giftcard") return GPC_GIFT_CARDS;
+  if (family === "topup" || family === "steam-topup" || String(family).startsWith("telegram")) {
+    return GPC_VIRTUAL_CURRENCY;
+  }
+  return GPC_VIDEO_GAME_SOFTWARE;
+}
+
+const SKU_MAX = 70;
+
+function jsonLdSku(...candidates) {
+  for (const raw of candidates) {
+    const code =
+      typeof raw === "number" && Number.isFinite(raw) ? String(Math.trunc(raw)) : asString(raw);
+    if (!code || code.length > SKU_MAX) continue;
+    if (/[\s\u0600-\u06FF]/.test(code)) continue;
+    return code;
+  }
+  return undefined;
+}
+
+function charjinoSku(id) {
+  if (id == null || id === "") return undefined;
+  const raw = String(id).trim();
+  if (!raw) return undefined;
+  const sku = `CHJ-${raw}`;
+  return sku.length <= SKU_MAX ? sku : undefined;
+}
+
+function sellerAggregateRating(seller) {
+  const rec = seller && typeof seller === "object" ? seller : {};
+  const count = Number(rec.rating_count);
+  const value = Number(rec.rating_avg);
+  if (!count || count < 1 || !Number.isFinite(value) || value < 1 || value > 5) return undefined;
+  return {
+    "@type": "AggregateRating",
+    ratingValue: value.toFixed(1).replace(/\.0$/, ""),
+    reviewCount: String(Math.trunc(count)),
+    bestRating: "5",
+    worstRating: "1",
+  };
+}
+
+function listingFamily(listing) {
+  const offer = asString(listing?.offer_type);
+  if (offer === "Currency") return "topup";
+  if (offer === "CustomItem") return "gamekey";
+  return "gamekey";
 }
 
 export function jsonLdBrandName(product) {
@@ -300,9 +339,9 @@ export function breadcrumbJsonLd(items) {
   };
 }
 
-export function collectionPageJsonLd({ name, description, path }) {
+export function collectionPageJsonLd({ name, description, path, itemList } = {}) {
   if (!name || !path) return null;
-  return {
+  const data = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name,
@@ -311,6 +350,11 @@ export function collectionPageJsonLd({ name, description, path }) {
     isPartOf: { "@id": `${SITE_URL}/#website` },
     inLanguage: "fa-IR",
   };
+  if (itemList && Number(itemList.numberOfItems) > 0) {
+    const { "@context": _context, ...entity } = itemList;
+    data.mainEntity = entity;
+  }
+  return data;
 }
 
 export function howToJsonLd({ name, steps }) {
@@ -406,7 +450,7 @@ function productJsonLdBase({ name, description, path, image, brand, family, sku,
   };
   const img = jsonLdImage(image);
   if (img) data.image = img;
-  const code = asString(sku);
+  const code = jsonLdSku(sku);
   if (code) data.sku = code;
   const tags = Array.isArray(keywords) ? keywords.map((tag) => asString(tag)).filter(Boolean) : [];
   if (tags.length) data.keywords = tags.join(", ");
@@ -422,7 +466,7 @@ export function catalogProductJsonLd({ product, path, skus }) {
     image: product?.thumbnail || product?.image,
     brand: jsonLdBrandName(product),
     family: fulfillmentFamily(product),
-    sku: product?.code,
+    sku: jsonLdSku(product?.code, product?.handle, charjinoSku(product?.id)),
     keywords: product?.searchTags,
   });
   if (!data) return null;
@@ -432,6 +476,64 @@ export function catalogProductJsonLd({ product, path, skus }) {
   });
   if (offers) data.offers = offers;
   return data;
+}
+
+const HUB_KIND_FA = {
+  accounts: "اکانت",
+  items: "آیتم",
+  currency: "ارز",
+  games: "بازی",
+};
+
+export function shopHubMarketJsonLd({ name, path, description, image, offers, kind } = {}) {
+  const title = asString(name);
+  if (!title || !path) return null;
+  const kindKey = asString(kind).toLowerCase();
+  const kindFa = HUB_KIND_FA[kindKey] || "";
+  const family = kindKey === "currency" ? "topup" : "gamekey";
+  const data = productJsonLdBase({
+    name: kindFa ? `خرید ${kindFa} ${title}` : `خرید ${title}`,
+    description,
+    path,
+    image,
+    brand: title,
+    family,
+  });
+  if (!data) return null;
+  const used = kindKey === "accounts" || kindKey === "games";
+  const rows = uniqueTomanRows(
+    (Array.isArray(offers) ? offers : []).map((row) => ({
+      price: row?.priceAmount ?? row?.price,
+      orderable: true,
+    })),
+  );
+  const offerJson = offerList(data.url, rows, {
+    orderable: rows.length > 0,
+    condition: used ? USED_CONDITION : NEW_CONDITION,
+  });
+  if (offerJson) data.offers = offerJson;
+  return data;
+}
+
+export function shopHubItemListJsonLd({ name, path, offers } = {}) {
+  const title = asString(name);
+  const rows = (Array.isArray(offers) ? offers : [])
+    .filter((row) => asString(row?.href) && asString(row?.title))
+    .slice(0, 20);
+  if (!title || !path || !rows.length) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: title,
+    url: absoluteUrl(path),
+    numberOfItems: rows.length,
+    itemListElement: rows.map((row, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: absoluteUrl(row.href),
+      name: asString(row.title),
+    })),
+  };
 }
 
 export function shopHubProductJsonLd({
@@ -454,7 +556,7 @@ export function shopHubProductJsonLd({
     image: image || product?.thumbnail || product?.image,
     brand: brandNameFromHub({ brand, platform, product, name: title }),
     family: fam,
-    sku: product?.code || product?.handle,
+    sku: jsonLdSku(product?.code, product?.handle, charjinoSku(product?.id)),
     keywords: product?.searchTags,
   });
   if (!data) return null;
@@ -499,8 +601,13 @@ export function listingProductJsonLd({ listing, path, images, kind }) {
     url,
     inLanguage: "fa-IR",
     brand: { "@type": "Brand", name: asString(listing?.game_name) || APP_NAME_EN },
+    category: googleProductCategory(listingFamily(listing)),
   };
+  const sku = jsonLdSku(charjinoSku(listing?.id), listing?.sku);
+  if (sku) data.sku = sku;
   if (imageList.length) data.image = imageList.length === 1 ? imageList[0] : imageList;
   if (offer) data.offers = offer;
+  const rating = sellerAggregateRating(listing?.seller);
+  if (rating) data.aggregateRating = rating;
   return data;
 }

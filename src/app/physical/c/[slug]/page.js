@@ -6,7 +6,7 @@ import PhysicalCategoryBrowser from "../../../../components/eldorado/PhysicalCat
 import JsonLd from "../../../../components/seo/json-ld";
 import { FA } from "../../../../components/eldorado/data/faCopy";
 import { encodePhysicalSlug, findPhysicalNode, loadPhysicalShelf, physicalCategoryPath } from "../../../../lib/physical-shop";
-import { buildMetadata, notFoundMetadata } from "@/lib/seo";
+import { buildMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd } from "../../../../lib/json-ld";
 
 export const instant = false;
@@ -14,12 +14,7 @@ export const instant = false;
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const shelf = await loadPhysicalShelf(slug);
-  if (!shelf) {
-    return notFoundMetadata({
-      title: "دسته پیدا نشد | شارژینو",
-      description: "این دسته در محصولات فیزیکی شارژینو پیدا نشد.",
-    });
-  }
+  if (!shelf) notFound();
   const node = findPhysicalNode(shelf.tree, shelf.activeSlug);
   const name = node?.name || shelf.tree?.name || FA.physicalProducts;
   return buildMetadata({

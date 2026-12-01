@@ -9,6 +9,7 @@ export const instant = false;
 
 export const metadata = noIndexMetadata({
   title: "درگاه پرداخت آزمایشی — شارژینو",
+  path: "/pay/test",
 });
 
 export default async function TestPayPage({ searchParams }) {

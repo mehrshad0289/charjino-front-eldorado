@@ -16,36 +16,48 @@ export function sitemapLastmod(value) {
   return date.toISOString().slice(0, 10);
 }
 
+export function isSitemapIndexablePath(pathname) {
+  const path = String(pathname || "").split("?")[0].trim();
+  if (!path.startsWith("/")) return false;
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    /* keep encoded */
+  }
+  if (/\s/.test(decoded)) return false;
+  const segments = decoded.replace(/\/+$/, "").split("/").filter(Boolean);
+  let catalogHandle = segments[1] || "";
+  if (segments[0] === "catalog" && segments.length === 2 && /^\d+$/.test(catalogHandle)) {
+    return false;
+  }
+  if (segments[0] === "shop" && segments.length >= 3 && /^\d+$/.test(segments[2])) {
+    return false;
+  }
+  if (segments.includes("l") && segments.some((part) => /^\d+$/.test(part))) {
+    return false;
+  }
+  if (
+    decoded.startsWith("/dashboard") ||
+    decoded.startsWith("/login") ||
+    decoded.startsWith("/checkout") ||
+    decoded.startsWith("/payments") ||
+    decoded.startsWith("/orders") ||
+    decoded.startsWith("/verify") ||
+    decoded.startsWith("/api/") ||
+    decoded.startsWith("/pagelist") ||
+    decoded.startsWith("/sell")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function isSitemapIndexableLoc(loc) {
   try {
     const url = new URL(loc);
     if (url.search) return false;
-    const path = url.pathname.replace(/\/+$/, "") || "/";
-    const segments = path.split("/").filter(Boolean);
-    let catalogHandle = segments[1] || "";
-    try {
-      catalogHandle = decodeURIComponent(catalogHandle);
-    } catch {
-      /* keep encoded */
-    }
-    if (segments[0] === "catalog" && segments.length === 2 && /^\d+$/.test(catalogHandle)) {
-      return false;
-    }
-    if (segments.includes("l") && segments.some((part) => /^\d+$/.test(part))) {
-      return false;
-    }
-    if (
-      path.startsWith("/dashboard") ||
-      path.startsWith("/login") ||
-      path.startsWith("/checkout") ||
-      path.startsWith("/payments") ||
-      path.startsWith("/orders") ||
-      path.startsWith("/verify") ||
-      path.startsWith("/api/")
-    ) {
-      return false;
-    }
-    return true;
+    return isSitemapIndexablePath(url.pathname.replace(/\/+$/, "") || "/");
   } catch {
     return false;
   }
