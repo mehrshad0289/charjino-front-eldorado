@@ -8,11 +8,13 @@ import PopularGames from "../components/eldorado/PopularGames";
 import ChatBubble from "../components/eldorado/ChatBubble";
 import TradingSection from "../components/eldorado/TradingSection";
 import GuaranteeCards from "../components/eldorado/GuaranteeCards";
+import HomeBlogCards from "../components/eldorado/HomeBlogCards";
 import Footer from "../components/eldorado/Footer";
 import { getCatalogHome, mapCurrencyCards, mapPopularCards, mapPopularGames } from "../lib/catalog-home";
 import { loadRecentlyViewed } from "../lib/recently-viewed";
+import { loadBlogHub } from "../lib/blog";
 import JsonLd from "../components/seo/json-ld";
-import { howToJsonLd } from "../lib/json-ld";
+import { howToJsonLd, shopHubItemListJsonLd } from "../lib/json-ld";
 import { HOW_BUYING_STEPS } from "../components/eldorado/HowBuyingWorks";
 import { homeMetadata } from "@/lib/seo";
 import CrawlerLinkList from "../components/seo/crawler-link-list";
@@ -22,11 +24,13 @@ export const instant = false;
 export const metadata = homeMetadata();
 
 export default async function Home() {
-  const [home, recentlyViewed, gameKeys] = await Promise.all([
+  const [home, recentlyViewed, gameKeys, blog] = await Promise.all([
     getCatalogHome(),
     loadRecentlyViewed(),
     loadIndexableGameKeyCards(24),
+    loadBlogHub(1, 12),
   ]);
+  const blogCards = [blog.featured, ...(blog.latest || [])].filter(Boolean);
   const catalog = home.ok ? home.data : {};
   const popularCards = mapPopularCards(catalog);
   const popularGames = mapPopularGames(catalog);
@@ -40,17 +44,26 @@ export default async function Home() {
         items={gameKeys.map((item) => ({ href: item.href, title: item.name }))}
         label="کلید بازی"
       />
+      <CrawlerLinkList items={blogCards} label="بلاگ" />
+      <JsonLd
+        data={shopHubItemListJsonLd({
+          name: "بلاگ شارژینو",
+          path: "/blog",
+          offers: blogCards,
+        })}
+      />
       <CategoryNav />
       <main className="relative">
         <Hero />
         <div className="relative z-10">
           <PopularCards items={popularCards} title={popularTitle} />
           <RecentlyViewed items={recentlyViewed} />
-          <HowBuyingWorks />
           <div className="hidden md:block">
             <RobloxCurrencies big={currency.big} items={currency.small} />
           </div>
           <PopularGames items={popularGames} />
+          <HomeBlogCards articles={blogCards} />
+          <HowBuyingWorks />
           <TradingSection />
           <GuaranteeCards />
         </div>

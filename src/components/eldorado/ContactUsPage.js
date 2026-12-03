@@ -2,6 +2,7 @@ import CategoryNav from "./CategoryNav";
 import PageHero from "./PageHero";
 import Footer from "./Footer";
 import ChatBubble from "./ChatBubble";
+import LegalContactDetails from "./LegalContactDetails";
 import { CONTACT_BANNER, CONTACT_PAGE } from "./data/staticPagesData";
 import { TICKET_INBOX, TICKET_NEW, ticketLoginHref } from "@/lib/tickets";
 
@@ -56,6 +57,7 @@ export default function ContactUsPage({ user = null }) {
                 </div>
               ))}
             </div>
+            <LegalContactDetails />
           </section>
         </PageHero>
       </main>

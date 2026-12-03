@@ -6,6 +6,7 @@ import { preferFaTitle } from "./catalog-region";
 import { consoleShopKey } from "./console-games";
 import { canonicalTopupHrefKey, joinTopupSearchText, pickTopupDisplayName, topupHubKey, topupHubKeyFromProduct, topupShopHref } from "./topup-hub";
 import { SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF, SHOP_TOPUPS_HREF } from "../components/eldorado/data/faCopy";
+import { hrefWithSku } from "./sku-query";
 
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
@@ -994,6 +995,7 @@ export async function loadGiftCardShop(platform, options = {}) {
       const face = sku.face && typeof sku.face === "object" ? sku.face : null;
       const faceLabel = asString(face?.label);
       const usdLabel = asString(face?.usdLabel);
+      const shopHref = giftShopHref(id);
       amounts.push({
         key: `${handle}:${sku.id || name}`,
         skuId: sku.id || null,
@@ -1007,7 +1009,7 @@ export async function loadGiftCardShop(platform, options = {}) {
         from: formatTomanPrice(price),
         img: thumbnail,
         region: amountRegion,
-        href: null,
+        href: sku.id ? hrefWithSku(shopHref, sku.id) : shopHref,
         handle,
         sort: denominationSort(name),
         name,

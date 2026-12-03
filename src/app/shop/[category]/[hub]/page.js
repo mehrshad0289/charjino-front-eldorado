@@ -51,7 +51,7 @@ import {
   listingToOffer,
   loadItemOfferGames,
   loadMarketFacets,
-  loadMarketListings,
+  loadMarketListingsForHub,
   loadStoreCategoryMeta,
   mergeFacetFields,
   resolveMarketGame,
@@ -333,7 +333,7 @@ export default async function ShopHubPage({ params, searchParams }) {
     );
     if (setup) {
       const title = cleanPublicLabel(setup.game_name_fa || setup.game_name || store.label);
-      const listings = await loadMarketListings(setup.game_name, "Currency", 60);
+      const listings = await loadMarketListingsForHub(setup, hubKey, "Currency", 60);
       const offers = listings.items.map((row) => listingToOffer(row, "currency")).filter(Boolean);
       const hubRecord = await loadHubByMarketGame(game?.id || setup.game_name, setup.game_name);
       const href = `/shop/currency/${encodeURIComponent(hubKey)}`;
@@ -443,7 +443,12 @@ export default async function ShopHubPage({ params, searchParams }) {
 
   const game = await resolveMarketGame(key, hubKey);
   const gameName = game?.game_name || hubKey;
-  const listings = await loadMarketListings(gameName, key === "items" ? "CustomItem" : undefined, key === "items" ? 60 : 24);
+  const listings = await loadMarketListingsForHub(
+    game,
+    hubKey,
+    key === "items" ? "CustomItem" : undefined,
+    key === "items" ? 60 : 24,
+  );
   const offers = listings.items.map((row) => listingToOffer(row, key)).filter(Boolean);
   let facets = [];
   if (key === "accounts") {

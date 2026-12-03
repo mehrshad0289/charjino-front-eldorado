@@ -9,7 +9,8 @@ export const instant = false;
 
 export const metadata = buildMetadata({
   title: "تماس با ما — شارژینو",
-  description: "تیکت پشتیبانی شارژینو. موضوع، توضیح و عکس پیوست کن تا تیم پاسخ بدهد.",
+  description:
+    "اطلاعات تماس شارژینو مطابق اینماد: تلفن 09361240289، ایمیل mehrshad02899@gmail.com، شیراز، ساعت پاسخگویی 09:00 الی 21:00.",
   path: "/contact-us",
 });
 

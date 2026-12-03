@@ -191,6 +191,11 @@ html[dir="rtl"] img.dashboard-assassin {
   overscroll-behavior-x: contain;
 }
 
+.home-blog-scroller {
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
 .popular-cards-scroller::-webkit-scrollbar,
 .recent-cards-scroller::-webkit-scrollbar {
   display: none;

@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import CategoryNav from "../../../../components/eldorado/CategoryNav";
 import PopularGames from "../../../../components/eldorado/PopularGames";
 import Footer from "../../../../components/eldorado/Footer";
@@ -7,21 +7,42 @@ import { serverFetch, ApiError } from "../../../../lib/server-fetcher";
 import { apiPaths } from "../../../../lib/api-paths";
 import { productHref } from "../../../../lib/format-toman";
 import { storefrontGroupHref, storefrontProductHref } from "../../../../lib/gift-card-shop";
+import { buildMetadata } from "@/lib/seo";
+import { cleanPublicLabel } from "../../../../lib/public-label";
 
 export const instant = false;
+
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  const groupHref = storefrontGroupHref(slug);
+  if (groupHref) return {};
+  try {
+    const payload = await serverFetch(apiPaths.catalogCategory(slug));
+    const title = cleanPublicLabel(payload?.category?.title || payload?.category?.name);
+    if (!title) notFound();
+    return buildMetadata({
+      title: `${title} | شارژینو`,
+      description: `خرید ${title} از شارژینو با پرداخت تومانی.`,
+      path: `/catalog/category/${encodeURIComponent(slug)}`,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 404) notFound();
+    throw error;
+  }
+}
 
 export default async function CatalogCategoryPage({ params }) {
   const { slug } = await params;
   const groupHref = storefrontGroupHref(slug);
   if (groupHref) redirect(groupHref);
-  let payload = { category: { title: slug }, products: [] };
+  let payload;
   try {
     payload = await serverFetch(apiPaths.catalogCategory(slug));
   } catch (error) {
-    if (!(error instanceof ApiError && error.statusCode === 404)) {
-      throw error;
-    }
+    if (error instanceof ApiError && error.statusCode === 404) notFound();
+    throw error;
   }
+  if (!payload?.category) notFound();
   const category = payload?.category || { title: slug };
   const products = Array.isArray(payload?.products) ? payload.products : [];
   const seen = new Set();

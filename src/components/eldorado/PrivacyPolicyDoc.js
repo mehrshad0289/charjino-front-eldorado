@@ -305,7 +305,7 @@ export default function PrivacyPolicyDoc() {
             <p className={P}>
               متن به‌روز همین صفحه است. اگر شرایط را عوض کنیم نسخهٔ جدید را در همین نشانی می‌گذاریم. شرایط خرید جداگانه در{" "}
               <Link href="/terms-of-service" className={LINK}>
-                شرایط استفاده
+                قوانین و مقررات
               </Link>{" "}
               آمده است.
             </p>

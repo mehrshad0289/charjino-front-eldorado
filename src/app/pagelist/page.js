@@ -89,7 +89,7 @@ const GROUPS = [
       { title: "Bug Bounty", href: "/bug-bounty" },
       { title: "Become a Seller", href: "/become-seller" },
       { title: "حریم خصوصی", href: "/privacy-policy" },
-      { title: "شرایط استفاده", href: "/terms-of-service" },
+      { title: "قوانین و مقررات", href: "/terms-of-service" },
       { title: "قانون حق نشر", href: "/dmca" },
       { title: "قانون خدمات دیجیتال", href: "/dsa" },
     ],

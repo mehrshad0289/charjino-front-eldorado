@@ -1,6 +1,7 @@
 import { irrFromToman, tomanPrice } from "./price";
 import { APP_NAME, APP_NAME_EN, SITE_LOGO, SITE_URL, absoluteUrl } from "./site";
 import { SOCIAL } from "./social";
+import { LEGAL_CONTACT } from "./legal-contact";
 
 const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
@@ -214,12 +215,17 @@ function catalogSkuPrices(product, skus) {
 }
 
 function hubAmountRows(amounts) {
-  return uniqueTomanRows(
-    (Array.isArray(amounts) ? amounts : []).map((row) => ({
-      price: row?.priceToman ?? row?.priceValue ?? row?.price,
+  const rows = [];
+  for (const row of Array.isArray(amounts) ? amounts : []) {
+    const price = tomanPrice(row?.priceToman ?? row?.priceValue ?? row?.price);
+    if (price <= 0) continue;
+    rows.push({
+      price,
       orderable: row?.orderable,
-    })),
-  );
+      url: asString(row?.href),
+    });
+  }
+  return rows;
 }
 
 function productDescriptionText(product, fallback) {
@@ -240,7 +246,7 @@ function offerList(url, rows, { orderable, condition }) {
       return withMerchantOffer(
         {
           "@type": "Offer",
-          url,
+          url: asString(row.url) || url,
           price: String(rial),
           availability: available ? IN_STOCK : OUT_OF_STOCK,
           seller: { "@type": "Organization", name: APP_NAME },
@@ -281,11 +287,27 @@ export function organizationJsonLd() {
       url: absoluteUrl(SITE_LOGO),
     },
     sameAs: [SOCIAL.instagram.href, SOCIAL.telegram.href],
+    email: LEGAL_CONTACT.email,
+    telephone: LEGAL_CONTACT.phoneIntl,
+    address: {
+      "@type": "PostalAddress",
+      addressCountry: "IR",
+      addressRegion: LEGAL_CONTACT.province,
+      addressLocality: LEGAL_CONTACT.city,
+      streetAddress: LEGAL_CONTACT.street,
+    },
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",
+      telephone: LEGAL_CONTACT.phoneIntl,
+      email: LEGAL_CONTACT.email,
       url: absoluteUrl("/contact-us"),
       availableLanguage: ["Persian", "fa"],
+      hoursAvailable: {
+        "@type": "OpeningHoursSpecification",
+        opens: "09:00",
+        closes: "21:00",
+      },
     },
   };
 }
@@ -313,13 +335,28 @@ export function contactOrganizationJsonLd() {
     "@type": "Organization",
     name: APP_NAME,
     url: SITE_URL,
+    email: LEGAL_CONTACT.email,
+    telephone: LEGAL_CONTACT.phoneIntl,
+    address: {
+      "@type": "PostalAddress",
+      addressCountry: "IR",
+      addressRegion: LEGAL_CONTACT.province,
+      addressLocality: LEGAL_CONTACT.city,
+      streetAddress: LEGAL_CONTACT.street,
+    },
     contactPoint: {
       "@type": "ContactPoint",
-      telephone: "+989361240289",
+      telephone: LEGAL_CONTACT.phoneIntl,
+      email: LEGAL_CONTACT.email,
       contactType: "customer support",
       areaServed: "IR",
       availableLanguage: ["Persian", "fa"],
       url: absoluteUrl("/contact-us"),
+      hoursAvailable: {
+        "@type": "OpeningHoursSpecification",
+        opens: "09:00",
+        closes: "21:00",
+      },
     },
   };
 }

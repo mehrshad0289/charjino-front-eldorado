@@ -9,6 +9,7 @@ import { formatTomanInWords } from "./price";
 import {
   giftShopGroupKey,
   isGiftShopProduct,
+  loadHubByMarketGame,
   loadProductHub,
   storefrontProductHref,
   tabForStoreCategory,
@@ -386,6 +387,57 @@ export async function loadMarketListings(game, offer, perPage = 24) {
   }
 }
 
+function compactShopKey(value) {
+  const stripped = asString(value).replace(/-(accounts|items|currency|boosting)$/i, "");
+  return shopHubSlug(stripped).replace(/-/g, "");
+}
+
+function spacedGameName(value) {
+  return asString(value)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .trim();
+}
+
+function listingMatchesMarketGame(row, game, hubKey) {
+  const listingKey = compactShopKey(asRecord(row).game_name);
+  if (!listingKey) return false;
+  const keys = new Set(
+    [game?.game_name, game?.game_name_fa, hubKey, asString(hubKey).replace(/-(accounts|items|currency|boosting)$/i, "")]
+      .map(compactShopKey)
+      .filter(Boolean),
+  );
+  return keys.has(listingKey);
+}
+
+export async function loadMarketListingsForHub(game, hubKey, offer, perPage = 24) {
+  const limit = Math.min(60, Math.max(1, Number(perPage) || 24));
+  const names = [];
+  for (const raw of [asString(game?.game_name), spacedGameName(game?.game_name), asString(game?.game_name_fa)]) {
+    if (raw && !names.includes(raw)) names.push(raw);
+  }
+  for (const name of names) {
+    const payload = await loadMarketListings(name, offer, limit);
+    const items = payload.items.filter((row) => listingMatchesMarketGame(row, game, hubKey));
+    if (items.length) return { ...payload, items };
+  }
+  try {
+    const payload = await serverFetch(
+      apiPaths.marketListings({
+        offer: asString(offer) || undefined,
+        page: 1,
+        perPage: limit,
+      }),
+    );
+    const items = (Array.isArray(payload?.items) ? payload.items : []).filter((row) =>
+      listingMatchesMarketGame(row, game, hubKey),
+    );
+    return { items, meta: payload?.meta || null };
+  } catch (error) {
+    if (error instanceof ApiError) return { items: [], meta: null };
+    throw error;
+  }
+}
+
 export function shopCategoryForOffer(offer) {
   if (offer === "CustomItem") return "items";
   if (offer === "Currency") return "currency";
@@ -693,6 +745,16 @@ export async function loadMarketFacets(game) {
   }
 }
 
+function gameFromSourceId(items, sourceId) {
+  const id = asString(sourceId);
+  if (!id) return null;
+  return (
+    items.find((row) => String(asRecord(row).id) === id) ||
+    items.find((row) => asString(asRecord(row).game_name) === id) ||
+    null
+  );
+}
+
 export async function resolveMarketGame(categoryKey, hub) {
   const needle = decodeURIComponent(asString(hub));
   if (!needle) return null;
@@ -705,13 +767,18 @@ export async function resolveMarketGame(categoryKey, hub) {
     if (fromList) return fromList;
     const catalogHub = await loadProductHub(needle);
     const tab = tabForStoreCategory(catalogHub, categoryKey);
-    const sourceId = asString(asRecord(tab).sourceId);
-    if (!sourceId) return null;
-    return (
-      items.find((row) => String(asRecord(row).id) === sourceId) ||
-      items.find((row) => asString(asRecord(row).game_name) === sourceId) ||
-      null
-    );
+    const fromHub = gameFromSourceId(items, asRecord(tab).sourceId);
+    if (fromHub) return fromHub;
+    const byMarket = await loadHubByMarketGame(needle, needle);
+    const marketTab = tabForStoreCategory(byMarket, categoryKey);
+    const fromMarket =
+      gameFromSourceId(items, asRecord(marketTab).sourceId) ||
+      gameFromSourceId(items, asRecord(Array.isArray(byMarket?.tabs) ? byMarket.tabs[0] : null).sourceId);
+    if (fromMarket) return fromMarket;
+    const needleKey = compactShopKey(needle);
+    return needleKey
+      ? items.find((row) => compactShopKey(asRecord(row).game_name) === needleKey) || null
+      : null;
   } catch (error) {
     if (error instanceof ApiError) return null;
     throw error;

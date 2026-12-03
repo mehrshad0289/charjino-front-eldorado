@@ -58,7 +58,7 @@ const SELLING_LINKS = [
 ];
 
 const LEGAL_LINKS = [
-  ["شرایط استفاده", "/terms-of-service"],
+  ["قوانین و مقررات", "/terms-of-service"],
   ["حریم خصوصی", "/privacy-policy"],
   ["قانون حق نشر", "/dmca"],
   ["قانون خدمات دیجیتال", "/dsa"],
@@ -118,7 +118,7 @@ export default function BlogFooter() {
               </a>
             </div>
             <div className="mb-[30px] max-w-3xs leading-[19.2px]">
-              همین امروز بپیوندید و تجربهٔ بازی‌تان را بالا ببرید.
+            همین امروز به شارژینو بپیوندید و تجربه بازی خود را ارتقا دهید!
             </div>
             <div>
               <ul className="flex flex-wrap">
@@ -158,7 +158,7 @@ export default function BlogFooter() {
 
         <div className="flex flex-wrap items-center">
           <div className="me-[24px] whitespace-nowrap text-[rgb(137,138,147)] leading-[19.2px] max-lg:whitespace-normal">
-            © ۲۰۲۶. وب‌سایت charjino.ir توسط شارژینو اداره می‌شود.
+          © ۲۰۲۶ تمامی حقوق برای شارژینو محفوظ است.
           </div>
           <div className="ms-auto">
             <ul className="flex flex-wrap">

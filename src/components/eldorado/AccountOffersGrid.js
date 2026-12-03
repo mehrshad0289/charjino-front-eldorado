@@ -1,10 +1,9 @@
-import { ACCOUNT_OFFERS } from "./data/referenceData";
 import AccountCard from "./AccountCard";
 import ShopNoResults from "./ShopNoResults";
 import { FA } from "./data/faCopy";
 
 export default function AccountOffersGrid({ offers, embedded = false }) {
-  const rows = Array.isArray(offers) ? offers : ACCOUNT_OFFERS;
+  const rows = Array.isArray(offers) ? offers : [];
   const frame = embedded ? "w-full" : "mx-auto w-full max-w-[1208px] px-6";
   if (rows.length === 0) {
     return (

@@ -102,7 +102,7 @@ export default function RecentlyViewed({ items }) {
       <div className="mx-auto max-w-[1208px] md:px-6">
         <div className="flex flex-col gap-5">
           <div className="flex items-center justify-between">
-            <span className="block text-lg font-bold leading-[27px]">{FA.recentlyViewed}</span>
+            <span className="block text-lg font-bold leading-[27px] px-4">{FA.recentlyViewed}</span>
           </div>
           <div className="flex overflow-hidden">
             <div className="recent-cards-scroller flex w-full overflow-x-auto overflow-y-hidden whitespace-nowrap">

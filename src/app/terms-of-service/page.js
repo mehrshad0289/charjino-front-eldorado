@@ -6,8 +6,8 @@ import { buildMetadata } from "@/lib/seo";
 export const instant = false;
 
 export const metadata = buildMetadata({
-  title: "شرایط استفاده — شارژینو",
-  description: "شرایط خرید، فروش و استفاده از فروشگاه و بازارچهٔ شارژینو.",
+  title: "قوانین و مقررات — شارژینو",
+  description: "قوانین و مقررات فروشگاه اینترنتی شارژینو.",
   path: "/terms-of-service",
 });
 
@@ -17,7 +17,7 @@ export default function TermsOfServicePage() {
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "خانه", path: "/" },
-          { name: "شرایط استفاده", path: "/terms-of-service" },
+          { name: "قوانین و مقررات", path: "/terms-of-service" },
         ])}
       />
       <TermsOfServiceDoc />

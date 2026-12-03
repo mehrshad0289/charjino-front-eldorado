@@ -1,5 +1,6 @@
 import Link from "next/link";
 import EnamadSeal from "./EnamadSeal";
+import LegalContactDetails from "./LegalContactDetails";
 import Logo from "./Logo";
 import {
   SUPPORT_BUYER_PROTECTION,
@@ -46,7 +47,7 @@ const LINK_COLS = [
 ];
 
 const LEGAL_LINKS = [
-  ["شرایط استفاده", "/terms-of-service"],
+  ["قوانین و مقررات", "/terms-of-service"],
   ["حریم خصوصی", "/privacy-policy"],
   ["قانون حق نشر", "/dmca"],
   // ["قانون خدمات دیجیتال", "/dsa"],
@@ -71,7 +72,7 @@ export default function Footer() {
               <Logo color="#FFFFFF" />
             </Link>
             <p className="text-base leading-normal text-white">
-              همین امروز بپیوندید و تجربهٔ بازی‌تان را بالا ببرید.
+            همین امروز به شارژینو بپیوندید و تجربه بازی خود را ارتقا دهید!
             </p>
             <div className="flex items-center gap-4">
               {SOCIALS.map((s) => (
@@ -88,6 +89,7 @@ export default function Footer() {
               ))}
             </div>
             <EnamadSeal />
+            <LegalContactDetails compact />
           </div>
 
           {LINK_COLS.map((col, i) => (
@@ -111,7 +113,7 @@ export default function Footer() {
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-4 pb-4 text-footlink">
           <span className="whitespace-normal leading-[19.2px] lg:whitespace-nowrap">
-            © ۲۰۲۶. وب‌سایت charjino.ir توسط شارژینو اداره می‌شود.
+          © ۲۰۲۶ تمامی حقوق برای شارژینو محفوظ است.
           </span>
           <ul className="flex flex-wrap items-center gap-6">
             {LEGAL_LINKS.map(([label, href]) => (

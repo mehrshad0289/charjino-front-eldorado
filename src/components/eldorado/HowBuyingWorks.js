@@ -4,12 +4,12 @@ export const HOW_BUYING_STEPS = [
   {
     title: "۱. محصول موردنظر خود را انتخاب کنید",
     text: "مشخصات و شرایط محصول را بررسی کنید و از بین فروشندگان، گزینه مناسب خود را انتخاب کنید. تمام اطلاعات لازم پیش از خرید در اختیار شماست.",
-    img: "/home/how-purchasing/suggestion.webp",
+    img: "/illustrations/easy-buy/check-list.svg",
   },
   {
     title:"۳. محصول را از فروشنده تحویل بگیرید",
     text: "مبلغ پرداختی تا زمان تحویل و تأیید محصول نزد شارژینو باقی می‌ماند. فروشنده قبل از تأیید شما به پول دسترسی نخواهد داشت.",
-    img: "/home/how-purchasing/money.webp",
+    img: "/illustrations/easy-buy/payments.svg",
   },
   {
     title: "فروشنده تحویل می‌دهد",
@@ -19,7 +19,7 @@ export const HOW_BUYING_STEPS = [
   {
     title:"۴. بررسی کنید و با خیال راحت تأیید کنید",
     text: "پس از دریافت محصول، فرصت دارید آن را بررسی کنید. وقتی از صحت و کامل بودن سفارش مطمئن شدید، تحویل را تأیید کنید تا مبلغ برای فروشنده آزاد شود. در صورت بروز مشکل، امکان ثبت اختلاف و پیگیری وجود دارد.",
-    img: "/home/how-purchasing/review.webp",
+    img: "/illustrations/easy-buy/enter.svg",
   },
 ];
 

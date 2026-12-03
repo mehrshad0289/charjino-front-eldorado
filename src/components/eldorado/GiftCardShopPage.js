@@ -1,4 +1,3 @@
-import { connection } from "next/server";
 import { notFound, permanentRedirect } from "next/navigation";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
@@ -19,7 +18,8 @@ import {
 } from "./data/giftShopCopy";
 import RecordRecentView from "./RecordRecentView";
 import JsonLd from "../seo/json-ld";
-import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
+import CrawlerLinkList from "../seo/crawler-link-list";
+import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, shopHubItemListJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
 import {
   activeHubTabKey,
   bannerTabsFromHub,
@@ -51,7 +51,6 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
   if (!catalog.gameName && !plus?.gameName) notFound();
-  await connection();
   const [brandPage, hub] = await Promise.all([
     loadGiftBrandPage(family),
     loadProductHub(giftHubPlatform(id) || family || id),
@@ -77,10 +76,27 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   const faqItems = telegram ? telegramShopFaq() : giftShopFaq(name);
   const tabs = bannerTabsFromHub(hub);
   const activeTab = activeHubTabKey(tabs, href);
+  const visibleAmounts = Array.isArray(catalog.amounts)
+    ? catalog.amounts.filter((row) => !catalog.initialRegion || !row.region || row.region === catalog.initialRegion)
+    : catalog.amounts;
+  const skuOffers = (Array.isArray(visibleAmounts) ? visibleAmounts : [])
+    .filter((row) => row?.href && (row.label || row.name))
+    .map((row) => ({ href: row.href, title: row.label || row.name }));
+  const itemList = shopHubItemListJsonLd({
+    name: `مبالغ گیفت کارت ${name}`,
+    path: href,
+    offers: skuOffers,
+  });
 
   return (
     <>
-      <JsonLd data={collectionPageJsonLd({ name: catalog.seoTitle || `خرید ${name}`, path: href })} />
+      <JsonLd
+        data={collectionPageJsonLd({
+          name: catalog.seoTitle || `خرید ${name}`,
+          path: href,
+          itemList,
+        })}
+      />
       <JsonLd
         data={shopHubProductJsonLd({
           name: catalog.seoTitle || name,
@@ -89,12 +105,12 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
           image: catalog.bannerIcon || plus?.bannerIcon,
           platform: catalog.familyId || id,
           family: "giftcard",
-          amounts: Array.isArray(catalog.amounts)
-            ? catalog.amounts.filter((row) => !catalog.initialRegion || !row.region || row.region === catalog.initialRegion)
-            : catalog.amounts,
+          amounts: visibleAmounts,
           product: catalog.heroProduct,
         })}
       />
+      <JsonLd data={itemList} />
+      <CrawlerLinkList items={skuOffers} label={`مبالغ گیفت کارت ${name}`} />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <JsonLd data={howToJsonLd({ name: GIFT_SHOP_CHROME.processTitle, steps: GIFT_SHOP_CHROME.processSteps })} />
       <CategoryNav activeCategory="Gift cards" />

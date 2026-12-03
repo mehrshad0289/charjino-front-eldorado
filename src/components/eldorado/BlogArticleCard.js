@@ -19,11 +19,11 @@ function ClockIcon() {
   );
 }
 
-export default function BlogArticleCard({ article }) {
+export default function BlogArticleCard({ article, light = false, compact = false }) {
   if (!article?.href) return null;
   return (
-    <li className="w-full list-none self-start">
-      <a className="relative flex items-center rounded-2xl p-[10px]" href={article.href}>
+    <li className={`w-full list-none ${compact ? "h-full min-h-0 self-stretch overflow-hidden" : "self-start"}`}>
+      <a className={`relative flex items-center rounded-2xl p-[10px] ${compact ? "h-full overflow-hidden" : ""}`} href={article.href}>
         <div className="relative h-[110px] w-[110px] min-w-[110px] shrink-0 overflow-hidden rounded-2xl border-2 border-[rgb(255,182,0)] sm:h-[140px] sm:w-[140px] sm:min-w-[140px]">
           {article.image ? (
             <img
@@ -45,7 +45,7 @@ export default function BlogArticleCard({ article }) {
             </div>
           ) : null}
           <div
-            className="mb-[8px] text-[20px] font-bold leading-[26px] text-white max-sm:text-[18px] max-sm:leading-[24px]"
+            className={`mb-[8px] text-[20px] font-bold leading-[26px] max-sm:text-[18px] max-sm:leading-[24px] ${compact ? "line-clamp-2" : ""} ${light ? "text-ink" : "text-white"}`}
             dir="auto"
           >
             {article.title}

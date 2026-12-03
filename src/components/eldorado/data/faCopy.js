@@ -78,6 +78,8 @@ export const FA = {
   allCodes: "همهٔ کدها",
   popular: "محبوب",
   popularGames: "بازی‌های محبوب",
+  blog: "بلاگ",
+  blogAll: "همهٔ مطالب",
   recentlyViewed: "بازدیدهای اخیرتان",
   recentlyViewedGames: "بازی‌های اخیراً دیده‌شده",
   allGames: "همهٔ بازی‌ها",
