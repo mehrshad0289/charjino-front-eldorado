@@ -77,6 +77,8 @@ export default async function AccountCheckoutPage({ listingId, quantity }) {
           minQuantity={minQuantity}
           checkoutFields={checkoutFields}
           deliveryLabel={deliveryLabel}
+          itemName={offer?.title || listing.title || listing.game_name || "آگهی"}
+          itemCategory={isCurrency ? "currency" : isItem ? "items" : "accounts"}
         />
       </main>
       <Footer />

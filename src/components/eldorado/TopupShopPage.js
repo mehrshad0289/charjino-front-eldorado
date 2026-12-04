@@ -12,6 +12,7 @@ import { TOPUP_SHOP_CHROME, topupShopFaq, topupShopSeo } from "./data/giftShopCo
 import { SHOP_SUBSCRIPTION_IMAGES } from "./data/shopSubscriptionData";
 import JsonLd from "../seo/json-ld";
 import { faqFromShopItems, faqPageJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
+import { preferFaTitle } from "../../lib/catalog-region";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
 
 function hubFaq(shop, name) {
@@ -29,9 +30,10 @@ function hubFaq(shop, name) {
 }
 
 function hubSeo(shop, name, product) {
-  const title = headingFromSeoTitle(product?.seoTitle) || `خرید شارژ ${name}`;
+  const fa = preferFaTitle(product) || name;
+  const title = headingFromSeoTitle(product?.seoTitle) || `خرید شارژ ${fa}`;
   const text = String(product?.description || shop?.description || "").trim();
-  if (!text) return { ...topupShopSeo(name), title };
+  if (!text || !/[\u0600-\u06FF]/.test(text)) return { ...topupShopSeo(fa), title };
   const blocks = text
     .split(/\n\s*\n/)
     .map((part) => part.trim())

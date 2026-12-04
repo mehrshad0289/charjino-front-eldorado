@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FA } from "./data/faCopy";
-import { mapSmartSearchItems } from "../../lib/mega-gift-search";
+import {
+  ALL_MEGA_VERTICALS,
+  collectGlobalMegaHits,
+  mapSmartSearchItems,
+  rankMegaHits,
+  uniqueMegaGames,
+} from "../../lib/mega-gift-search";
+import { loadNavMega, peekNavMega } from "./nav-mega-client";
 import ShopNoResults from "./ShopNoResults";
 import { hotjarSuppress } from "@/lib/hotjar";
 
@@ -68,10 +75,32 @@ const SEARCH_LABELS = {
   games: FA.games,
 };
 
+const MEGA_LABELS = {
+  "Gift cards": FA.giftCards,
+  "Top ups": FA.topUps,
+  Accounts: FA.accounts,
+  Items: FA.items,
+  Currency: FA.currency,
+  Games: FA.games,
+  Boosting: FA.boosting,
+};
+
+function toOverlayRows(rows) {
+  return rows.map((row) => ({
+    name: row.name,
+    icon: row.img,
+    href: row.href,
+    category: row.category,
+  }));
+}
+
 export default function SearchOverlay({ onClose }) {
   const [query, setQuery] = useState("");
   const [idleItems, setIdleItems] = useState([]);
-  const [results, setResults] = useState(null);
+  const [hubTick, setHubTick] = useState(0);
+  const [apiHits, setApiHits] = useState([]);
+  const [apiFor, setApiFor] = useState("");
+  const [apiPending, setApiPending] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,36 +118,72 @@ export default function SearchOverlay({ onClose }) {
   }, []);
 
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults(null);
+    let cancelled = false;
+    Promise.all(ALL_MEGA_VERTICALS.map((key) => loadNavMega(key))).then(() => {
+      if (!cancelled) setHubTick((value) => value + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const q = query.trim();
+  const searching = q.length >= 2;
+  const localHits = useMemo(() => {
+    if (!searching) return [];
+    return collectGlobalMegaHits(q, peekNavMega, MEGA_LABELS);
+  }, [q, searching, hubTick]);
+
+  useEffect(() => {
+    if (!searching) {
+      setApiHits([]);
+      setApiFor("");
+      setApiPending(false);
       return undefined;
     }
     let cancelled = false;
+    setApiPending(true);
     const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(q)}&mode=auto&per_page=12`)
+      fetch(`/api/search?q=${encodeURIComponent(q)}&mode=auto&per_page=24`)
         .then((res) => res.json())
         .then((payload) => {
           if (cancelled) return;
-          const items = mapSmartSearchItems(payload?.data?.items, SEARCH_LABELS).map((row) => ({
-            name: row.name,
-            icon: row.img,
-            href: row.href,
-            category: row.category,
-          }));
-          setResults(items);
+          setApiHits(mapSmartSearchItems(payload?.data?.items, SEARCH_LABELS, q));
+          setApiFor(q);
         })
         .catch(() => {
-          if (!cancelled) setResults([]);
+          if (!cancelled) {
+            setApiHits([]);
+            setApiFor(q);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setApiPending(false);
         });
-    }, 300);
+    }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [q, searching]);
 
-  const list = results ?? idleItems;
+  const merged = useMemo(() => {
+    if (!searching) return [];
+    const remote = apiFor === q ? apiHits : [];
+    return toOverlayRows(rankMegaHits(uniqueMegaGames([...localHits, ...remote]), q));
+  }, [searching, localHits, apiHits, apiFor, q]);
+
+  const list = searching ? merged : idleItems;
+  const showEmpty = searching && merged.length === 0 && apiFor === q && !apiPending;
+
+  function goToSearch(event, value = q) {
+    event.preventDefault();
+    const next = String(value || "").trim();
+    if (next.length < 2) return;
+    const href = `/search?q=${encodeURIComponent(next)}`;
+    onClose();
+    window.location.assign(href);
+  }
 
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
@@ -126,29 +191,32 @@ export default function SearchOverlay({ onClose }) {
 
       <div className="absolute inset-0 overflow-y-auto bg-white p-3 lg:hidden">
         <div className="flex items-center gap-3">
-          <div className="relative flex-1">
+          <form className="relative flex-1" onSubmit={(event) => goToSearch(event)}>
             <input
               autoFocus
-              type="text"
+              type="search"
+              name="q"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") goToSearch(event, event.currentTarget.value);
+              }}
               placeholder={FA.search}
               className="h-[42px] w-full rounded-lg border-2 border-focusblue bg-white ps-3 pe-11 text-base text-ink outline-none placeholder:text-graytext"
+              {...hotjarSuppress}
             />
             <span className="absolute end-3 top-1/2 -translate-y-1/2">
               <SearchGlyph stroke="#14131A" />
             </span>
-          </div>
+          </form>
           <button type="button" onClick={onClose} className="shrink-0 text-base text-ink">
             {FA.cancel}
           </button>
         </div>
 
         <div className="mb-1 mt-6">
-          {results === null ? <OverlayLabel /> : null}
-          {results && results.length === 0 ? (
-            <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} compact />
-          ) : null}
+          {searching ? null : <OverlayLabel />}
+          {showEmpty ? <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} compact /> : null}
         </div>
 
         <ul>
@@ -159,26 +227,29 @@ export default function SearchOverlay({ onClose }) {
       <div className="fixed left-1/2 top-3 z-[2] hidden max-h-[1200px] max-w-[1905px] -translate-x-1/2 lg:block">
         <div className="flex max-h-[530px] w-[1160px] max-w-[1857px] flex-col rounded-2xl bg-catnav">
           <div className="relative flex shrink-0 items-baseline px-6 pb-4 pt-6">
-            <div className="relative grow">
+            <form className="relative grow" onSubmit={(event) => goToSearch(event)}>
               <input
                 autoFocus
-                type="text"
+                type="search"
+                name="q"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") goToSearch(event, event.currentTarget.value);
+                }}
                 placeholder={FA.search}
                 className="z-[1] inline-block h-[42px] w-full overflow-clip rounded-lg bg-dropinput px-3 text-ellipsis text-base text-white outline-none placeholder:text-navgray"
+                {...hotjarSuppress}
               />
               <span className="absolute end-2 top-1/2 z-[2] -translate-y-1/2">
                 <SearchGlyph stroke="#FFFFFF" />
               </span>
-            </div>
+            </form>
           </div>
 
           <div className="mb-4 mt-2 max-h-[440px] overflow-auto px-6">
-            {results === null ? <OverlayLabel /> : null}
-            {results && results.length === 0 ? (
-              <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} compact tone="dark" />
-            ) : null}
+            {searching ? null : <OverlayLabel />}
+            {showEmpty ? <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} compact tone="dark" /> : null}
             <div className="flex flex-col gap-2">
               <ResultRows items={list} desktop onSelect={onClose} />
             </div>

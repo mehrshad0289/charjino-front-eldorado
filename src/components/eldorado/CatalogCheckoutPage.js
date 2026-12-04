@@ -77,6 +77,8 @@ export default async function CatalogCheckoutPage({ skuId, handle, couponCode, f
           couponCode={couponCode}
           needsIdAck={loaded.needsIdAck}
           inputFields={loaded.inputFields}
+          itemName={[loaded.title, loaded.skuName].filter(Boolean).join(" — ")}
+          itemCategory={loaded.fulfillmentType || "catalog"}
         />
       </main>
       <Footer />

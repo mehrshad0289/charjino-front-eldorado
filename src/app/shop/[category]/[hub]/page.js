@@ -159,6 +159,7 @@ export default async function ShopHubPage({ params, searchParams }) {
   if (tab?.renderer === "subscription") {
     const sourceId = tab.sourceId || hubKey;
     const catalog = await loadGiftCardShop(sourceId, { giftDelivery: tab.deliveryMode || "standard" });
+    if (!catalog.amounts?.length) notFound();
     const tabs = bannerTabsFromHub(catalogHub);
     const href = tab.href || `/shop/${key}/${hubKey}`;
     return (
@@ -208,7 +209,7 @@ export default async function ShopHubPage({ params, searchParams }) {
     const catalog = isTopup
       ? await loadTopupShop(sourceId)
       : await loadGiftCardShop(sourceId, { giftDelivery: tab.deliveryMode || "standard" });
-    if (!catalog.gameName) notFound();
+    if (!catalog.gameName || !catalog.amounts?.length) notFound();
     const pageHref = `/shop/${key}/${encodeURIComponent(hubKey)}`;
     const href = String(tab.href || "").startsWith("/shop/") ? tab.href : pageHref;
     const tabs = isTopup ? topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey) : bannerTabsFromHub(catalogHub);
@@ -287,7 +288,7 @@ export default async function ShopHubPage({ params, searchParams }) {
   }
   if (key === "top-ups") {
     const catalog = await loadTopupShop(hubKey);
-    if (!catalog.gameName) notFound();
+    if (!catalog.gameName || !catalog.amounts?.length) notFound();
     const href = `/shop/top-ups/${encodeURIComponent(hubKey)}`;
     const tabs = topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey);
     catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
@@ -335,6 +336,9 @@ export default async function ShopHubPage({ params, searchParams }) {
       const title = cleanPublicLabel(setup.game_name_fa || setup.game_name || store.label);
       const listings = await loadMarketListingsForHub(setup, hubKey, "Currency", 60);
       const offers = listings.items.map((row) => listingToOffer(row, "currency")).filter(Boolean);
+      if (!offers.length) {
+        /* fall through to catalog top-up or 404 */
+      } else {
       const hubRecord = await loadHubByMarketGame(game?.id || setup.game_name, setup.game_name);
       const href = `/shop/currency/${encodeURIComponent(hubKey)}`;
       const tabs = withFallbackHubTab(bannerTabsFromHub(hubRecord), {
@@ -407,6 +411,7 @@ export default async function ShopHubPage({ params, searchParams }) {
           <ChatBubble />
         </>
       );
+      }
     }
     const target = await currencyHubKeyForMarket(hubKey);
     if (target && target !== hubKey) redirect(`/shop/currency/${encodeURIComponent(target)}`);
@@ -461,6 +466,7 @@ export default async function ShopHubPage({ params, searchParams }) {
     facets = mergeFacetFields(itemFacetsFromOffers(offers), catalogNumberFacets(setup));
   }
   if (key === "accounts" || key === "items") {
+    if (!offers.length && !listings.failed) notFound();
     const title = cleanPublicLabel(game?.game_name_fa || game?.game_name || store.label);
     const hub = await loadHubByMarketGame(game?.id || gameName, game?.game_name || gameName);
     const href = `/shop/${key}/${encodeURIComponent(hubKey)}`;
@@ -551,7 +557,7 @@ export default async function ShopHubPage({ params, searchParams }) {
   }
   if (key === "currency") {
     const catalog = await loadTopupShop(hubKey);
-    if (catalog.gameName) {
+    if (catalog.gameName && catalog.amounts?.length) {
       const href = `/shop/currency/${encodeURIComponent(hubKey)}`;
       catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
       const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
@@ -591,31 +597,35 @@ export default async function ShopHubPage({ params, searchParams }) {
     }
   }
 
-  const fallbackTitle = cleanPublicLabel(game?.game_name_fa || game?.game_name || store.label);
+  if (!offers.length && !listings.failed) notFound();
+  const seo = await resolveShopHubSeo(key, hubKey);
+  const gameTitle = cleanPublicLabel(game?.game_name_fa || game?.game_name || store.label);
+  const heading = seo?.h1 || gameTitle;
   const fallbackHref = `/shop/${key}/${encodeURIComponent(hubKey)}`;
   const fallbackKind = key === "currency" ? "currency" : key === "items" ? "items" : "accounts";
-  const fallbackDescription = `خرید ${fallbackTitle} از شارژینو با پرداخت تومانی.`;
+  const fallbackDescription =
+    seo?.description || `خرید ${heading} از شارژینو با پرداخت تومانی.`;
   return (
     <>
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "خانه", path: "/" },
           { name: store.label || key, path: `/shop/${key}` },
-          { name: fallbackTitle, path: fallbackHref },
+          { name: gameTitle, path: fallbackHref },
         ])}
       />
       <JsonLd
         data={collectionPageJsonLd({
-          name: fallbackTitle,
+          name: heading,
           description: fallbackDescription,
           path: fallbackHref,
-          itemList: shopHubItemListJsonLd({ name: fallbackTitle, path: fallbackHref, offers }),
+          itemList: shopHubItemListJsonLd({ name: heading, path: fallbackHref, offers }),
         })}
       />
-      <CrawlerLinkList items={offers} label={fallbackTitle} />
+      <CrawlerLinkList items={offers} label={heading} />
       <JsonLd
         data={shopHubMarketJsonLd({
-          name: fallbackTitle,
+          name: gameTitle,
           path: fallbackHref,
           description: fallbackDescription,
           image: storeHubCover(store, hubKey, catalogHub, game),
@@ -623,10 +633,10 @@ export default async function ShopHubPage({ params, searchParams }) {
           kind: fallbackKind,
         })}
       />
-      <JsonLd data={faqPageJsonLd(shopHubFaqItems(fallbackKind, fallbackTitle))} />
+      <JsonLd data={faqPageJsonLd(shopHubFaqItems(fallbackKind, gameTitle))} />
       <DynamicShopPage
         activeCategory={store.navKey || store.label}
-        title={fallbackTitle}
+        title={heading}
         offers={offers}
       />
     </>

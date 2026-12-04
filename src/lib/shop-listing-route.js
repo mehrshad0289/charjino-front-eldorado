@@ -15,6 +15,7 @@ import { CURRENCY_LISTING_COPY } from "../components/eldorado/data/listingData";
 import { consolePlatform, normalizeConsoleAttributeValue } from "./console-games";
 import { toFaDigits } from "./fa-digits";
 import { formatTomanInWords } from "./price";
+import { commerceItem } from "./ga-events";
 import { bannerTabsFromHub, loadHubByMarketGame } from "./gift-card-shop";
 import {
   currencyHubKeyForMarket,
@@ -30,6 +31,7 @@ import { listingPublicSlug, listingShopHref, listingShopHub } from "./listing";
 import { buildMetadata, SHOP_KIND_FA } from "./seo";
 import { cleanPublicLabel } from "./public-label";
 import JsonLd from "../components/seo/json-ld";
+import { GaViewItem } from "../components/seo/ga-commerce";
 import { breadcrumbJsonLd, listingProductJsonLd } from "./json-ld";
 
 function offerKind(offer) {
@@ -77,7 +79,7 @@ export async function generateShopListingMetadata({ category, hub, slug }) {
   return buildMetadata({
     title: gameFa ? `${title} | ${kind} ${gameFa} | شارژینو` : `${title} | شارژینو`,
     description:
-      description.length >= 40
+      description.length >= 40 && /[\u0600-\u06FF]/.test(description)
         ? description
         : `خرید ${title}${gameFa ? ` ${kind} ${gameFa}` : ""} از شارژینو با پرداخت تومانی.`,
     path,
@@ -285,6 +287,12 @@ export async function ShopListingPage({ category, hub, slug }) {
     details: listingDetails(listing, { hideGame: true }),
     showWarranty: offer !== "Currency",
     trust: listingTrust(listing),
+    item: commerceItem({
+      item_id: listing.id,
+      item_name: title,
+      item_category: offerKind(offer),
+      priceToman: listing.price_amount,
+    }),
   };
   const desktopOfferCard = { ...offerCard, details: listingDetails(listing) };
   const descriptionChips =
@@ -315,6 +323,7 @@ export async function ShopListingPage({ category, hub, slug }) {
           { name: title, path },
         ])}
       />
+      <GaViewItem item={offerCard.item} />
       <main className="min-h-[1200px]">
         {hubTabs.length > 0 ? (
           <GiftCardBanner active={tabKey} iconAlt={game} gameName={game} gameIcon={images[0]?.url || ""} tabs={hubTabs} />

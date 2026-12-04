@@ -367,7 +367,7 @@ export async function loadPlatformListings({ platform, offer, q, perPage = 60 } 
 
 export async function loadMarketListings(game, offer, perPage = 24) {
   const name = asString(game);
-  if (!name) return { items: [], meta: null };
+  if (!name) return { items: [], meta: null, failed: false };
   try {
     const payload = await serverFetch(
       apiPaths.marketListings({
@@ -380,9 +380,10 @@ export async function loadMarketListings(game, offer, perPage = 24) {
     return {
       items: Array.isArray(payload?.items) ? payload.items : [],
       meta: payload?.meta || null,
+      failed: false,
     };
   } catch (error) {
-    if (error instanceof ApiError) return { items: [], meta: null };
+    if (error instanceof ApiError) return { items: [], meta: null, failed: true };
     throw error;
   }
 }
@@ -415,10 +416,12 @@ export async function loadMarketListingsForHub(game, hubKey, offer, perPage = 24
   for (const raw of [asString(game?.game_name), spacedGameName(game?.game_name), asString(game?.game_name_fa)]) {
     if (raw && !names.includes(raw)) names.push(raw);
   }
+  let failed = false;
   for (const name of names) {
     const payload = await loadMarketListings(name, offer, limit);
+    if (payload.failed) failed = true;
     const items = payload.items.filter((row) => listingMatchesMarketGame(row, game, hubKey));
-    if (items.length) return { ...payload, items };
+    if (items.length) return { ...payload, items, failed: false };
   }
   try {
     const payload = await serverFetch(
@@ -431,9 +434,9 @@ export async function loadMarketListingsForHub(game, hubKey, offer, perPage = 24
     const items = (Array.isArray(payload?.items) ? payload.items : []).filter((row) =>
       listingMatchesMarketGame(row, game, hubKey),
     );
-    return { items, meta: payload?.meta || null };
+    return { items, meta: payload?.meta || null, failed: items.length ? false : failed };
   } catch (error) {
-    if (error instanceof ApiError) return { items: [], meta: null };
+    if (error instanceof ApiError) return { items: [], meta: null, failed: true };
     throw error;
   }
 }
@@ -780,7 +783,7 @@ export async function resolveMarketGame(categoryKey, hub) {
       ? items.find((row) => compactShopKey(asRecord(row).game_name) === needleKey) || null
       : null;
   } catch (error) {
-    if (error instanceof ApiError) return null;
+    if (error instanceof ApiError && error.statusCode === 404) return null;
     throw error;
   }
 }

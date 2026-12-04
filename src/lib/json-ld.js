@@ -7,9 +7,10 @@ const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
 const NEW_CONDITION = "https://schema.org/NewCondition";
 const USED_CONDITION = "https://schema.org/UsedCondition";
-const GPC_VIDEO_GAME_SOFTWARE = "1279";
-const GPC_VIRTUAL_CURRENCY = "5935";
-const GPC_GIFT_CARDS = "53";
+const GPC_VIDEO_GAME_SOFTWARE = "Software > Video Game Software";
+const GPC_VIRTUAL_CURRENCY = "Software > Digital Goods & Currency > Virtual Currency";
+const GPC_GIFT_CARDS =
+  "Arts & Entertainment > Party & Celebration > Gift Giving > Gift Cards & Certificates";
 const TERMS_PATH = "/terms-of-service";
 
 const BRAND_BY_KEY = {
@@ -77,6 +78,11 @@ function googleProductCategory(family) {
     return GPC_VIRTUAL_CURRENCY;
   }
   return GPC_VIDEO_GAME_SOFTWARE;
+}
+
+function withRequiredProductSnippet(data) {
+  if (!data?.offers) return null;
+  return data;
 }
 
 const SKU_MAX = 70;
@@ -511,8 +517,9 @@ export function catalogProductJsonLd({ product, path, skus }) {
     orderable: isCatalogOrderable(product),
     condition: NEW_CONDITION,
   });
-  if (offers) data.offers = offers;
-  return data;
+  if (!offers) return null;
+  data.offers = offers;
+  return withRequiredProductSnippet(data);
 }
 
 const HUB_KIND_FA = {
@@ -548,8 +555,9 @@ export function shopHubMarketJsonLd({ name, path, description, image, offers, ki
     orderable: rows.length > 0,
     condition: used ? USED_CONDITION : NEW_CONDITION,
   });
-  if (offerJson) data.offers = offerJson;
-  return data;
+  if (!offerJson) return null;
+  data.offers = offerJson;
+  return withRequiredProductSnippet(data);
 }
 
 export function shopHubItemListJsonLd({ name, path, offers } = {}) {
@@ -597,12 +605,15 @@ export function shopHubProductJsonLd({
     keywords: product?.searchTags,
   });
   if (!data) return null;
-  const offers = offerList(data.url, hubAmountRows(amounts), {
+  const amountRows = hubAmountRows(amounts);
+  const offerRows = amountRows.length ? amountRows : catalogSkuPrices(product);
+  const offers = offerList(data.url, offerRows, {
     orderable: isCatalogOrderable(product),
     condition: NEW_CONDITION,
   });
-  if (offers) data.offers = offers;
-  return data;
+  if (!offers) return null;
+  data.offers = offers;
+  return withRequiredProductSnippet(data);
 }
 
 export function listingProductJsonLd({ listing, path, images, kind }) {
@@ -643,8 +654,9 @@ export function listingProductJsonLd({ listing, path, images, kind }) {
   const sku = jsonLdSku(charjinoSku(listing?.id), listing?.sku);
   if (sku) data.sku = sku;
   if (imageList.length) data.image = imageList.length === 1 ? imageList[0] : imageList;
-  if (offer) data.offers = offer;
+  if (!offer) return null;
+  data.offers = offer;
   const rating = sellerAggregateRating(listing?.seller);
   if (rating) data.aggregateRating = rating;
-  return data;
+  return withRequiredProductSnippet(data);
 }

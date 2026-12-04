@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import CategoryNav from "../../components/eldorado/CategoryNav";
 import GiftCardBanner from "../../components/eldorado/GiftCardBanner";
@@ -38,11 +39,12 @@ export const instant = false;
 export async function generateMetadata() {
   await connection();
   const shop = await loadGiftCardShop("playstation-plus");
+  if (!shop?.amounts?.length) notFound();
   const brandPage = await loadGiftBrandPage("playstation-plus");
   const name = shop.bannerName || shop.gameName || "پلی‌استیشن پلاس";
   const fallback = {
-    title: `خرید ${name} | شارژینو`,
-    description: `خرید ${name} با تومان؛ ریجن و مدت اشتراک از کاتالوگ، تحویل کد بعد از پرداخت.`,
+    title: `خرید ${name} با تومان | شارژینو`,
+    description: `خرید ${name} از شارژینو با پرداخت تومانی. ریجن و مدت اشتراک را از کاتالوگ همین صفحه انتخاب کنید.`,
   };
   const meta = giftBrandPageMeta(brandPage, fallback);
   return buildMetadata({
@@ -56,6 +58,7 @@ export default async function PlayStationPlusPage({ searchParams }) {
   await connection();
   const query = searchParams ? await searchParams : {};
   const catalog = await loadGiftCardShop("playstation-plus");
+  if (!catalog.amounts?.length) notFound();
   const gifts = catalog.gameName ? null : await loadGiftCardShop("playstation");
   const brandPage = await loadGiftBrandPage("playstation-plus");
   const hub = await loadProductHub("playstation");

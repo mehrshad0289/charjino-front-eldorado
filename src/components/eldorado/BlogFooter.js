@@ -38,7 +38,6 @@ const MARKET_LINKS = [
   ["مرکز راهنما", SUPPORT_HOME],
   ["تماس با ما", "/contact-us"],
   ["درباره ما", "/about-us"],
-  ["باگ‌بانتی", "/bug-bounty"],
   ["بلاگ", "/blog"],
   ["فروشنده شو", "/become-seller"],
 ];

@@ -39,8 +39,9 @@ export async function generateMetadata({ params }) {
   const seo = await resolveShopHubSeo("games", key || String(platform || ""));
   const name = row?.title || key || "بازی";
   return metadataFromSeo({
-    title: `خرید بازی ${name} | شارژینو`,
-    description: seo?.description || row?.text || "خرید بازی کنسول از آگهی‌های شارژینو.",
+    ...(seo || {}),
+    title: seo?.title || `خرید بازی ${name} با تومان | شارژینو`,
+    description: seo?.description || `خرید بازی ${name} از شارژینو با پرداخت تومانی.`,
     path: `/shop/games/${key || String(platform || "")}`,
   });
 }
@@ -87,6 +88,7 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
       ).items
     : [];
   const keyLinks = keys.map((item) => ({ href: productHref(item.handle), title: item.name }));
+  if (sell && offers.length === 0 && keys.length === 0) notFound();
 
   return (
     <div className="min-h-screen bg-page text-ink">

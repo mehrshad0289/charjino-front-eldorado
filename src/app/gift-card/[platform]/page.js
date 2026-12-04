@@ -21,6 +21,7 @@ export async function generateMetadata({ params }) {
   const shop = await loadGiftCardShop(id);
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
   if (!shop?.gameName && !plus?.gameName) notFound();
+  if (!(shop?.amounts?.length) && !(plus?.amounts?.length)) notFound();
   const family = shop?.familyId || giftShopFamilyKey(id) || id;
   const [brandPage, group] = await Promise.all([
     family ? loadGiftBrandPage(family) : Promise.resolve(null),
@@ -30,12 +31,12 @@ export async function generateMetadata({ params }) {
   const telegram = isTelegramShopId(id);
   const fallback = telegram
     ? {
-        title: `خرید ${name} | شارژینو`,
-        description: shop?.subtitle || `خرید ${name} با تومان از شارژینو.`,
+        title: `خرید ${name} با تومان | شارژینو`,
+        description: shop?.subtitle || `خرید ${name} از شارژینو با پرداخت تومانی.`,
       }
     : {
-        title: `خرید گیفت کارت ${name} | شارژینو`,
-        description: `خرید گیفت کارت ${name} با تومان؛ ریجن و مبلغ از کاتالوگ، تحویل کد بعد از پرداخت.`,
+        title: `خرید گیفت کارت ${name} با تومان | شارژینو`,
+        description: `خرید گیفت کارت ${name} از شارژینو با پرداخت تومانی. ریجن و مبلغ را از کاتالوگ همین صفحه انتخاب کنید.`,
       };
   const meta = giftBrandPageMeta(brandPage, fallback);
   return buildMetadata({

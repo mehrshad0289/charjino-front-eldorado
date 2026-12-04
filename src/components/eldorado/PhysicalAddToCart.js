@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { addPhysicalCart } from "../../actions/physical.actions";
+import { commerceItem, trackAddToCart } from "../../lib/ga-events";
 
 const controlClass = "min-h-10 w-full rounded-md border border-cardborder bg-white px-3 py-2 text-sm text-nav";
 
-export default function PhysicalAddToCart({ productId, variationId, maxQty, nextPath }) {
+export default function PhysicalAddToCart({ productId, variationId, maxQty, nextPath, itemName = "", priceToman = 0, itemCategory = "physical" }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const stock = Number(maxQty) || 0;
@@ -28,6 +29,16 @@ export default function PhysicalAddToCart({ productId, variationId, maxQty, next
       setMessage(result?.message || "");
       return;
     }
+    const qty = Math.max(1, Math.trunc(Number(quantity) || 1));
+    trackAddToCart(
+      commerceItem({
+        item_id: variationId || productId,
+        item_name: itemName || "محصول فیزیکی",
+        item_category: itemCategory,
+        priceToman,
+        quantity: qty,
+      }),
+    );
     setMessage(result.message || "");
   }
 

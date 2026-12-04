@@ -18,6 +18,8 @@ import {
   physicalPlainText,
   variationPay,
 } from "../../lib/physical-path";
+import { commerceItem } from "../../lib/ga-events";
+import { GaViewItem } from "../seo/ga-commerce";
 
 function gallery(product, variation) {
   const rows = [];
@@ -134,6 +136,8 @@ function OfferPanel({ product, selected, nextPath, wished }) {
             variationId={selected.id}
             maxQty={selected.quantity}
             nextPath={nextPath}
+            itemName={product?.name}
+            priceToman={offer.pay}
           />
           <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={nextPath} />
         </div>
@@ -163,6 +167,8 @@ function OfferPanel({ product, selected, nextPath, wished }) {
             variationId={selected.id}
             maxQty={selected.quantity}
             nextPath={nextPath}
+            itemName={product?.name}
+            priceToman={offer.pay}
           />
           <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={nextPath} />
         </div>
@@ -249,6 +255,14 @@ export default function PhysicalProductView({ product, selected, comments, relat
 
   return (
     <>
+      <GaViewItem
+        item={commerceItem({
+          item_id: selected?.id || product?.id,
+          item_name: product?.name,
+          item_category: "physical",
+          priceToman: variationPay(selected).pay,
+        })}
+      />
       <ProductBanner
         game={{
           name: categoryName,

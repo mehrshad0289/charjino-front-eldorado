@@ -7,6 +7,8 @@ import { CURRENCY_LISTING_COPY } from "./data/listingData";
 import EldSelect from "./EldSelect";
 import ShopNoResults from "./ShopNoResults";
 import { FA } from "./data/faCopy";
+import { commerceItem, trackAddToCart } from "../../lib/ga-events";
+import { GaViewItem } from "../seo/ga-commerce";
 
 const SORTS = [
   { id: "recommended", label: "پیشنهادی" },
@@ -52,6 +54,15 @@ export default function CurrencyOffersBrowser({ offers = [], unitLabel = "", reg
   const goods = selected ? selected.priceAmount * qty : 0;
   const unit = selected?.priceUnitLabel || unitLabel;
   const notice = rwtNotice || CURRENCY_LISTING_COPY.rwtFallback;
+  const selectedItem = selected
+    ? commerceItem({
+        item_id: selected.listingId,
+        item_name: selected.title || selected.seller || "ارز",
+        item_category: "currency",
+        priceToman: goods,
+        quantity: qty,
+      })
+    : null;
 
   function pick(row) {
     setSelectedId(row.listingId);
@@ -62,6 +73,7 @@ export default function CurrencyOffersBrowser({ offers = [], unitLabel = "", reg
 
   return (
     <div className="mx-auto grid w-full max-w-[1208px] gap-6 px-4 py-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:px-6">
+      <GaViewItem item={selectedItem} />
       <section className="rounded-xl bg-white p-5 shadow-[0_2px_4px_rgba(9,9,11,0.05)]">
         <h2 className="text-[18px] font-bold">خرید ارز</h2>
         {regionOptions.length > 0 ? (
@@ -123,6 +135,7 @@ export default function CurrencyOffersBrowser({ offers = [], unitLabel = "", reg
             <a
               href={`/checkout?listing=${encodeURIComponent(selected.listingId)}&quantity=${qty}`}
               className="mt-4 block rounded-lg bg-darkbtn py-3 text-center text-[16px] font-bold text-white"
+              onClick={() => trackAddToCart(selectedItem)}
             >
               پرداخت امن
             </a>

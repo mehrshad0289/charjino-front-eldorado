@@ -47,7 +47,7 @@ function Disclaimer({ className }) {
 
 export const metadata = noIndexMetadata({
   title: "اشتراک Amazon Prime | شارژینو",
-  description: "خرید اشتراک Amazon Prime Video از شارژینو با پرداخت ریالی.",
+  description: "خرید اشتراک Amazon Prime Video از شارژینو با پرداخت تومانی.",
   path: "/amazon-prime",
 });
 

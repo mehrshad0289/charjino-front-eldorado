@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createMarketOrder } from "../../actions/market.actions";
 import { formatTomanInWords } from "../../lib/price";
 import { toFaDigits } from "../../lib/fa-digits";
 import { CURRENCY_LISTING_COPY } from "./data/listingData";
 import LoadingSpinner from "./LoadingSpinner";
 import { hotjarSuppress } from "@/lib/hotjar";
+import { commerceItem, trackBeginCheckout } from "../../lib/ga-events";
 
 export default function AccountCheckoutForm({
   listingId,
@@ -21,6 +22,8 @@ export default function AccountCheckoutForm({
   minQuantity = 1,
   checkoutFields = [],
   deliveryLabel = "",
+  itemName = "",
+  itemCategory = "accounts",
 }) {
   const minQty = Math.max(1, Number(minQuantity) || 1);
   const maxQty = stock != null && Number.isFinite(Number(stock)) ? Math.max(minQty, Number(stock)) : minQty;
@@ -40,6 +43,19 @@ export default function AccountCheckoutForm({
     const paid = price + fee;
     return { qty, price, fee, paid };
   }, [quote, quantity, minQty, maxQty]);
+
+  useEffect(() => {
+    const item = commerceItem({
+      item_id: listingId,
+      item_name: itemName || "آگهی",
+      item_category: itemCategory,
+      priceToman: totals.paid,
+      quantity: totals.qty,
+    });
+    if (!item) return undefined;
+    trackBeginCheckout({ items: [item], valueToman: totals.paid });
+    return undefined;
+  }, [listingId]);
 
   async function onSubmit(event) {
     event.preventDefault();

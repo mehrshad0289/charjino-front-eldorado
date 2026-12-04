@@ -6,6 +6,7 @@ import {
   tabForStoreCategory,
 } from "./gift-card-shop";
 import { resolveMarketGame } from "./store-engine";
+import { ApiError } from "./server-fetcher";
 
 export const MARKET_SHOP_CATEGORIES = ["accounts", "items", "currency", "boosting"];
 
@@ -36,16 +37,20 @@ export async function canonicalShopHubPath(category, hub) {
   const key = asString(category).toLowerCase();
   const raw = asString(hub);
   if (!MARKET_SHOP_CATEGORIES.includes(key) || !raw) return "";
+  try {
+    const fromHub = tabHref(
+      await loadProductHub(giftHubPlatform(raw) || normalizeGiftPlatform(raw) || raw),
+      key,
+    );
+    if (fromHub) return fromHub;
 
-  const fromHub = tabHref(
-    await loadProductHub(giftHubPlatform(raw) || normalizeGiftPlatform(raw) || raw),
-    key,
-  );
-  if (fromHub) return fromHub;
-
-  const game = await resolveMarketGame(key, raw);
-  const source = game?.id != null ? String(game.id) : raw;
-  return tabHref(await loadHubByMarketGame(source, game?.game_name || raw), key);
+    const game = await resolveMarketGame(key, raw);
+    const source = game?.id != null ? String(game.id) : raw;
+    return tabHref(await loadHubByMarketGame(source, game?.game_name || raw), key);
+  } catch (error) {
+    if (error instanceof ApiError && (error.statusCode === 503 || error.statusCode === 404)) return "";
+    throw error;
+  }
 }
 
 export async function canonicalMarketGamePath(id) {

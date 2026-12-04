@@ -4,6 +4,7 @@ import { serverFetch, ApiError } from "../../../lib/server-fetcher";
 import { apiPaths } from "../../../lib/api-paths";
 import { productHref } from "../../../lib/format-toman";
 import { storefrontProductHref } from "../../../lib/gift-card-shop";
+import { catalogKeyShopFromProduct, isCatalogKeyProduct } from "../../../lib/game-key-shop";
 import { hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel } from "../../../lib/public-label";
@@ -12,13 +13,20 @@ export const instant = false;
 
 function catalogMetaDescription(product, name) {
   const seoDescription = String(product.seoDescription || "").trim();
-  if (seoDescription && !/^کلید بازی بعد از پرداخت/u.test(seoDescription) && seoDescription.length >= 40) {
+  if (
+    seoDescription &&
+    !/^کلید بازی بعد از پرداخت/u.test(seoDescription) &&
+    seoDescription.length >= 40 &&
+    /[\u0600-\u06FF]/.test(seoDescription)
+  ) {
     return cleanPublicLabel(seoDescription).slice(0, 160);
   }
   const desc = cleanPublicLabel(String(product.description || "").replace(/\s+/g, " "));
   const sub = cleanPublicLabel(String(product.subtitle || "").replace(/\s+/g, " "));
   const source = desc.length >= sub.length ? desc : sub;
-  if (source.length >= 40 && !/^کلید بازی بعد از پرداخت/u.test(source)) return source.slice(0, 160);
+  if (source.length >= 40 && /[\u0600-\u06FF]/.test(source) && !/^کلید بازی بعد از پرداخت/u.test(source)) {
+    return source.slice(0, 160);
+  }
   return `خرید ${name} از شارژینو با پرداخت تومانی و تحویل پس از پرداخت.`;
 }
 
@@ -34,12 +42,16 @@ export async function generateMetadata({ params }) {
     throw error;
   }
   if (!product?.title) notFound();
+  if (isCatalogKeyProduct(product)) {
+    const shop = catalogKeyShopFromProduct(product);
+    if (!shop.amounts.length && !shop.temporarilyUnavailable) notFound();
+  }
   const shopHref = storefrontProductHref(product);
   const path = shopHref || productHref(handle);
   const name = cleanPublicLabel(product.title);
   const seoTitle = cleanPublicLabel(product.seoTitle);
   return buildMetadata({
-    title: seoTitle || `خرید ${name} | شارژینو`,
+    title: seoTitle || `خرید ${name} با تومان | شارژینو`,
     description: catalogMetaDescription(product, name),
     path,
     image: product.thumbnail || product.image || undefined,

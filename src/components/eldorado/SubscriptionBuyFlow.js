@@ -7,6 +7,8 @@ import GiftCardOfferCard from "./GiftCardOfferCard";
 import ShopNoResults from "./ShopNoResults";
 import { FA } from "./data/faCopy";
 import { GIFT_SHOP_CHROME } from "./data/giftShopCopy";
+import { catalogAmountItem } from "../../lib/ga-events";
+import { GaViewItem } from "../seo/ga-commerce";
 import { useCheckoutPreview } from "./useCheckoutPreview";
 import { useCheckoutCoupon } from "./useCheckoutCoupon";
 import { amountForSku } from "../../lib/sku-query";
@@ -59,6 +61,7 @@ export default function SubscriptionBuyFlow({
 
   return (
     <div className="flex flex-col gap-6 lg:mb-8 lg:flex-row lg:items-start lg:gap-9">
+      <GaViewItem item={catalogAmountItem(selected, "subscription")} />
       <div className="-mx-4 min-w-0 grow lg:mx-0">
         {regions.length > 0 ? (
           <GamePassRegionChips
@@ -100,6 +103,7 @@ export default function SubscriptionBuyFlow({
             checkout.preview(selected, {}, {
               couponCode: coupon.quote?.code || "",
               from: typeof window !== "undefined" ? window.location.pathname : "",
+              itemCategory: "subscription",
             })
           }
         />

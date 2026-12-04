@@ -8,7 +8,7 @@ import Link from "next/link";
 export default function Hero() {
   return (
     <>
-      <h1 className="sr-only">خرید گیفت کارت، شارژ بازی و اکانت با پرداخت تومانی</h1>
+      <h1 className="sr-only">خرید گیفت کارت، شارژ بازی، ارز و اکانت با پرداخت تومانی</h1>
       <Link
         href="/shop/currency/roblox"
         aria-label="روبلاکس"

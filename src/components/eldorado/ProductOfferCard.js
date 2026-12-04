@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PRODUCT, PRODUCT_PAYMENTS, PRODUCT_WARRANTY_TOOLTIP } from "./data/productData";
+import { trackAddToCart } from "../../lib/ga-events";
 import OfferPrice from "./OfferPrice";
 import { ShieldIcon, BoltIcon, SupportIcon, TrustRow } from "./TrustRows";
 
@@ -195,17 +196,20 @@ function WarrantyChoices() {
   );
 }
 
-function BuyNow({ href, label }) {
+function BuyNow({ href, label, item }) {
   const text = label || "Buy now";
   const className = "block w-full rounded-lg bg-darkbtn py-3 text-center text-[16px] font-bold leading-[24px] text-white";
+  function onBuy() {
+    if (item?.item_id) trackAddToCart(item);
+  }
   return (
     <div className="px-4 pb-1 lg:px-6 lg:pb-4">
       {href ? (
-        <Link href={href} prefetch aria-label={text} className={className}>
+        <Link href={href} prefetch aria-label={text} className={className} onClick={onBuy}>
           {text}
         </Link>
       ) : (
-        <button type="button" aria-label={text} className={className}>
+        <button type="button" aria-label={text} className={className} onClick={onBuy}>
           {text}
         </button>
       )}
@@ -222,6 +226,7 @@ export default function ProductOfferCard({ offer }) {
   const buyHref = offer?.buyHref || "";
   const buyLabel = offer?.buyLabel || "Buy now";
   const trust = offer?.trust;
+  const item = offer?.item;
   const mobileRows = details.filter((row) => !row.mobileHidden);
   return (
     <>
@@ -251,7 +256,7 @@ export default function ProductOfferCard({ offer }) {
         </div>
         {offer?.showWarranty ? <WarrantyChoices /> : null}
         <div className="pb-4 pt-4">
-          <BuyNow href={buyHref} label={buyLabel} />
+          <BuyNow href={buyHref} label={buyLabel} item={item} />
         </div>
         <TrustRowsBlock trust={trust} />
       </div>
@@ -283,7 +288,7 @@ export default function ProductOfferCard({ offer }) {
         ))}
         {offer?.showWarranty ? <WarrantyChoices /> : null}
         <div className="pb-4 pt-4">
-          <BuyNow href={buyHref} label={buyLabel} />
+          <BuyNow href={buyHref} label={buyLabel} item={item} />
         </div>
         <TrustRowsBlock trust={trust} />
       </div>

@@ -13,6 +13,8 @@ import { formatTomanInWords } from "../../lib/price";
 import { formatOrderDate } from "../../lib/order";
 import { toFaDigits } from "../../lib/fa-digits";
 import LoadingSpinner from "./LoadingSpinner";
+import { commerceItem } from "../../lib/ga-events";
+import { GaPurchase } from "../seo/ga-commerce";
 
 const PAYABLE = new Set(["draft", "awaiting_payment", "pending_payment"]);
 const LIVE = new Set(["paid", "submitting", "submitted", "processing", "fulfilling"]);
@@ -134,6 +136,21 @@ export default function CatalogOrderPanel({ order: initial, payment = "" }) {
 
   return (
     <section className="rounded-lg bg-white p-6 shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px]">
+      <GaPurchase
+        enabled={payment === "success"}
+        transaction_id={order.number}
+        valueToman={order.amountToman}
+        coupon={order.couponCode}
+        items={[
+          commerceItem({
+            item_id: order.skuId || order.number,
+            item_name: [order.productTitle, order.skuName].filter(Boolean).join(" — ") || "سفارش",
+            item_category: order.fulfillmentType || "catalog",
+            priceToman: order.amountToman,
+            quantity: order.quantity,
+          }),
+        ].filter(Boolean)}
+      />
       {payment === "success" ? (
         <p className="mb-4 text-[14px] text-[rgb(33,150,83)]">پرداخت تأیید شد. وضعیت سفارش اینجاست.</p>
       ) : null}

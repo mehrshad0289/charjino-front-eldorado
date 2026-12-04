@@ -9,7 +9,7 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
 
 export const metadata = noIndexMetadata({
   title: "خرید Razer Gold | شارژینو",
-  description: "خرید ریزر گلد از شارژینو با پرداخت ریالی.",
+  description: "خرید ریزر گلد از شارژینو با پرداخت تومانی.",
   path: "/razer-gold/v/260",
 });
 

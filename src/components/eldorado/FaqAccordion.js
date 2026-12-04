@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 
-/* Accordion rows from the about FAQ / bug-bounty Known Issues captures:
-   bg-white rounded-lg rows with a bold question and a gray chevron (rotated
-   180° when expanded). Rows WITHOUT an answer are static (the captures
-   contain no accordion bodies for them — nothing invented); rows with an
-   answer toggle open/closed. `defaultOpen` marks the item the capture shows
-   expanded. */
+/* Accordion rows from the about FAQ capture: bg-white rounded-lg rows with a
+   bold question and a gray chevron (rotated 180° when expanded). Rows WITHOUT
+   an answer are static (the captures contain no accordion bodies for them —
+   nothing invented); rows with an answer toggle open/closed. `defaultOpen`
+   marks the item the capture shows expanded. */
 export default function FaqAccordion({ items, static: staticMode = false }) {
   const [openIndex, setOpenIndex] = useState(
     () => items.findIndex((it) => it.open),

@@ -9,7 +9,7 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
 
 export const metadata = noIndexMetadata({
   title: "خرید کوین EA FC | شارژینو",
-  description: "خرید کوین EA FC از شارژینو با پرداخت ریالی.",
+  description: "خرید کوین EA FC از شارژینو با پرداخت تومانی.",
   path: "/ea-fc-coins/g/142-0-0",
 });
 

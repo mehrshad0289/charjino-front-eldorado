@@ -12,6 +12,7 @@ import {
   readCatalogCheckoutDraft,
 } from "../../lib/catalog-checkout";
 import { completeMockPayment, createCheckoutOrder, startOrderPayment } from "../../actions/checkout.actions";
+import { commerceItem, trackBeginCheckout } from "../../lib/ga-events";
 import { formatTomanInWords } from "../../lib/price";
 import { formatTomanPrice } from "../../lib/format-toman";
 import { TOPUP_SHOP_CHROME } from "./data/giftShopCopy";
@@ -28,6 +29,8 @@ export default function CatalogCheckoutForm({
   couponCode = "",
   needsIdAck = false,
   inputFields = [],
+  itemName = "",
+  itemCategory = "catalog",
 }) {
   const router = useRouter();
   const [accepted, setAccepted] = useState(false);
@@ -50,6 +53,18 @@ export default function CatalogCheckoutForm({
     const code = String(couponCode || draft.couponCode || "").trim();
     if (code) coupon.setCode(code);
   }, [skuId, couponCode]);
+
+  useEffect(() => {
+    const item = commerceItem({
+      item_id: skuId,
+      item_name: itemName || "محصول",
+      item_category: itemCategory,
+      priceToman: Number(price) || 0,
+    });
+    if (!item) return undefined;
+    trackBeginCheckout({ items: [item], valueToman: Number(price) || 0, coupon: couponCode });
+    return undefined;
+  }, [skuId]);
 
   const totals = useMemo(() => {
     const payable = coupon?.quote?.payableToman > 0 ? coupon.quote.payableToman : Number(price) || 0;

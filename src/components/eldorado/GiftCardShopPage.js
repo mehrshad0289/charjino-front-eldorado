@@ -51,6 +51,7 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
   if (!catalog.gameName && !plus?.gameName) notFound();
+  if (!(catalog.amounts?.length) && !(plus?.amounts?.length)) notFound();
   const [brandPage, hub] = await Promise.all([
     loadGiftBrandPage(family),
     loadProductHub(giftHubPlatform(id) || family || id),

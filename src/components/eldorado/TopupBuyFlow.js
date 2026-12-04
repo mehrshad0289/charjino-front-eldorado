@@ -10,6 +10,8 @@ import { MegaSearchField } from "./GiftMegaSearch";
 import { FA } from "./data/faCopy";
 import { TOPUP_SHOP_CHROME } from "./data/giftShopCopy";
 import { filterTopupPacks } from "../../lib/mega-gift-search";
+import { catalogAmountItem } from "../../lib/ga-events";
+import { GaViewItem } from "../seo/ga-commerce";
 import { useCheckoutPreview } from "./useCheckoutPreview";
 import { useCheckoutCoupon } from "./useCheckoutCoupon";
 import { missingRequiredCatalogField } from "../../lib/catalog-checkout";
@@ -209,6 +211,7 @@ export default function TopupBuyFlow({
         checkout.preview(selected, checkoutFields(), {
           couponCode: coupon.quote?.code || "",
           from: typeof window !== "undefined" ? window.location.pathname : "",
+          itemCategory: "topup",
         });
       }}
     />
@@ -216,6 +219,7 @@ export default function TopupBuyFlow({
 
   return (
     <div className="flex flex-col lg:flex-row lg:items-start lg:gap-6">
+      <GaViewItem item={catalogAmountItem(selected, "topup")} />
       <div className="-mx-4 min-w-0 grow lg:mx-0">
         {hasTop ? (
           <div className="rounded-t-lg bg-white px-4 pt-4 lg:rounded-tr-lg lg:px-6">

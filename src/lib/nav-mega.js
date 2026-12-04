@@ -2,6 +2,7 @@ import { serverFetch } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import {
   derivedGiftPlatform,
+  giftHubPlatform,
   giftShopGroupKey,
   giftShopHrefFromProduct,
   isTelegramDirectProduct,
@@ -97,10 +98,12 @@ async function fetchCatalogPages(slug) {
 
   const rest = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, index) =>
-      serverFetch(apiPaths.catalogProducts({ category: slug, page: index + 2, perPage: 100 })),
+      serverFetch(apiPaths.catalogProducts({ category: slug, page: index + 2, perPage: 100 })).catch(() => null),
     ),
   );
-  for (const payload of rest) rows.push(...catalogPageItems(payload));
+  for (const payload of rest) {
+    if (payload) rows.push(...catalogPageItems(payload));
+  }
   return rows;
 }
 
@@ -108,7 +111,7 @@ const MEGA_TTL_MS = 60_000;
 const megaMemo = new Map();
 
 export async function buildNavMegaCached(verticalKey) {
-  const key = `games-console-v2:${verticalKey}`;
+  const key = `gift-hubs-v1:${verticalKey}`;
   const hit = megaMemo.get(key);
   if (hit && Date.now() - hit.at < MEGA_TTL_MS) return hit.data;
   const data = await buildNavMega(verticalKey);
@@ -118,7 +121,7 @@ export async function buildNavMegaCached(verticalKey) {
 
 function catalogHref(product, verticalKey) {
   const rec = asRecord(product);
-  if (verticalKey === "Gift cards") return giftShopHref(derivedGiftPlatform(rec));
+  if (verticalKey === "Gift cards") return giftShopHrefFromProduct(rec);
   if (verticalKey === "Top ups") return shopTopupHrefFromProduct(rec) || topupShopHref(asString(rec.platform) || asString(rec.handle));
   return storefrontProductHref(rec);
 }
@@ -293,6 +296,53 @@ async function mapTopupMega() {
   const toRow = (row) => ({ name: row.name, nameEn: row.nameEn || "", img: row.img, href: row.href });
   return {
     popular: (popular.length > 0 ? popular : rows.slice(0, 12)).map(toRow),
+    all: rows.map(toRow),
+  };
+}
+
+function giftMegaPlatformFromHref(href, hubKey) {
+  const path = asString(href);
+  if (path.includes("playstation-plus")) return "playstation";
+  if (path.includes("xbox-game-pass")) return "xbox";
+  const gift = path.match(/\/gift-card\/([^/?#]+)/);
+  if (gift) return giftHubPlatform(decodeURIComponent(gift[1]));
+  const telegram = path.match(/\/telegram\/([^/?#]+)/);
+  if (telegram) return giftHubPlatform(decodeURIComponent(telegram[1]));
+  return giftHubPlatform(hubKey);
+}
+
+async function mapGiftMega() {
+  let cards = [];
+  try {
+    cards = hubCardsFromCategory(await loadStoreCategory("gift-cards"));
+  } catch {
+    cards = [];
+  }
+  if (cards.length === 0) return { popular: [], all: [] };
+
+  const rows = [];
+  const seen = new Set();
+  for (const card of cards) {
+    const href = asString(card.href);
+    const name = asString(card.name) || asString(card.gameTitleFa) || asString(card.gameTitle);
+    if (!href.startsWith("/") || !name || seen.has(href)) continue;
+    seen.add(href);
+    const platform = giftMegaPlatformFromHref(href, card.key);
+    rows.push({
+      name,
+      nameEn: asString(card.nameEn) || asString(card.gameTitle) || asString(card.hubTitle),
+      img: asString(card.img),
+      href,
+      platform,
+      popular: POPULAR_CATALOG_PLATFORMS.includes(platform),
+    });
+  }
+  rows.sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  const flagged = rows.filter((row) => row.popular);
+  const popular = (flagged.length > 0 ? flagged : rows).slice(0, 12);
+  const toRow = (row) => ({ name: row.name, nameEn: row.nameEn || "", img: row.img, href: row.href });
+  return {
+    popular: popular.map(toRow),
     all: rows.map(toRow),
   };
 }
@@ -512,6 +562,10 @@ export async function buildNavMega(verticalKey) {
       if (verticalKey === "Top ups") {
         const storeMega = await mapTopupMega();
         if (storeMega.all.length > 0) return { ...storeMega, promo: Boolean(config.promo) };
+      }
+      if (verticalKey === "Gift cards") {
+        const giftMega = await mapGiftMega();
+        if (giftMega.all.length > 0) return { ...giftMega, promo: Boolean(config.promo) };
       }
       const products =
         verticalKey === "Gift cards"

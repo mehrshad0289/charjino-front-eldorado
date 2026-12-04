@@ -1,4 +1,6 @@
 import OfferPrice from "./OfferPrice";
+import { commerceItem } from "../../lib/ga-events";
+import { GaPurchase } from "../seo/ga-commerce";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
 
@@ -16,6 +18,20 @@ export default function PhysicalCheckoutResult({ order, error }) {
 
   return (
     <div className="mx-auto w-full max-w-[1208px] px-4 py-8 lg:px-6">
+      <GaPurchase
+        enabled={paid}
+        transaction_id={order?.id}
+        valueToman={order?.paying_amount}
+        items={items.map((item) =>
+          commerceItem({
+            item_id: item.id || item.product_id || order.id,
+            item_name: item.name || item.title || "محصول فیزیکی",
+            item_category: "physical",
+            priceToman: item.subtotal ?? item.price,
+            quantity: item.quantity,
+          }),
+        ).filter(Boolean)}
+      />
       <h1 className="mb-6 text-start text-2xl font-bold">{title}</h1>
       <div className={CARD}>
         {error ? <p className="text-start text-nav">{error}</p> : null}

@@ -1,6 +1,5 @@
 import { apiPaths } from "../api-paths";
 import { blogCategoryPath, blogPostPath } from "../blog";
-import { CONSOLE_PLATFORMS } from "../console-games";
 import { productHref } from "../format-toman";
 import {
   isGameKeyProduct,
@@ -9,7 +8,9 @@ import {
   isTopupProduct,
   storefrontProductHref,
 } from "../gift-card-shop";
+import { catalogKeyHubKey } from "../game-key-shop";
 import { listingShopHref } from "../listing";
+import { canonicalShopHubPath } from "../shop-hub-canonical";
 import { NAV_VERTICALS, buildNavMegaCached } from "../nav-mega";
 import { serverFetch, ApiError } from "../server-fetcher";
 import { STORE_CATEGORY_KEYS, hubCardsFromCategory, loadStoreCategory } from "../store-engine";
@@ -32,7 +33,6 @@ let revalidateTimer = null;
 const STATIC_PATHS = [
   "/",
   ...STORE_CATEGORY_KEYS.map((key) => `/shop/${key}`),
-  ...CONSOLE_PLATFORMS.map((row) => `/shop/games/${row.key}`),
   "/become-seller",
   "/about-us",
   "/privacy-policy",
@@ -40,12 +40,10 @@ const STATIC_PATHS = [
   "/contact-us",
   "/dmca",
   "/support",
-  "/playstation-plus",
-  "/xbox-game-pass",
 ];
 
 function chunkKey(id) {
-  return `chunk-${id}`;
+  return `chunk-v4-${id}`;
 }
 
 function indexKey() {
@@ -90,6 +88,10 @@ function hubPathFromListingLoc(loc) {
   try {
     const url = new URL(loc);
     const path = url.pathname.replace(/\/+$/, "") || "/";
+    const parts = path.split("/").filter(Boolean);
+    if (parts[0] === "shop" && parts.length >= 3) {
+      return `/shop/${parts[1]}/${parts[2]}`;
+    }
     const idx = path.indexOf("/l/");
     return idx > 0 ? path.slice(0, idx) : "";
   } catch {
@@ -97,22 +99,88 @@ function hubPathFromListingLoc(loc) {
   }
 }
 
-async function listingLastmodByHubPath() {
-  const map = new Map();
+function catalogSellable(row) {
+  const rec = row && typeof row === "object" ? row : {};
+  if (rec.available === false && rec.temporarilyUnavailable !== true) return false;
+  const min = Number(rec.minPrice);
+  if (Number.isFinite(min) && min > 0) return true;
+  const skus = Array.isArray(rec.skus) ? rec.skus : [];
+  return skus.some((sku) => Number(sku?.price) > 0);
+}
+
+function hubPathFromCatalogProduct(row) {
+  if (!catalogSellable(row)) return "";
+  const rec = row && typeof row === "object" ? row : {};
+  if (isGiftShopProduct(rec)) {
+    const href = catalogPathFromHref(storefrontProductHref(rec));
+    if (href.startsWith("/gift-card/") || href === "/playstation-plus" || href === "/xbox-game-pass") return href;
+    return "";
+  }
+  if (isTopupProduct(rec)) {
+    const href = catalogPathFromHref(storefrontProductHref(rec));
+    if (href.startsWith("/shop/top-ups/") || href.startsWith("/shop/currency/")) return href;
+    return "";
+  }
+  if (isSteamGiftsProduct(rec) || isGameKeyProduct(rec)) {
+    const platform = catalogKeyHubKey(rec);
+    return platform ? `/shop/games/${encodeURIComponent(platform)}` : "";
+  }
+  return "";
+}
+
+function hubNeedsSellableInventory(path) {
+  const raw = String(path || "").split("?")[0];
+  if (raw.startsWith("/shop/boosting/")) return false;
+  if (/^\/shop\/(accounts|items|currency)\//.test(raw)) return true;
+  if (raw.startsWith("/gift-card/") || raw === "/playstation-plus" || raw === "/xbox-game-pass") return true;
+  if (raw.startsWith("/shop/top-ups/")) return true;
+  if (raw.startsWith("/shop/games/")) return true;
+  return false;
+}
+
+async function listingHubIndex() {
+  const lastmod = new Map();
+  const paths = new Set();
   try {
     const all = await collectListings();
     for (let i = 0; i < all.locs.length; i += 1) {
       const hub = hubPathFromListingLoc(all.locs[i]);
       if (!hub) continue;
-      const lastmod = all.lastmods[i] || null;
-      if (!lastmod) continue;
-      const prev = map.get(hub);
-      if (!prev || lastmod > prev) map.set(hub, lastmod);
+      paths.add(hub);
+      const stamp = all.lastmods[i] || null;
+      if (!stamp) continue;
+      const prev = lastmod.get(hub);
+      if (!prev || stamp > prev) lastmod.set(hub, stamp);
     }
   } catch {
-    /* hubs still emit; lastmod stays empty when the source has no date */
+    return { lastmod, paths, ok: false };
   }
-  return map;
+  for (const hub of [...paths]) {
+    const parts = hub.split("/").filter(Boolean);
+    if (parts[0] !== "shop" || parts.length < 3) continue;
+    let key = parts[2];
+    try {
+      key = decodeURIComponent(key);
+    } catch {
+      /* keep encoded */
+    }
+    try {
+      const canonical = String((await canonicalShopHubPath(parts[1], key)) || "")
+        .split("?")[0]
+        .replace(/\/+$/, "");
+      if (!canonical || canonical === hub) continue;
+      paths.delete(hub);
+      paths.add(canonical);
+      const stamp = lastmod.get(hub) || null;
+      lastmod.delete(hub);
+      if (stamp && (!lastmod.get(canonical) || stamp > lastmod.get(canonical))) {
+        lastmod.set(canonical, stamp);
+      }
+    } catch {
+      /* keep listing hub path */
+    }
+  }
+  return { lastmod, paths, ok: true };
 }
 
 async function buildPagesChunk() {
@@ -120,19 +188,46 @@ async function buildPagesChunk() {
   return { generatedAt: Date.now(), locs, lastmods: locs.map(() => null), excluded: 0, lastError: null };
 }
 
+function inventorySourceReady(path, listingOk, catalogOk) {
+  const raw = String(path || "").split("?")[0];
+  if (/^\/shop\/(accounts|items)\//.test(raw)) return listingOk;
+  if (raw.startsWith("/gift-card/") || raw === "/playstation-plus" || raw === "/xbox-game-pass") return catalogOk;
+  if (raw.startsWith("/shop/top-ups/")) return catalogOk;
+  if (raw.startsWith("/shop/games/") || raw.startsWith("/shop/currency/")) return listingOk || catalogOk;
+  return listingOk || catalogOk;
+}
+
 async function buildHubsChunk() {
-  const listingLastmod = await listingLastmodByHubPath();
+  const listing = await listingHubIndex();
+  const live = new Set(listing.paths);
+  const listingOk = listing.ok === true;
+  let catalogOk = false;
+  try {
+    const collected = await collectIndexableCatalogRows();
+    catalogOk = collected.ok !== false;
+    for (const row of collected.rows) {
+      const hub = hubPathFromCatalogProduct(row);
+      if (hub) live.add(hub);
+    }
+  } catch {
+    catalogOk = false;
+  }
   const entries = [];
+  let excluded = 0;
+  const pushHub = (href, lastmod) => {
+    const path = String(href || "").split("?")[0];
+    if (!path.startsWith("/")) return;
+    if (hubNeedsSellableInventory(path) && inventorySourceReady(path, listingOk, catalogOk) && !live.has(path)) {
+      excluded += 1;
+      return;
+    }
+    entries.push({ path, lastmod: lastmod || listing.lastmod.get(path) || null });
+  };
   for (const key of Object.keys(NAV_VERTICALS)) {
     try {
       const mega = await buildNavMegaCached(key);
       for (const row of [...(mega.popular || []), ...(mega.all || [])]) {
-        const href = String(row?.href || "").split("?")[0];
-        if (!href.startsWith("/")) continue;
-        entries.push({
-          path: href,
-          lastmod: row?.lastmod || row?.updatedAt || row?.updated_at || listingLastmod.get(href) || null,
-        });
+        pushHub(row?.href, row?.lastmod || row?.updatedAt || row?.updated_at);
       }
     } catch {
       /* keep other verticals */
@@ -142,19 +237,17 @@ async function buildHubsChunk() {
     try {
       const row = await loadStoreCategory(key);
       for (const card of hubCardsFromCategory(row)) {
-        const href = String(card?.href || "").split("?")[0];
-        if (!href.startsWith("/")) continue;
-        entries.push({
-          path: href,
-          lastmod: card?.lastmod || card?.updatedAt || card?.updated_at || listingLastmod.get(href) || null,
-        });
+        pushHub(card?.href, card?.lastmod || card?.updatedAt || card?.updated_at);
       }
     } catch {
       /* keep other categories */
     }
   }
+  for (const path of live) {
+    entries.push({ path, lastmod: listing.lastmod.get(path) || null });
+  }
   const { locs, lastmods } = uniqueLocsFromEntries(entries);
-  return { generatedAt: Date.now(), locs, lastmods, excluded: 0, lastError: null };
+  return { generatedAt: Date.now(), locs, lastmods, excluded, lastError: null };
 }
 
 function blogRows(value) {
@@ -317,6 +410,7 @@ function catalogLocHasNumericId(path) {
 }
 
 function catalogProductPath(row) {
+  if (!catalogSellable(row)) return "";
   const rec = row && typeof row === "object" ? row : {};
   const handle = String(rec.handle || rec.slug || "").trim();
   if (isSteamGiftsProduct(rec) || isGameKeyProduct(rec)) {
@@ -347,13 +441,19 @@ async function fetchIndexableCatalogPage(page) {
       }),
     );
   } catch (error) {
-    if (error instanceof ApiError) return { items: [], meta: null };
+    if (error instanceof ApiError) return { items: [], meta: null, failed: true };
     throw error;
   }
 }
 
-async function collectCatalog() {
+let catalogRowsMemo = null;
+
+async function collectIndexableCatalogRows() {
+  if (catalogRowsMemo && catalogRowsMemo.ok && Date.now() - catalogRowsMemo.generatedAt < SITEMAP_FRESH_MS) {
+    return catalogRowsMemo;
+  }
   const first = await fetchIndexableCatalogPage(1);
+  if (first?.failed) return { rows: [], ok: false, generatedAt: 0 };
   const rows = [...listingRows(first)];
   const total = Number(first?.meta?.total);
   const reportedPages = Number(first?.meta?.totalPages);
@@ -365,8 +465,14 @@ async function collectCatalog() {
     const payload = await fetchIndexableCatalogPage(page);
     const items = listingRows(payload);
     rows.push(...items);
-    if (!items.length) break;
+    if (payload?.failed || !items.length) break;
   }
+  catalogRowsMemo = { rows, generatedAt: Date.now(), ok: true };
+  return catalogRowsMemo;
+}
+
+async function collectCatalog() {
+  const { rows } = await collectIndexableCatalogRows();
   const locs = [];
   const lastmods = [];
   let excluded = 0;

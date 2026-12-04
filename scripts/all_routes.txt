@@ -5,7 +5,6 @@
 /blog
 /blog/[category]
 /blog/[category]/[slug]
-/bug-bounty
 /checkout
 /cod-points
 /contact-us

@@ -9,7 +9,7 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
 
 export const metadata = noIndexMetadata({
   title: "گیفت کارت روبلاکس | شارژینو",
-  description: "خرید گیفت کارت روبلاکس از شارژینو با پرداخت ریالی.",
+  description: "خرید گیفت کارت روبلاکس از شارژینو با پرداخت تومانی.",
   path: "/roblox-gift-card",
 });
 

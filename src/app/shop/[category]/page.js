@@ -46,8 +46,8 @@ export async function generateMetadata({ params }) {
   const label = seo?.h1 || SHOP_KIND_FA[key] || "فروشگاه";
   return metadataFromSeo(
     seo || {
-      title: `${label} | شارژینو`,
-      description: `خرید ${label} از شارژینو. آگهی‌ها و محصولات واقعی همین صفحه است.`,
+      title: `خرید ${label} با تومان | شارژینو`,
+      description: `خرید ${label} از شارژینو با پرداخت تومانی. قیمت همان صفحه است؛ پول تا تأیید تحویل نزد ما می‌ماند.`,
       path: `/shop/${key}`,
     },
   );
@@ -97,6 +97,23 @@ export default async function ShopCategoryPage({ params }) {
             items={items}
             searchable
             categoryKey="top-ups"
+          />
+        </>
+      );
+    }
+    if (key === "boosting") {
+      const items = await loadMarketGameCards("RequestedBoosting", "boosting");
+      const label = seo?.h1 || "بوستینگ";
+      return (
+        <>
+          {shopCategoryJsonLd(label, "/shop/boosting", seo?.description, items)}
+          <DynamicShopPage
+            activeCategory="Boosting"
+            title={label}
+            description={seo?.body || seo?.description || ""}
+            items={items}
+            searchable
+            categoryKey="boosting"
           />
         </>
       );

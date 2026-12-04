@@ -56,6 +56,7 @@ const nextConfig = {
       { source: "/invoices/:number", destination: "/dashboard/orders/purchased/:number", permanent: false },
       { source: "/profile/orders", destination: "/dashboard/orders/purchased", permanent: false },
       { source: "/profile/orders/:number", destination: "/dashboard/orders/purchased/:number", permanent: false },
+      { source: "/bug-bounty", destination: "/contact-us", permanent: true },
       { source: "/terms", destination: "/terms-of-service", permanent: true },
       { source: "/market/terms", destination: "/terms-of-service", permanent: true },
       { source: "/market/buyer-terms", destination: "/terms-of-service", permanent: true },

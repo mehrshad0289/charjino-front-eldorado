@@ -8,6 +8,8 @@ import GiftCardOfferCard from "./GiftCardOfferCard";
 import { useCheckoutPreview } from "./useCheckoutPreview";
 import { useCheckoutCoupon } from "./useCheckoutCoupon";
 import { amountForSku } from "../../lib/sku-query";
+import { catalogAmountItem } from "../../lib/ga-events";
+import { GaViewItem } from "../seo/ga-commerce";
 
 export default function GiftCardBuyFlow({
   regions = [],
@@ -22,6 +24,7 @@ export default function GiftCardBuyFlow({
   offerTitle,
   deliveryInstructions,
   deliveryInstructionsBody,
+  itemCategory = "giftcard",
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -48,6 +51,7 @@ export default function GiftCardBuyFlow({
 
   return (
     <div className="flex flex-col gap-6 lg:mb-8 lg:flex-row lg:gap-9">
+      <GaViewItem item={catalogAmountItem(selected, itemCategory)} />
       <div className="min-w-0 grow">
         {regions.length > 0 ? (
           <GiftCardRegionStep
@@ -91,6 +95,7 @@ export default function GiftCardBuyFlow({
             checkout.preview(selected, buyerValues, {
               couponCode: coupon.quote?.code || "",
               from: typeof window !== "undefined" ? window.location.pathname : "",
+              itemCategory,
             })
           }
         />

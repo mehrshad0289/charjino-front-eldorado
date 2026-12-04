@@ -50,7 +50,7 @@ function Disclaimer({ className }) {
 
 export const metadata = noIndexMetadata({
   title: "خرید امتیاز Call of Duty | شارژینو",
-  description: "خرید امتیاز کال آو دیوتی از شارژینو با پرداخت ریالی.",
+  description: "خرید امتیاز کال آو دیوتی از شارژینو با پرداخت تومانی.",
   path: "/cod-points",
 });
 

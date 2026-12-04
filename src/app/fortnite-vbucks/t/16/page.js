@@ -9,7 +9,7 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
 
 export const metadata = noIndexMetadata({
   title: "خرید ویباکس فورتنایت | شارژینو",
-  description: "خرید ویباکس فورتنایت از شارژینو با پرداخت ریالی.",
+  description: "خرید ویباکس فورتنایت از شارژینو با پرداخت تومانی.",
   path: "/fortnite-vbucks/t/16",
 });
 

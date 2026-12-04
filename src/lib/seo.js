@@ -34,7 +34,7 @@ const ICON_PNG = [
   { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
 ];
 
-const HOME_TITLE = `${APP_NAME} | خرید گیفت کارت، شارژ بازی و اکانت`;
+const HOME_TITLE = `خرید گیفت کارت، شارژ بازی، ارز و اکانت با تومان | ${APP_NAME}`;
 
 function noIndexRobots() {
   return {

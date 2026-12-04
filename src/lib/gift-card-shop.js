@@ -647,7 +647,7 @@ export async function loadProductHub(hubKey) {
     const hub = await serverFetch(apiPaths.catalogProductHub(id));
     return asRecord(hub);
   } catch (error) {
-    if (error instanceof ApiError && error.statusCode === 404) return null;
+    if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 503)) return null;
     throw error;
   }
 }
@@ -698,7 +698,7 @@ export async function loadHubByMarketGame(source, fallbackKey = "") {
       if (asString(hub.hubKey)) return hub;
     }
   } catch (error) {
-    if (!(error instanceof ApiError && error.statusCode === 404)) throw error;
+    if (!(error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 503))) throw error;
   }
   const slug =
     normalizeGiftPlatform(fallbackKey) ||

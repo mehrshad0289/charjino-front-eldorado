@@ -6,6 +6,7 @@ import OfferPrice from "../../../components/eldorado/OfferPrice";
 import { FA } from "../../../components/eldorado/data/faCopy";
 import { toFaDigits } from "../../../lib/fa-digits";
 import { hotjarSuppress } from "@/lib/hotjar";
+import { commerceItem, trackBeginCheckout } from "../../../lib/ga-events";
 import {
   createPhysicalAddress,
   deletePhysicalAddress,
@@ -114,6 +115,27 @@ export default function CheckoutForm({ rows, preview, addresses, provinces }) {
       return initialList[0]?.id || 0;
     });
   }, [initialList]);
+
+  useEffect(() => {
+    const gaItems = items
+      .map((row) =>
+        commerceItem({
+          item_id: row.id,
+          item_name: row.name,
+          item_category: "physical",
+          priceToman: row.price,
+          quantity: row.quantity,
+        }),
+      )
+      .filter(Boolean);
+    if (!gaItems.length) return undefined;
+    trackBeginCheckout({
+      items: gaItems,
+      valueToman: Number(preview?.paying_amount) || 0,
+      coupon: preview?.coupon?.code,
+    });
+    return undefined;
+  }, []);
 
   useEffect(() => {
     if (!useSelect || !form.province_id) {

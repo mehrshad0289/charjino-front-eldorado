@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
 import GiftCardBuyFlow from "./GiftCardBuyFlow";
@@ -40,6 +41,7 @@ import { formatTomanPrice, productHref } from "../../lib/format-toman";
 
 export default async function GameKeyShopPage({ product, initialSkuId = null }) {
   const catalog = catalogKeyShopFromProduct(product);
+  if (!catalog.amounts.length && !catalog.temporarilyUnavailable) notFound();
   const name = catalog.gameName;
   const handle = String(product?.handle || "").trim();
   const path = handle ? productHref(handle) : "";
@@ -131,6 +133,7 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
                   buyerFieldsByHandle={catalog.buyerFieldsByHandle}
                   initialSkuId={initialSkuId}
                   initialRegion={catalog.initialRegion}
+                  itemCategory={steamGift ? "giftcard" : "gamekey"}
                   selectLabel={chrome.selectAmount}
                   valueLabel=""
                   offerTitle={steamGift ? chrome.steamGiftTitle : chrome.offerTitle}

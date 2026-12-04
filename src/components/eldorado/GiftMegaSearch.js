@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { FA } from "./data/faCopy";
-import { peekNavMega } from "./nav-mega-client";
+import { peekNavMega, prefetchNavMegas } from "./nav-mega-client";
 import ShopNoResults from "./ShopNoResults";
 import {
+  ALL_MEGA_VERTICALS,
   collectOtherMegaHits,
   filterMegaGames,
   mapSmartSearchItems,
+  rankMegaHits,
   uniqueMegaGames,
 } from "../../lib/mega-gift-search";
 import { hotjarSuppress } from "@/lib/hotjar";
@@ -19,6 +21,7 @@ const VERTICAL_LABELS = {
   Items: FA.items,
   Boosting: FA.boosting,
   "Gift cards": FA.giftCards,
+  Games: FA.games,
 };
 
 const SEARCH_LABELS = {
@@ -57,6 +60,10 @@ export function useMegaSearch(categoryKey, query, localGames) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    prefetchNavMegas(ALL_MEGA_VERTICALS.filter((key) => key !== categoryKey));
+  }, [categoryKey]);
+
+  useEffect(() => {
     if (physical || q.length < 2) {
       setRemote({ q, scoped: [], global: [] });
       setPending(false);
@@ -77,8 +84,8 @@ export function useMegaSearch(categoryKey, query, localGames) {
           if (cancelled) return;
           setRemote({
             q,
-            scoped: mapSmartSearchItems(scopedPayload?.data?.items, SEARCH_LABELS),
-            global: mapSmartSearchItems(globalPayload?.data?.items, SEARCH_LABELS),
+            scoped: mapSmartSearchItems(scopedPayload?.data?.items, SEARCH_LABELS, q),
+            global: mapSmartSearchItems(globalPayload?.data?.items, SEARCH_LABELS, q),
           });
         })
         .finally(() => {
@@ -111,17 +118,20 @@ export function useMegaSearch(categoryKey, query, localGames) {
     return { kind: "pending", rows: [], pending: true, showCategory: false };
   }
   const fresh = remote.q === q ? remote : { scoped: [], global: [] };
-  const inVertical = uniqueMegaGames([
-    ...fresh.scoped,
-    ...local,
-    ...fresh.global.filter((row) => ownLabel && row.category === ownLabel),
-  ]);
+  const inVertical = rankMegaHits(
+    uniqueMegaGames([
+      ...fresh.scoped,
+      ...local,
+      ...fresh.global.filter((row) => ownLabel && row.category === ownLabel),
+    ]),
+    q,
+  );
   if (inVertical.length > 0) {
     return { kind: "match", rows: inVertical, pending, showCategory: false };
   }
   const other = uniqueMegaGames([
     ...fresh.global.filter((row) => !ownLabel || row.category !== ownLabel),
-    ...collectOtherMegaHits(q, peekNavMega, VERTICAL_LABELS),
+    ...collectOtherMegaHits(q, peekNavMega, VERTICAL_LABELS, categoryKey),
   ]);
   if (other.length > 0) {
     return { kind: "other", rows: other, pending: false, showCategory: true };

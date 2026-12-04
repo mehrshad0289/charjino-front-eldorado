@@ -9,7 +9,7 @@ import { GAME_PAGES } from "../../components/eldorado/data/gamePagesData";
 
 export const metadata = noIndexMetadata({
   title: "شارژ روبلاکس | شارژینو",
-  description: "خرید شارژ روبلاکس از شارژینو با پرداخت ریالی.",
+  description: "خرید شارژ روبلاکس از شارژینو با پرداخت تومانی.",
   path: "/top-up-roblox",
 });
 

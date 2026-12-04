@@ -86,7 +86,6 @@ const GROUPS = [
     rows: [
       { title: "About Us", href: "/about-us" },
       { title: "Contact Us", href: "/contact-us" },
-      { title: "Bug Bounty", href: "/bug-bounty" },
       { title: "Become a Seller", href: "/become-seller" },
       { title: "حریم خصوصی", href: "/privacy-policy" },
       { title: "قوانین و مقررات", href: "/terms-of-service" },

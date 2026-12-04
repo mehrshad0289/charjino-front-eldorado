@@ -5,7 +5,8 @@ import Footer from "../../components/eldorado/Footer";
 import ShopNoResults from "../../components/eldorado/ShopNoResults";
 import { FA } from "../../components/eldorado/data/faCopy";
 import { rewriteGiftSearchItems } from "../../lib/gift-card-shop";
-import { mapSmartSearchItems } from "../../lib/mega-gift-search";
+import { mapSmartSearchItems, rankMegaHits, uniqueMegaGames } from "../../lib/mega-gift-search";
+import { loadGlobalSearchHubHits } from "../../lib/shop-search-hubs";
 import { apiPaths } from "../../lib/api-paths";
 import { serverFetch, ApiError } from "../../lib/server-fetcher";
 import { buildMetadata } from "@/lib/seo";
@@ -21,6 +22,16 @@ const SEARCH_LABELS = {
   items: FA.items,
   boosting: FA.boosting,
   games: FA.games,
+};
+
+const MEGA_LABELS = {
+  "Gift cards": FA.giftCards,
+  "Top ups": FA.topUps,
+  Accounts: FA.accounts,
+  Items: FA.items,
+  Currency: FA.currency,
+  Games: FA.games,
+  Boosting: FA.boosting,
 };
 
 function searchQuery(value) {
@@ -43,11 +54,24 @@ export default async function SearchPage({ searchParams }) {
   let items = [];
   let failed = false;
   if (q.length >= 2) {
+    const hubPromise = loadGlobalSearchHubHits(q, MEGA_LABELS);
     try {
-      const data = await serverFetch(apiPaths.smartSearch({ q, mode: "auto", perPage: 24 }));
-      items = mapSmartSearchItems(rewriteGiftSearchItems(data?.items), SEARCH_LABELS);
+      const [data, hubHits] = await Promise.all([
+        serverFetch(apiPaths.smartSearch({ q, mode: "auto", perPage: 24 })),
+        hubPromise,
+      ]);
+      const apiHits = mapSmartSearchItems(rewriteGiftSearchItems(data?.items), SEARCH_LABELS, q);
+      items = rankMegaHits(uniqueMegaGames([...hubHits, ...apiHits]), q);
     } catch (error) {
       failed = !(error instanceof ApiError && error.statusCode === 404);
+      if (failed) {
+        try {
+          items = await hubPromise;
+          failed = items.length === 0;
+        } catch {
+          items = [];
+        }
+      }
     }
   }
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { catalogCheckoutHref, saveCatalogCheckoutDraft } from "../../lib/catalog-checkout";
+import { catalogAmountItem, categoryFromShopPath, trackAddToCart } from "../../lib/ga-events";
 import { TOPUP_SHOP_CHROME } from "./data/giftShopCopy";
 
 export function useCheckoutPreview() {
@@ -46,6 +47,7 @@ export function useCheckoutPreview() {
         handle: selected.handle || "",
         from,
       });
+      trackAddToCart(catalogAmountItem(selected, extra.itemCategory || categoryFromShopPath(from)));
       router.push(
         catalogCheckoutHref({
           skuId,

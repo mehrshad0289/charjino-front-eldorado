@@ -14,6 +14,8 @@ import OrderChatBox from "./OrderChatBox";
 import OrderTimeline from "./OrderTimeline";
 import AccountSecureGuide from "./AccountSecureGuide";
 import { ORDER_COPY } from "./data/orderData";
+import { commerceItem } from "../../lib/ga-events";
+import { GaPurchase } from "../seo/ga-commerce";
 
 export default function BuyerOrderPanel({ order, payment }) {
   const router = useRouter();
@@ -73,6 +75,20 @@ export default function BuyerOrderPanel({ order, payment }) {
 
   return (
     <div className="flex flex-col gap-5">
+      <GaPurchase
+        enabled={payment === "success"}
+        transaction_id={order.order_no}
+        valueToman={order.buyer_paid_amount}
+        items={[
+          commerceItem({
+            item_id: order.listing?.id || order.order_no,
+            item_name: listingTitle(order),
+            item_category: isCurrency ? "currency" : isItem ? "items" : "accounts",
+            priceToman: order.buyer_paid_amount,
+            quantity: order.quantity,
+          }),
+        ].filter(Boolean)}
+      />
       {payment === "success" ? (
         <p className="rounded-lg bg-[rgba(33,150,83,0.15)] px-4 py-3 text-[14px] font-bold">{ORDER_COPY.paySuccess}</p>
       ) : null}

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import CategoryNav from "../../components/eldorado/CategoryNav";
 import GiftCardBanner from "../../components/eldorado/GiftCardBanner";
@@ -31,11 +32,12 @@ export const instant = false;
 export async function generateMetadata() {
   await connection();
   const shop = await loadGiftCardShop("xbox-game-pass");
+  if (!shop?.amounts?.length) notFound();
   const brandPage = await loadGiftBrandPage("xbox-game-pass");
   const name = shop.bannerName || shop.gameName || "Xbox Game Pass";
   const fallback = {
-    title: `خرید ${name} | شارژینو`,
-    description: `خرید ${name} با تومان؛ ریجن و مدت اشتراک از کاتالوگ.`,
+    title: `خرید ${name} با تومان | شارژینو`,
+    description: `خرید ${name} از شارژینو با پرداخت تومانی. ریجن و مدت اشتراک را از کاتالوگ همین صفحه انتخاب کنید.`,
   };
   const meta = giftBrandPageMeta(brandPage, fallback);
   return buildMetadata({
@@ -49,6 +51,7 @@ export default async function XboxGamePassPage({ searchParams }) {
   await connection();
   const query = searchParams ? await searchParams : {};
   const catalog = await loadGiftCardShop("xbox-game-pass");
+  if (!catalog.amounts?.length) notFound();
   const hub = await loadProductHub("xbox");
   const brandPage = await loadGiftBrandPage("xbox-game-pass");
   const name = catalog.bannerName || catalog.gameName || "Xbox Game Pass";

@@ -9,7 +9,7 @@ import { GAME_PAGES } from "../../../../components/eldorado/data/gamePagesData";
 
 export const metadata = noIndexMetadata({
   title: "خرید کوین Pokemon Go | شارژینو",
-  description: "خرید کوین پوکمون گو از شارژینو با پرداخت ریالی.",
+  description: "خرید کوین پوکمون گو از شارژینو با پرداخت تومانی.",
   path: "/pokemon-go-pokecoins/t/57",
 });
 
