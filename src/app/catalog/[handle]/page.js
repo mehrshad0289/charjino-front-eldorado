@@ -55,7 +55,8 @@ export async function generateMetadata({ params }) {
     description: catalogMetaDescription(product, name),
     path,
     image: product.thumbnail || product.image || undefined,
-    noIndex: product.indexable === false,
+    noIndex: product.indexable === false || product.temporarilyUnavailable === true,
+    follow: product.temporarilyUnavailable === true ? true : undefined,
   });
 }
 

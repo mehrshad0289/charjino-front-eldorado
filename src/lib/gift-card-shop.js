@@ -463,14 +463,85 @@ function skuLabel(brandLabel, skuName) {
 function belongsToShop(product, id) {
   const rec = asRecord(product);
   if (!isGiftShopProduct(rec)) return false;
-  const aliases = new Set([...platformQueryIds(id), ...giftHandleCandidates(id)]);
   const derived = derivedGiftPlatform(rec);
   const handle = normalizeGiftPlatform(rec.handle);
   const pathKey = giftCardPathKey(rec);
+  if (id === "telegram") {
+    const family = giftShopFamilyKey(derived) || giftShopFamilyKey(handle) || giftShopFamilyKey(pathKey);
+    return family === "telegram" || family === "telegram-stars" || family === "telegram-premium";
+  }
+  const aliases = new Set([...platformQueryIds(id), ...giftHandleCandidates(id)]);
   if (aliases.has(derived) || aliases.has(handle) || aliases.has(pathKey)) return true;
   const family = giftShopFamilyKey(id);
   if (!family) return false;
   return derived === family || giftShopFamilyKey(handle) === family || giftShopFamilyKey(pathKey) === family;
+}
+
+export function publishedGiftBrandPage(page) {
+  const rec = asRecord(page);
+  if (!rec || !Object.keys(rec).length) return null;
+  if (rec.published === false) return null;
+  const status = asString(rec.status).toLowerCase();
+  if (status === "draft" || status === "unpublished") return null;
+  const hasCopy =
+    Boolean(asString(rec.h1)) ||
+    Boolean(asString(rec.intro)) ||
+    (Array.isArray(rec.blocks) && rec.blocks.length > 0) ||
+    Boolean(rec.howTo);
+  return hasCopy ? rec : null;
+}
+
+export function brandHubChildLinks(products, hubId) {
+  const hubKey = normalizeGiftPlatform(hubId);
+  const hubHref = hubKey ? `/gift-card/${encodeURIComponent(hubKey)}` : "";
+  const seen = new Set();
+  const links = [];
+  for (const item of Array.isArray(products) ? products : []) {
+    const rec = asRecord(item);
+    if (rec.temporarilyUnavailable === true) continue;
+    const href = giftShopHrefFromProduct(rec);
+    if (!href || href === hubHref || seen.has(href)) continue;
+    seen.add(href);
+    links.push({
+      key: href,
+      href,
+      name: preferFaTitle(rec) || asString(rec.title) || href,
+      img: asString(rec.thumbnail) || asString(rec.imageUrl) || asString(rec.image),
+      region: asString(rec.region),
+    });
+  }
+  links.sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  return links;
+}
+
+export function giftBrandHubPaths(rows) {
+  const families = new Map();
+  const telegram = new Set();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const rec = asRecord(row);
+    if (!isGiftShopProduct(rec) || rec.temporarilyUnavailable === true || rec.available === false) continue;
+    const href = String(storefrontProductHref(rec) || "").split("?")[0];
+    const family = giftShopFamilyKey(rec.handle) || giftShopFamilyKey(rec.platform);
+    if (family === "telegram-stars" || family === "telegram-premium") {
+      if (href.startsWith("/gift-card/")) telegram.add(href);
+    }
+    if (!family || !href.startsWith("/gift-card/") || href === `/gift-card/${family}`) continue;
+    if (!families.has(family)) families.set(family, new Set());
+    families.get(family).add(href);
+  }
+  const paths = [];
+  for (const [family, hrefs] of families) {
+    if (hrefs.size > 1) paths.push(`/gift-card/${family}`);
+  }
+  if ((families.get("itunes")?.size || 0) > 1) paths.push("/gift-card/app-store-itunes");
+  if (telegram.size > 1) paths.push("/gift-card/telegram");
+  return paths;
+}
+
+export function isGiftBrandHubRequest(id) {
+  const key = normalizeGiftPlatform(id);
+  if (!key) return false;
+  return giftShopFamilyKey(key) === key || key === "app-store-itunes" || key === "telegram";
 }
 
 function mergeGiftProducts(rows) {
@@ -547,6 +618,10 @@ function emptyShop(id) {
     initialRegion: "",
     canonicalHref: "",
     redirectTo: "",
+    childLinks: [],
+    brandPage: null,
+    isBrandHub: false,
+    temporarilyUnavailable: false,
   };
 }
 
@@ -939,7 +1014,9 @@ export async function loadGiftCardShop(platform, options = {}) {
   const activeHandle = asString(byHandle?.handle);
   products = products.filter((item) => {
     if (activeHandle && asString(asRecord(item).handle) === activeHandle) return true;
-    return belongsToShop(item, family) && matchesGiftDelivery(item, giftDelivery);
+    if (!belongsToShop(item, family)) return false;
+    if (isGiftBrandHubRequest(id)) return true;
+    return matchesGiftDelivery(item, giftDelivery);
   });
   products.sort((left, right) => Number(isTelegramDirectProduct(right)) - Number(isTelegramDirectProduct(left)));
   if (products.length === 0) return emptyShop(id);
@@ -1029,8 +1106,22 @@ export async function loadGiftCardShop(platform, options = {}) {
 
   const canonicalHref = giftShopHrefFromProduct(heroProduct);
   const requestedHref = giftShopHref(id);
+  const childLinks = brandHubChildLinks(products, id);
+  let brandPage = null;
+  if (isGiftBrandHubRequest(id)) {
+    brandPage = publishedGiftBrandPage(await loadGiftBrandPage(family));
+    if (!brandPage && family !== id) brandPage = publishedGiftBrandPage(await loadGiftBrandPage(id));
+  }
+  const isBrandHub =
+    isGiftBrandHubRequest(id) && (childLinks.length > 1 || Boolean(brandPage) || temporarilyUnavailable);
+  const temporarilyUnavailable =
+    products.length > 0 && products.every((item) => asRecord(item).temporarilyUnavailable === true);
   const redirectTo =
-    !isDedicatedGiftShop(id) && family === id && canonicalHref && canonicalHref !== requestedHref ? canonicalHref : "";
+    isBrandHub || isDedicatedGiftShop(id) || family !== id
+      ? ""
+      : canonicalHref && canonicalHref !== requestedHref
+        ? canonicalHref
+        : "";
 
   return {
     platform: id,
@@ -1052,6 +1143,10 @@ export async function loadGiftCardShop(platform, options = {}) {
     initialRegion: asString(heroProduct.region),
     canonicalHref,
     redirectTo,
+    childLinks,
+    brandPage,
+    isBrandHub,
+    temporarilyUnavailable,
   };
 }
 

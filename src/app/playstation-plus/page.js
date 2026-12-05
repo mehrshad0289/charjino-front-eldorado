@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import CategoryNav from "../../components/eldorado/CategoryNav";
 import GiftCardBanner from "../../components/eldorado/GiftCardBanner";
@@ -39,7 +39,7 @@ export const instant = false;
 export async function generateMetadata() {
   await connection();
   const shop = await loadGiftCardShop("playstation-plus");
-  if (!shop?.amounts?.length) notFound();
+  if (!shop?.amounts?.length) permanentRedirect("/gift-card/playstation");
   const brandPage = await loadGiftBrandPage("playstation-plus");
   const name = shop.bannerName || shop.gameName || "پلی‌استیشن پلاس";
   const fallback = {
@@ -58,7 +58,7 @@ export default async function PlayStationPlusPage({ searchParams }) {
   await connection();
   const query = searchParams ? await searchParams : {};
   const catalog = await loadGiftCardShop("playstation-plus");
-  if (!catalog.amounts?.length) notFound();
+  if (!catalog.amounts?.length) permanentRedirect("/gift-card/playstation");
   const gifts = catalog.gameName ? null : await loadGiftCardShop("playstation");
   const brandPage = await loadGiftBrandPage("playstation-plus");
   const hub = await loadProductHub("playstation");

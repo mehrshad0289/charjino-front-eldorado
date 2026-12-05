@@ -34,6 +34,7 @@ import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from ".
 import CrawlerLinkList from "../../../../components/seo/crawler-link-list";
 import ShopHubSeo from "../../../../components/eldorado/ShopHubSeo";
 import { toFaDigits } from "../../../../lib/fa-digits";
+import { gamesPlatformShelfEmpty } from "../../../../lib/empty-shelf";
 
 export const instant = false;
 
@@ -46,12 +47,14 @@ export async function generateMetadata({ params, searchParams }) {
   const name = row?.title || key || "بازی";
   const page = parseShopPage(query.page);
   const q = typeof query.q === "string" ? query.q.trim() : "";
+  const emptyShelf = key && page === 1 && !q ? await gamesPlatformShelfEmpty(key) : false;
   return metadataFromSeo({
     ...(seo || {}),
     title: seo?.title || `خرید بازی ${name} با تومان | شارژینو`,
     description: seo?.description || `خرید بازی ${name} از شارژینو با پرداخت تومانی.`,
     path: shopPageHref(`/shop/games/${key || String(platform || "")}`, page, { q }),
-    noIndex: Boolean(q) || seo?.noIndex === true,
+    noIndex: Boolean(q) || seo?.noIndex === true || emptyShelf,
+    follow: emptyShelf ? true : seo?.follow,
   });
 }
 
@@ -111,7 +114,6 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
   const schemaFields = schema.ok && schema.fields?.length ? schema.fields : defaultConsoleSchemaFields(hubKey);
   const facets = schemaFields.length ? schemaConsoleFacets(schemaFields, offers) : consoleOfferFacets(hubKey, offers);
   const keyLinks = keys.map((item) => ({ href: item.href || productHref(item.handle), title: item.name }));
-  if (page === 1 && sell && offers.length === 0 && keys.length === 0) notFound();
   const pageHref = shopPageHref(href, page, { q });
 
   return (

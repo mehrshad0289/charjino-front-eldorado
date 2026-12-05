@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
@@ -122,7 +123,25 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
           <div className="pt-6 lg:pt-8">
             <div className="mx-auto w-full max-w-[1208px] px-4 lg:px-6">
               {catalog.temporarilyUnavailable ? (
-                <p className="mb-6 text-base text-graytext">این کالا فعلاً موجود نیست.</p>
+                <div className="mb-6 text-base text-graytext">
+                  <p>این کالا فعلاً موجود نیست.</p>
+                  <p className="mt-2">
+                    <Link href={parent.path} className="font-bold text-linkblue">
+                      {parent.name}
+                    </Link>
+                  </p>
+                  {siblingKeys.length ? (
+                    <ul className="mt-3 flex flex-col gap-1">
+                      {siblingKeys.slice(0, 8).map((item) => (
+                        <li key={item.href}>
+                          <Link href={item.href} className="text-linkblue">
+                            {item.title}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
               {catalog.amounts.length ? (
                 <GiftCardBuyFlow
@@ -142,7 +161,7 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
                     steamGift ? chrome.steamGiftDeliveryBody : chrome.deliveryInstructionsBody
                   }
                 />
-              ) : (
+              ) : catalog.temporarilyUnavailable ? null : (
                 <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
               )}
             </div>
