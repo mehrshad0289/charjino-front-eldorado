@@ -74,6 +74,8 @@ async function giftCardMissing(platform) {
   if (!id) return PAGE;
   const shop = await loadGiftCardShop(id);
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
+  if (shop?.isBrandHub && ((shop.childLinks?.length || 0) > 0 || shop.brandPage || shop.temporarilyUnavailable)) return null;
+  if (shop?.temporarilyUnavailable) return null;
   if (!shop?.gameName && !plus?.gameName) return PAGE;
   if (!(shop?.amounts?.length) && !(plus?.amounts?.length)) return PAGE;
   return null;

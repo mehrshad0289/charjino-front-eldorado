@@ -48,6 +48,8 @@ const nextConfig = {
       { protocol: "http", hostname: "127.0.0.1", port: "3000", pathname: "/storage/**" },
       { protocol: "http", hostname: "localhost", port: "3000", pathname: "/storage/**" },
       { protocol: "https", hostname: "storage.googleapis.com" },
+      { protocol: "https", hostname: "charjino.ir", pathname: "/storage/**" },
+      { protocol: "https", hostname: "www.charjino.ir", pathname: "/storage/**" },
     ],
   },
   async redirects() {
@@ -75,7 +77,6 @@ const nextConfig = {
       { source: "/shop/currency/roblox-currency", destination: "/shop/currency/roblox", permanent: true },
       { source: "/shop/items/roblox-items", destination: "/shop/items", permanent: true },
       { source: "/shop/accounts/efootball", destination: "/shop/accounts", permanent: true },
-      { source: "/gift-card/steam", destination: "/gift-card/steam-wallet-us", permanent: true },
       { source: "/valorant-accounts", destination: "/shop/accounts/valorant-accounts", permanent: true },
       { source: "/valorant-accounts/:path*", destination: "/shop/accounts/valorant-accounts", permanent: true },
       { source: "/fortnite-vbucks", destination: "/shop/top-ups/fortnite", permanent: true },

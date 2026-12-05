@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { lookupLegacyRedirect, PROTECTED_PATHS } from "../src/lib/legacy-redirects.mjs";
+import { BRAND_HUB_PATHS, lookupLegacyRedirect, PROTECTED_PATHS } from "../src/lib/legacy-redirects.mjs";
 import rows from "../src/data/legacy-redirects.json" with { type: "json" };
 
 function searchParams(source) {
@@ -22,7 +22,13 @@ function check(name, ok, detail = "") {
   console.error(`FAIL ${name}${detail ? ` — ${detail}` : ""}`);
 }
 
+const brandHubs = new Set(BRAND_HUB_PATHS);
+
 for (const row of rows) {
+  if (!row.source.includes("?") && brandHubs.has(pathOf(row.source))) {
+    check(`brand hub stays ${row.source}`, lookupLegacyRedirect(pathOf(row.source), "") === null);
+    continue;
+  }
   const match = lookupLegacyRedirect(pathOf(row.source), searchParams(row.source));
   const targetOk = row.action === "410" || match?.target === row.target;
   check(
@@ -85,6 +91,28 @@ if (base) {
   check("http unknown shop hub is 404", shopMissing.status === 404, `status ${shopMissing.status}`);
   const giftMissing = await hit("/gift-card/this-card-does-not-exist-seo-check");
   check("http unknown gift card is 404", giftMissing.status === 404, `status ${giftMissing.status}`);
+  for (const path of ["/gift-card/steam", "/gift-card/xbox", "/gift-card/playstation", "/gift-card/google-play", "/gift-card/itunes", "/gift-card/telegram"]) {
+    const response = await fetch(`${base}${path}`, { redirect: "manual" });
+    const html = await response.text();
+    const canonical = html.match(/rel="canonical" href="([^"]+)"/);
+    check(
+      `http brand hub ${path}`,
+      response.status === 200 && canonical?.[1]?.endsWith(path),
+      `status ${response.status} canonical ${canonical?.[1] || ""}`,
+    );
+  }
+  const plus = await hit("/playstation-plus");
+  const plusPath = plus.location.replace(/^https?:\/\/[^/]+/i, "");
+  check("http playstation-plus 301", plus.status === 301 && plusPath === "/gift-card/playstation", `status ${plus.status} ${plus.location}`);
+  const boosting = await hit("/shop/boosting");
+  check("http boosting 404", boosting.status === 404, `status ${boosting.status}`);
+  const article = await fetch(`${base}/blog/call-of-duty-mobile/codm-redeem-code`);
+  const articleHtml = await article.text();
+  check(
+    "http blog cover image",
+    article.status === 200 && /<img[^>]*alt="[^"]+"/.test(articleHtml) && articleHtml.includes("/storage/blog/"),
+    `status ${article.status}`,
+  );
 } else {
   console.log(`lookup sample ready (${sample.length} rows); set BASE_URL to check HTTP`);
 }

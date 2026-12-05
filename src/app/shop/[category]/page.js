@@ -45,15 +45,13 @@ export async function generateMetadata({ params }) {
   if (!isStoreCategoryKey(key)) notFound();
   const seo = await resolveShopCategorySeo(key);
   const label = seo?.h1 || SHOP_KIND_FA[key] || "فروشگاه";
-  const emptyBoosting = key === "boosting" && (await boostingShelfEmpty());
+  if (key === "boosting" && (await boostingShelfEmpty())) notFound();
   return metadataFromSeo({
     ...(seo || {
       title: `خرید ${label} با تومان | شارژینو`,
       description: `خرید ${label} از شارژینو با پرداخت تومانی. قیمت همان صفحه است؛ پول تا تأیید تحویل نزد ما می‌ماند.`,
       path: `/shop/${key}`,
     }),
-    noIndex: seo?.noIndex === true || emptyBoosting,
-    follow: emptyBoosting ? true : seo?.follow,
   });
 }
 
@@ -107,6 +105,7 @@ export default async function ShopCategoryPage({ params }) {
     }
     if (key === "boosting") {
       const items = await loadMarketGameCards("RequestedBoosting", "boosting");
+      if (!items.length) notFound();
       const label = seo?.h1 || "بوستینگ";
       return (
         <>
@@ -143,6 +142,7 @@ export default async function ShopCategoryPage({ params }) {
     (card) => !boundMarketIds.has(String(card.key)),
   );
   const items = dedupeShopGameCards([...hubCards, ...catalogCards, ...marketCards]);
+  if (key === "boosting" && items.length === 0) notFound();
   const label = seo?.h1 || row.label || SHOP_KIND_FA[key] || "فروشگاه";
   return (
     <>

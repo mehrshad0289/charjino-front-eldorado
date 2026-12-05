@@ -3,7 +3,19 @@ import rows from "../data/legacy-redirects.json" with { type: "json" };
 /** New posts are published at these slugs from the admin. Never redirect them. */
 export const PROTECTED_PATHS = ["/blog/codm-redeem-code", "/blog/mobile-legends-best-heroes"];
 
+/** Owner override: these render as brand hubs, even if an older row points at one region. */
+export const BRAND_HUB_PATHS = [
+  "/gift-card/steam",
+  "/gift-card/xbox",
+  "/gift-card/playstation",
+  "/gift-card/google-play",
+  "/gift-card/itunes",
+  "/gift-card/app-store-itunes",
+  "/gift-card/telegram",
+];
+
 const PROTECTED = new Set(PROTECTED_PATHS);
+const BRAND_HUBS = new Set(BRAND_HUB_PATHS);
 
 function decodeSegment(value) {
   let current = String(value || "");
@@ -58,7 +70,7 @@ const REDIRECTS = buildMap(rows);
 
 export function lookupLegacyRedirect(pathname, searchParams) {
   const path = normalizePath(pathname);
-  if (PROTECTED.has(path)) return null;
+  if (PROTECTED.has(path) || BRAND_HUBS.has(path)) return null;
   const params = searchParams instanceof URLSearchParams ? searchParams : new URLSearchParams(searchParams || "");
   const query = queryKey(params);
   if (query) {

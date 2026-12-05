@@ -2,6 +2,7 @@ import { apiPaths } from "../api-paths";
 import { blogCategoryPath, blogPostPath } from "../blog";
 import { productHref } from "../format-toman";
 import {
+  giftBrandHubPaths,
   isGameKeyProduct,
   isGiftShopProduct,
   isSteamGiftsProduct,
@@ -58,7 +59,7 @@ function isFresh(chunk) {
 
 function allowInSitemap(path) {
   const raw = String(path || "").split("?")[0].trim();
-  if (!raw || !isSitemapIndexablePath(raw) || isRetiredSitemapPath(raw)) return false;
+  if (!raw || raw === "/playstation-plus" || !isSitemapIndexablePath(raw) || isRetiredSitemapPath(raw)) return false;
   return true;
 }
 
@@ -109,7 +110,7 @@ function hubPathFromListingLoc(loc) {
 
 function catalogSellable(row) {
   const rec = row && typeof row === "object" ? row : {};
-  if (rec.available === false && rec.temporarilyUnavailable !== true) return false;
+  if (rec.temporarilyUnavailable === true || rec.available === false) return false;
   const min = Number(rec.minPrice);
   if (Number.isFinite(min) && min > 0) return true;
   const skus = Array.isArray(rec.skus) ? rec.skus : [];
@@ -219,6 +220,7 @@ async function buildHubsChunk() {
       const hub = hubPathFromCatalogProduct(row);
       if (hub) live.add(hub);
     }
+    for (const path of giftBrandHubPaths(collected.rows)) live.add(path);
   } catch {
     catalogOk = false;
   }

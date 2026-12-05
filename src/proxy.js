@@ -13,6 +13,7 @@ import { shopHubSlug } from "@/lib/shop-hub-slug";
 import { absoluteUrl } from "@/lib/site";
 import { lookupLegacyRedirect } from "@/lib/legacy-redirects.mjs";
 import { missingDocumentResponse } from "@/lib/missing-document";
+import { boostingShelfEmpty } from "@/lib/empty-shelf";
 
 function buildRequestHeadersWithAccessToken(request, accessToken) {
   const headers = new Headers(request.headers);
@@ -160,6 +161,27 @@ export async function proxy(request) {
   if (legacy) return legacy;
 
   const pathname = request.nextUrl.pathname;
+  if (pathname === "/playstation-plus" || pathname === "/playstation-plus/") {
+    const response = NextResponse.redirect(absoluteUrl("/gift-card/playstation"), 301);
+    response.headers.set("Cache-Control", "public, max-age=86400");
+    return response;
+  }
+  if ((pathname === "/shop/boosting" || pathname === "/shop/boosting/") && (request.method === "GET" || request.method === "HEAD")) {
+    try {
+      if (await boostingShelfEmpty()) {
+        return new NextResponse(request.method === "HEAD" ? null : "Not Found", {
+          status: 404,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "X-Robots-Tag": "noindex, follow",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+    } catch {
+      /* let the page decide */
+    }
+  }
   const spacedHub = redirectSpacedShopHub(pathname);
   if (spacedHub) {
     return applySeoHeaders(request, spacedHub);

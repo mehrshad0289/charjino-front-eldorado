@@ -1,4 +1,5 @@
 import { notFound, permanentRedirect } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import BlogHeader from "../../../../components/eldorado/BlogHeader";
 import BlogReadingProgress from "../../../../components/eldorado/BlogReadingProgress";
@@ -90,6 +91,10 @@ export default async function BlogArticlePage({ params }) {
     typeof post.content === "string" ? post.content : "",
   );
   const cover = mediaUrl(post.ogImage || post.cover);
+  const coverImage = mediaUrl(post.cover);
+  const coverAlt = typeof post.coverAlt === "string" && post.coverAlt.trim() ? post.coverAlt.trim() : post.title;
+  const coverWidth = Number(post.coverWidth) > 0 ? Number(post.coverWidth) : 1200;
+  const coverHeight = Number(post.coverHeight) > 0 ? Number(post.coverHeight) : 630;
 
   return (
     <div className="blog-article-page min-h-screen bg-blogpage leading-[24px] text-white">
@@ -190,6 +195,17 @@ export default async function BlogArticlePage({ params }) {
                   >
                     {post.title}
                   </h1>
+                  {coverImage ? (
+                    <Image
+                      src={coverImage.startsWith("/") ? absoluteUrl(coverImage) : coverImage}
+                      alt={coverAlt}
+                      width={coverWidth}
+                      height={coverHeight}
+                      priority
+                      className="mb-[24px] h-auto w-full rounded-lg"
+                      sizes="(min-width: 1024px) 840px, 100vw"
+                    />
+                  ) : null}
                   <div className="mb-[4px] mt-[16px] flex flex-wrap items-center gap-[8px]">
                     <span className="block font-semibold leading-[22.4px]">
                       <a

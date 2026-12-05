@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import CategoryNav from "./CategoryNav";
+import PopularGames from "./PopularGames";
 import GiftCardBanner from "./GiftCardBanner";
 import GiftCardBuyFlow from "./GiftCardBuyFlow";
 import GiftCardProcessSteps from "./GiftCardProcessSteps";
@@ -37,21 +39,78 @@ import {
   telegramShopHref,
 } from "../../lib/gift-card-shop";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
+import { shortHubGameName } from "../../lib/catalog-region";
+import { SHOP_GIFT_CARDS_HREF } from "./data/faCopy";
 import { PS_PLUS_BANNER } from "./data/shopSubscriptionData";
 
 export default async function GiftCardShopPage({ platform, initialSkuId = null }) {
   const id = normalizeGiftPlatform(platform || "");
   if (!id) notFound();
-  const telegramHref = telegramShopHref(id);
-  if (telegramHref) permanentRedirect(telegramHref);
-  if (isPlayStationPlusPlatform(id)) permanentRedirect("/playstation-plus");
+  if (isPlayStationPlusPlatform(id)) permanentRedirect("/gift-card/playstation");
   if (isXboxGamePassPlatform(id)) permanentRedirect("/xbox-game-pass");
   const family = giftShopFamilyKey(id) || id;
   const catalog = await loadGiftCardShop(id);
-  if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
+  const telegramHref = telegramShopHref(id);
+  if (!catalog.isBrandHub && telegramHref) permanentRedirect(telegramHref);
+  if (!catalog.isBrandHub && catalog.redirectTo) permanentRedirect(catalog.redirectTo);
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
+  const childLinks = Array.isArray(catalog.childLinks) ? catalog.childLinks : [];
+  if (catalog.isBrandHub && (childLinks.length > 0 || catalog.brandPage || catalog.temporarilyUnavailable)) {
+    const name = shortHubGameName(catalog.gameName, id === "app-store-itunes" ? "itunes" : id) || catalog.bannerName || id;
+    const brandSeo = giftBrandPageSeo(catalog.brandPage, `خرید گیفت کارت ${name}`);
+    const fallbackSeo = isTelegramShopId(id) ? telegramShopSeo(name, "") : giftShopSeo(name);
+    const seo = brandSeo || fallbackSeo || { title: `خرید گیفت کارت ${name}`, blocks: [] };
+    const href = `/gift-card/${id}`;
+    return (
+      <>
+        <JsonLd data={collectionPageJsonLd({ name: seo.title || name, path: href })} />
+        <JsonLd
+          data={shopHubItemListJsonLd({
+            name,
+            path: href,
+            offers: childLinks.map((row) => ({ href: row.href, title: row.name })),
+          })}
+        />
+        <CrawlerLinkList items={childLinks.map((row) => ({ href: row.href, title: row.name }))} label={name} />
+        <CategoryNav activeCategory="Gift cards" />
+        <main className="relative py-8">
+          {catalog.temporarilyUnavailable ? (
+            <p className="mx-auto mb-6 max-w-[1208px] px-4 text-base text-graytext md:px-6">
+              این کالا فعلاً موجود نیست.{" "}
+              <Link href={SHOP_GIFT_CARDS_HREF} className="font-bold text-linkblue">
+                گیفت کارت
+              </Link>
+            </p>
+          ) : null}
+          <GiftCardSeoText title={seo.title || `خرید گیفت کارت ${name}`} blocks={seo.blocks} />
+          {childLinks.length ? <PopularGames items={childLinks} title={null} /> : null}
+        </main>
+        <Footer />
+        <ChatBubble />
+      </>
+    );
+  }
   if (!catalog.gameName && !plus?.gameName) notFound();
-  if (!(catalog.amounts?.length) && !(plus?.amounts?.length)) notFound();
+  if (!(catalog.amounts?.length) && !(plus?.amounts?.length)) {
+    if (catalog.temporarilyUnavailable) {
+      const name = shortHubGameName(catalog.gameName, id) || id;
+      return (
+        <>
+          <CategoryNav activeCategory="Gift cards" />
+          <main className="mx-auto max-w-[682px] px-4 py-24 text-center">
+            <h1 className="text-2xl font-bold">{`خرید گیفت کارت ${name}`}</h1>
+            <p className="mt-4 text-base text-graytext">این کالا فعلاً موجود نیست.</p>
+            <Link href={SHOP_GIFT_CARDS_HREF} className="mt-6 inline-flex font-bold text-linkblue">
+              گیفت کارت
+            </Link>
+          </main>
+          <Footer />
+          <ChatBubble />
+        </>
+      );
+    }
+    notFound();
+  }
   const [brandPage, hub] = await Promise.all([
     loadGiftBrandPage(family),
     loadProductHub(giftHubPlatform(id) || family || id),
