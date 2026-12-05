@@ -5,7 +5,7 @@ import ShopNoResults from "./ShopNoResults";
 const SHADOW =
   "shadow-[0_2px_4px_rgba(9,9,11,0.05),0_12px_8px_rgba(9,9,11,0.02)]";
 
-export default function PopularGames({ items, title }) {
+export default function PopularGames({ items, title, eagerCount = 0 }) {
   const games = Array.isArray(items) ? items : [];
   const heading = title === null ? null : title || FA.popularGames;
   if (games.length === 0) {
@@ -28,7 +28,7 @@ export default function PopularGames({ items, title }) {
             <span className="block text-lg font-bold leading-[27px]">{heading}</span>
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {games.map((row) => (
+            {games.map((row, index) => (
               <Link
                 key={row.key || row.name}
                 href={row.href || "/"}
@@ -41,7 +41,7 @@ export default function PopularGames({ items, title }) {
                     alt={row.name}
                     width="40"
                     height="40"
-                    loading="lazy"
+                    loading={index < eagerCount ? "eager" : "lazy"}
                     className="h-10 w-10 shrink-0 rounded-sm object-cover"
                   />
                 ) : (

@@ -28,8 +28,6 @@ export default function RootLayout({ children }) {
     <html lang="fa" dir="rtl" className={`${lato.variable} light-theme`} suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/YekanBakh-Medium.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/YekanBakh-Bold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body className="min-h-screen bg-page font-sans text-ink antialiased" suppressHydrationWarning>
         <JsonLd data={organizationJsonLd()} />

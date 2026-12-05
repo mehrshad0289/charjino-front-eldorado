@@ -20,7 +20,7 @@ import { hubCardsFromCategory, loadStoreCategory } from "./store-engine";
 export { GAME_KEY_LAUNCHERS };
 
 const LAUNCHER_SET = new Set(GAME_KEY_LAUNCHERS);
-const GAME_KEY_PER_PAGE = 48;
+export const GAME_KEY_PAGE_SIZE = 20;
 
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
@@ -178,16 +178,15 @@ export async function loadIndexableGameKeyCards(limit = 24) {
   }
 }
 
-export async function loadGameKeyProducts({ platform, q, page = 1, perPage = GAME_KEY_PER_PAGE } = {}) {
+export async function loadGameKeyProducts({ platform, q, page = 1, perPage = GAME_KEY_PAGE_SIZE } = {}) {
   const id = asString(platform).toLowerCase();
-  if (!id) return { items: [], total: 0, totalPages: 1, page: 1 };
   const current = Math.max(1, Number(page) || 1);
-  const size = Math.min(100, Math.max(1, Number(perPage) || GAME_KEY_PER_PAGE));
+  const size = Math.min(100, Math.max(1, Number(perPage) || GAME_KEY_PAGE_SIZE));
   try {
     const payload = await serverFetch(
       apiPaths.catalogProducts({
         category: "game-keys",
-        platform: id,
+        platform: id || undefined,
         q: asString(q) || undefined,
         page: current,
         perPage: size,

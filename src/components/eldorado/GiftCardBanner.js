@@ -53,6 +53,8 @@ function BannerIcon({ alt, src }) {
       <img
         alt={alt}
         src={src}
+        width={28}
+        height={28}
         className="block h-7 w-7 rounded-sm object-cover align-middle"
       />
     </div>

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { CATEGORY_NAV, FA } from "./data/faCopy";
 import MobileCategorySheet from "./MobileCategorySheet";
-import { hasPhysicalMegaItems, loadNavMega, prefetchNavMegas } from "./nav-mega-client";
+import { hasPhysicalMegaItems, loadNavMega } from "./nav-mega-client";
 
 function ChevronRight() {
   return (
@@ -28,8 +28,6 @@ export default function MobileMenu({ onClose }) {
   const [, setNavTick] = useState(0);
 
   useEffect(() => {
-    const keys = CATEGORY_NAV.filter((item) => item.mega !== false).map((item) => item.key);
-    prefetchNavMegas(keys);
     loadNavMega("Physical").finally(() => setNavTick((n) => n + 1));
   }, []);
 

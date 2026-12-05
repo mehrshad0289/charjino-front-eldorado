@@ -385,7 +385,7 @@ export async function loadMarketGameCards(offer, categoryKey) {
   }
 }
 
-export async function loadPlatformListings({ platform, offer, q, perPage = 60 } = {}) {
+export async function loadPlatformListings({ platform, offer, q, page = 1, perPage = 20 } = {}) {
   const id = asString(platform);
   if (!id) return { items: [], meta: null };
   try {
@@ -394,8 +394,8 @@ export async function loadPlatformListings({ platform, offer, q, perPage = 60 } 
         platform: id,
         offer: asString(offer) || undefined,
         q: asString(q) || undefined,
-        page: 1,
-        perPage: Math.min(60, Math.max(1, Number(perPage) || 60)),
+        page: Math.max(1, Number(page) || 1),
+        perPage: Math.min(60, Math.max(1, Number(perPage) || 20)),
       }),
     );
     return {

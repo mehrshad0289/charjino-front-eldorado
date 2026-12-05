@@ -83,6 +83,10 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
           <img
             alt=""
             src={SHOP_SUBSCRIPTION_IMAGES.artwork}
+            width={1920}
+            height={465}
+            fetchPriority="high"
+            decoding="sync"
             className="block h-[465px] w-full object-cover align-middle"
             style={{ objectPosition: "50% 15%" }}
           />

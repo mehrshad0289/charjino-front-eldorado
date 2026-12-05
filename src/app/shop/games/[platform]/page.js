@@ -19,10 +19,15 @@ import { activeHubTabKey, bannerTabsFromHub, loadProductHub, tabForStoreCategory
 import { productHref } from "../../../../lib/format-toman";
 import { listingToOffer, loadPlatformListings } from "../../../../lib/store-engine";
 import {
+  GAME_KEY_PAGE_SIZE,
   catalogPlatformForGameKeys,
   loadGameKeyProducts,
   showGameKeyCatalog,
 } from "../../../../lib/game-key-shop";
+import { parseShopPage, shopPageHref } from "../../../../lib/shop-pagination";
+import GameKeyProductGrid from "../../../../components/eldorado/GameKeyProductGrid";
+import GameKeyInfiniteList from "../../../../components/eldorado/GameKeyInfiniteList";
+import ShopPagination from "../../../../components/eldorado/ShopPagination";
 import { metadataFromSeo, resolveShopHubSeo } from "../../../../lib/shop-seo";
 import JsonLd from "../../../../components/seo/json-ld";
 import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from "../../../../lib/json-ld";
@@ -32,17 +37,21 @@ import { toFaDigits } from "../../../../lib/fa-digits";
 
 export const instant = false;
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { platform } = await params;
+  const query = searchParams ? await searchParams : {};
   const key = consoleShopKey(platform);
   const row = consolePlatform(key);
   const seo = await resolveShopHubSeo("games", key || String(platform || ""));
   const name = row?.title || key || "بازی";
+  const page = parseShopPage(query.page);
+  const q = typeof query.q === "string" ? query.q.trim() : "";
   return metadataFromSeo({
     ...(seo || {}),
     title: seo?.title || `خرید بازی ${name} با تومان | شارژینو`,
     description: seo?.description || `خرید بازی ${name} از شارژینو با پرداخت تومانی.`,
-    path: `/shop/games/${key || String(platform || "")}`,
+    path: shopPageHref(`/shop/games/${key || String(platform || "")}`, page, { q }),
+    noIndex: Boolean(q) || seo?.noIndex === true,
   });
 }
 
@@ -69,26 +78,41 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
   );
   const href = `/shop/games/${hubKey}`;
   const q = typeof query.q === "string" ? query.q.trim() : "";
-  const listings = sell ? await loadPlatformListings({ platform: hubKey, offer: "ConsoleGame", q, perPage: 60 }) : { items: [] };
+  const page = parseShopPage(query.page);
+  const gamesTab = tabForStoreCategory(hub, "games");
+  const showKeys = showGameKeyCatalog({ shopSlug: hubKey, sell, gamesTab });
+  const keyPlatform = catalogPlatformForGameKeys(hubKey, gamesTab);
+  const [listings, keyPage] = await Promise.all([
+    sell
+      ? loadPlatformListings({
+          platform: hubKey,
+          offer: "ConsoleGame",
+          q,
+          page: showKeys ? 1 : page,
+          perPage: GAME_KEY_PAGE_SIZE,
+        })
+      : Promise.resolve({ items: [], meta: null }),
+    showKeys
+      ? loadGameKeyProducts({
+          platform: keyPlatform,
+          q,
+          page,
+          perPage: GAME_KEY_PAGE_SIZE,
+        })
+      : Promise.resolve({ items: [], page, totalPages: 1, total: 0 }),
+  ]);
+  const keys = keyPage.items;
+  const listingPages = Math.max(1, Number(listings.meta?.totalPages) || 1);
+  if (page > 1 && keys.length === 0 && (!sell || showKeys || page > listingPages)) notFound();
   const offers = listings.items
     .map((item) => listingToOffer(item, "games"))
     .filter(Boolean)
     .map(labelConsoleOffer);
   const schemaFields = schema.ok && schema.fields?.length ? schema.fields : defaultConsoleSchemaFields(hubKey);
   const facets = schemaFields.length ? schemaConsoleFacets(schemaFields, offers) : consoleOfferFacets(hubKey, offers);
-  const gamesTab = tabForStoreCategory(hub, "games");
-  const showKeys = showGameKeyCatalog({ shopSlug: hubKey, sell, gamesTab });
-  const keys = showKeys
-    ? (
-        await loadGameKeyProducts({
-          platform: catalogPlatformForGameKeys(hubKey, gamesTab),
-          q,
-          page: 1,
-        })
-      ).items
-    : [];
-  const keyLinks = keys.map((item) => ({ href: productHref(item.handle), title: item.name }));
-  if (sell && offers.length === 0 && keys.length === 0) notFound();
+  const keyLinks = keys.map((item) => ({ href: item.href || productHref(item.handle), title: item.name }));
+  if (page === 1 && sell && offers.length === 0 && keys.length === 0) notFound();
+  const pageHref = shopPageHref(href, page, { q });
 
   return (
     <div className="min-h-screen bg-page text-ink">
@@ -103,17 +127,27 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
         data={collectionPageJsonLd({
           name: `خرید بازی ${titleFa}`,
           description: row.text,
-          path: href,
-          itemList: shopHubItemListJsonLd({ name: `آگهی بازی ${titleFa}`, path: href, offers }),
+          path: pageHref,
+          itemList: shopHubItemListJsonLd({
+            name: `بازی ${titleFa}`,
+            path: pageHref,
+            offers: keyLinks.length ? keyLinks : offers,
+          }),
         })}
       />
-      <JsonLd data={shopHubItemListJsonLd({ name: `آگهی بازی ${titleFa}`, path: href, offers })} />
+      <JsonLd
+        data={shopHubItemListJsonLd({
+          name: `بازی ${titleFa}`,
+          path: pageHref,
+          offers: keyLinks.length ? keyLinks : offers,
+        })}
+      />
       <CrawlerLinkList items={offers} label={`آگهی بازی ${titleFa}`} />
       <CrawlerLinkList items={keyLinks} label={`کلید بازی ${titleFa}`} />
       <CategoryNav activeCategory="Games" />
       <main className="relative">
         <div className="absolute inset-x-0 top-0 z-0 hidden h-[465px] overflow-hidden md:block" aria-hidden="true">
-          <img alt="" src={GIFT_CARD_IMAGES.heroBackdrop} className="block h-[465px] w-full object-cover" style={{ objectPosition: "50% 15%" }} />
+          <img alt="" src={GIFT_CARD_IMAGES.heroBackdrop} width={1920} height={465} loading="lazy" className="block h-[465px] w-full object-cover" style={{ objectPosition: "50% 15%" }} />
           <div className="absolute inset-x-0 bottom-0 z-[2] h-[340px] bg-gradient-to-b from-transparent to-page" />
         </div>
         <div className="relative z-10">
@@ -134,8 +168,9 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
                 foundSuffix=""
               />
               <div className="mx-auto w-full max-w-[1208px] px-4 md:px-6">
-                <ShopHubSeo kind="games" gameName={titleFa} countLabel={toFaDigits(offers.length)} />
+                <ShopHubSeo kind="games" gameName={titleFa} countLabel={toFaDigits(offers.length || keys.length)} />
               </div>
+              {!showKeys ? <ShopPagination path={href} page={page} totalPages={listingPages} q={q} /> : null}
             </>
           ) : (
             <div className="mx-auto w-full max-w-[1208px] px-4 py-8 md:px-6">
@@ -164,27 +199,20 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
                   جستجو
                 </button>
               </form>
-              {q ? (
-                <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {keys.map((item) => (
-                    <li key={item.handle}>
-                      <Link href={productHref(item.handle)} className="flex items-center gap-3 rounded-xl bg-white p-3">
-                        {item.img ? (
-                          <img src={item.img} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-                        ) : (
-                          <span className="h-14 w-14 shrink-0 rounded-lg bg-badgebg" />
-                        )}
-                        <span className="min-w-0">
-                          <span className="block truncate font-bold" dir="auto">{item.name}</span>
-                          {item.price ? <span className="mt-1 block text-[14px] text-graytext">{item.price}</span> : null}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
             </div>
           )}
+          {keys.length ? (
+            <div className="mx-auto mt-8 w-full max-w-[1208px] px-4 pb-8 md:px-6">
+              <GameKeyProductGrid items={keys} eagerCount={page === 1 ? 4 : 0} />
+              <GameKeyInfiniteList
+                platform={keyPlatform}
+                q={q}
+                page={keyPage.page}
+                totalPages={keyPage.totalPages}
+              />
+              <ShopPagination path={href} page={keyPage.page} totalPages={keyPage.totalPages} q={q} />
+            </div>
+          ) : null}
         </div>
       </main>
       <Footer />

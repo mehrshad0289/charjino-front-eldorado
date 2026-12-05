@@ -7,6 +7,9 @@ import { FA } from "./data/faCopy";
 function OfferCard({ c, i }) {
   const href = String(c.href || "").trim();
   if (!href) return null;
+  const cover = String(c.img || "").trim();
+  const icon = String(c.gameIcon || "").trim();
+  const iconSharesCover = Boolean(icon && cover && icon === cover);
   return (
     <Link
       href={href}
@@ -14,12 +17,14 @@ function OfferCard({ c, i }) {
       draggable={false}
       className="relative flex h-[336px] w-[272px] flex-col justify-end gap-2.5 overflow-hidden rounded-lg p-6 text-sm leading-[21px] text-white md:h-80"
     >
-      {c.img ? (
+      {cover ? (
         <img
-          src={c.img}
+          src={cover}
           alt={c.item}
+          width={272}
+          height={336}
           draggable={false}
-          loading={i < 2 ? "eager" : "lazy"}
+          loading={i === 0 ? "eager" : "lazy"}
           fetchPriority={i === 0 ? "high" : "low"}
           className="pointer-events-none absolute start-0 top-0 size-full object-cover object-top"
         />
@@ -31,9 +36,15 @@ function OfferCard({ c, i }) {
         }}
       />
       <div className="relative flex items-center gap-1">
-        {c.gameIcon ? (
+        {iconSharesCover ? (
+          <span
+            aria-hidden="true"
+            className="block h-5 w-5 shrink-0 rounded-sm bg-cover bg-top"
+            style={{ backgroundImage: `url(${JSON.stringify(icon)})` }}
+          />
+        ) : icon ? (
           <img
-            src={c.gameIcon}
+            src={icon}
             alt={c.game}
             width="20"
             height="20"

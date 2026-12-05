@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import MegaMenu from "./MegaMenu";
 import { CATEGORY_NAV, FA } from "./data/faCopy";
-import { hasPhysicalMegaItems, loadNavMega, peekNavMega, prefetchNavMegas } from "./nav-mega-client";
+import { hasPhysicalMegaItems, loadNavMega, peekNavMega } from "./nav-mega-client";
 
 function HeadsetIcon() {
   return (
@@ -73,11 +73,13 @@ export default function CategoryNav({ activeCategory = null }) {
   };
 
   useEffect(() => {
-    const keys = CATEGORY_NAV.filter((item) => item.mega).map((item) => item.key);
-    prefetchNavMegas(keys);
-    keys.forEach((key) => {
-      loadNavMega(key).finally(() => markSettled(key));
+    let cancelled = false;
+    loadNavMega("Physical").finally(() => {
+      if (!cancelled) markSettled("Physical");
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openMenu = (key) => {

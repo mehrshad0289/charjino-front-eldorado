@@ -7,6 +7,7 @@ import { readHomeRecent } from "./nav-recent";
 
 const SHADOW =
   "shadow-[0_2px_4px_rgba(9,9,11,0.05),0_12px_8px_rgba(9,9,11,0.02)]";
+const CITY_BANNER = "/home/city-banner-desktop.webp";
 
 function mergeCards(server, local) {
   const seen = new Set();
@@ -33,15 +34,10 @@ function RecentCard({ card, index }) {
         className={`flex h-60 w-[272px] flex-col whitespace-normal rounded-lg bg-white text-sm leading-[21px] text-ink ${SHADOW}`}
       >
         <div className="relative flex w-full items-center justify-between gap-1 overflow-hidden rounded-t-lg border-b-[0.8px] border-cardborder bg-badgebg p-4">
-          
-            <img
-              src="/home/city-banner-desktop.webp"
-              alt=""
-              draggable={false}
-              loading={index < 2 ? "eager" : "lazy"}
-              className="pointer-events-none absolute start-0 top-0 size-full object-cover object-top"
-            />
-           
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute start-0 top-0 size-full bg-[url('/home/city-banner-desktop.webp')] bg-cover bg-top"
+          />
           <div className="relative z-[1] flex min-w-0 items-center gap-3">
             {card.gameIcon ? (
               <img
@@ -106,6 +102,7 @@ export default function RecentlyViewed({ items }) {
           </div>
           <div className="flex overflow-hidden">
             <div className="recent-cards-scroller flex w-full overflow-x-auto overflow-y-hidden whitespace-nowrap">
+              <img src={CITY_BANNER} alt="" aria-hidden="true" loading="lazy" className="hidden" />
               {cards.map((card, index) => (
                 <RecentCard key={card.key || card.href} card={card} index={index} />
               ))}
