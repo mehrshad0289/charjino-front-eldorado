@@ -26,6 +26,8 @@ import {
 import { markStale, readChunk, writeChunk } from "./file-cache";
 import { catalogFileIds, listingFileIds, parseSitemapFileId, sitemapFileId } from "./ids";
 import { chunkPublicUrl, isSitemapIndexablePath, sitemapIndexXml, sitemapLastmod, urlsetXml } from "./xml";
+import { isRetiredSitemapPath } from "../legacy-redirects.mjs";
+import { boostingShelfEmpty, gamesPlatformShelfEmpty } from "../empty-shelf";
 
 const inflight = new Map();
 let revalidateTimer = null;
@@ -54,12 +56,18 @@ function isFresh(chunk) {
   return Boolean(chunk && chunk.generatedAt > 0 && Date.now() - chunk.generatedAt < SITEMAP_FRESH_MS);
 }
 
+function allowInSitemap(path) {
+  const raw = String(path || "").split("?")[0].trim();
+  if (!raw || !isSitemapIndexablePath(raw) || isRetiredSitemapPath(raw)) return false;
+  return true;
+}
+
 function uniqueLocs(paths) {
   const seen = new Set();
   const locs = [];
   for (const path of paths) {
     const raw = String(path || "").split("?")[0].trim();
-    if (!raw || !isSitemapIndexablePath(raw) || seen.has(raw)) continue;
+    if (!allowInSitemap(raw) || seen.has(raw)) continue;
     seen.add(raw);
     locs.push(absoluteUrl(raw));
   }
@@ -70,7 +78,7 @@ function uniqueLocsFromEntries(entries) {
   const seen = new Map();
   for (const entry of entries) {
     const raw = String(entry?.path || "").split("?")[0].trim();
-    if (!raw || !isSitemapIndexablePath(raw)) continue;
+    if (!allowInSitemap(raw)) continue;
     const loc = absoluteUrl(raw);
     const lastmod = sitemapLastmod(entry?.lastmod) || null;
     const prev = seen.get(loc);
@@ -184,7 +192,9 @@ async function listingHubIndex() {
 }
 
 async function buildPagesChunk() {
-  const locs = uniqueLocs(STATIC_PATHS);
+  let paths = STATIC_PATHS;
+  if (await boostingShelfEmpty()) paths = paths.filter((path) => path !== "/shop/boosting");
+  const locs = uniqueLocs(paths);
   return { generatedAt: Date.now(), locs, lastmods: locs.map(() => null), excluded: 0, lastError: null };
 }
 
@@ -246,6 +256,11 @@ async function buildHubsChunk() {
   for (const path of live) {
     entries.push({ path, lastmod: listing.lastmod.get(path) || null });
   }
+  if (await gamesPlatformShelfEmpty("xbox")) {
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      if (String(entries[i]?.path || "").split("?")[0] === "/shop/games/xbox") entries.splice(i, 1);
+    }
+  }
   const { locs, lastmods } = uniqueLocsFromEntries(entries);
   return { generatedAt: Date.now(), locs, lastmods, excluded, lastError: null };
 }
@@ -296,11 +311,27 @@ async function categorySlugByPostSlug(needed) {
   return map;
 }
 
+async function publishedAtBySlug() {
+  const map = new Map();
+  try {
+    const payload = await serverFetch(apiPaths.blogPosts({ perPage: 100 }));
+    for (const item of blogRows(payload?.items ?? payload)) {
+      const slug = String(item?.slug || "").trim();
+      const stamp = sitemapLastmod(item?.publishedAt || item?.published_at);
+      if (slug && stamp) map.set(slug, stamp);
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+  }
+  return map;
+}
+
 async function buildBlogChunk() {
   const entries = [];
   let blogIndexLastmod = null;
   let excluded = 0;
   let lastError = null;
+  const publishedAt = await publishedAtBySlug();
   try {
     const data = await serverFetch(apiPaths.blogSitemap);
     const posts = blogRows(data?.posts);
@@ -343,11 +374,12 @@ async function buildBlogChunk() {
       if (!isPublicSlug(slug)) continue;
       const categorySlug = categorySlugFromPost(post) || lookedUp.get(slug) || "";
       const path = isPublicSlug(categorySlug) ? blogPostPath(categorySlug, slug) : "";
-      if (!path) {
+      if (!path || !allowInSitemap(path)) {
         excluded += 1;
         continue;
       }
-      const stamp = sitemapLastmod(post?.lastmod || post?.updatedAt || post?.updated_at) || null;
+      const stamp =
+        publishedAt.get(slug) || sitemapLastmod(post?.lastmod || post?.updatedAt || post?.updated_at) || null;
       entries.push({
         path,
         lastmod: stamp,
@@ -364,7 +396,7 @@ async function buildBlogChunk() {
   const lastmods = [];
   for (const entry of entries) {
     const raw = String(entry.path || "").split("?")[0].trim();
-    if (!raw.startsWith("/") || seen.has(raw)) continue;
+    if (!allowInSitemap(raw) || seen.has(raw)) continue;
     seen.add(raw);
     locs.push(absoluteUrl(raw));
     lastmods.push(entry.lastmod || null);
@@ -419,10 +451,8 @@ function catalogProductPath(row) {
     return catalogLocHasNumericId(href) ? "" : href;
   }
   if (isGiftShopProduct(rec)) {
-    if (rec.indexable === false) return "";
-    const href = catalogPathFromHref(storefrontProductHref(rec));
-    if (!href.startsWith("/gift-card/") && href !== "/playstation-plus" && href !== "/xbox-game-pass") return "";
-    return href;
+    // Gift-card URLs live in the hubs sitemap only.
+    return "";
   }
   if (isTopupProduct(rec)) return "";
   const href = catalogPathFromHref(storefrontProductHref(rec) || (isPublicCatalogHandle(handle) ? productHref(handle) : ""));
@@ -479,7 +509,7 @@ async function collectCatalog() {
   const seen = new Set();
   for (const row of rows) {
     const href = catalogProductPath(row);
-    if (!href || !isSitemapIndexablePath(href) || seen.has(href)) {
+    if (!href || !allowInSitemap(href) || seen.has(href)) {
       excluded += 1;
       continue;
     }
@@ -565,7 +595,7 @@ async function collectListings() {
   for (const row of rows) {
     const href = listingShopHref(row);
     const status = String(row?.status || "active");
-    if (!href || status !== "active" || !isSitemapIndexablePath(href) || seen.has(href)) {
+    if (!href || status !== "active" || !allowInSitemap(href) || seen.has(href)) {
       excluded += 1;
       continue;
     }

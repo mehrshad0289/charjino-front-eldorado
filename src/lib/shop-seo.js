@@ -235,6 +235,7 @@ export function metadataFromSeo(seo) {
     path: rec.path,
     image: rec.image,
     noIndex: rec.noIndex === true,
+    follow: rec.follow,
   });
 }
 

@@ -11,6 +11,8 @@ import { isPublicCachePath, isSitemapPath, PAGE_CACHE_CONTROL } from "@/lib/page
 import { isIndexableSeoHost, seoHostFromRequest } from "@/lib/seo-host";
 import { shopHubSlug } from "@/lib/shop-hub-slug";
 import { absoluteUrl } from "@/lib/site";
+import { lookupLegacyRedirect } from "@/lib/legacy-redirects.mjs";
+import { missingDocumentResponse } from "@/lib/missing-document";
 
 function buildRequestHeadersWithAccessToken(request, accessToken) {
   const headers = new Headers(request.headers);
@@ -132,7 +134,31 @@ function redirectSpacedShopHub(pathname) {
   return NextResponse.redirect(absoluteUrl(dest), 301);
 }
 
+function legacyRedirectResponse(request) {
+  const match = lookupLegacyRedirect(request.nextUrl.pathname, request.nextUrl.searchParams);
+  if (!match) return null;
+  if (match.action === "410") {
+    return new NextResponse("Gone", {
+      status: 410,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex",
+        "Cache-Control": "public, max-age=86400",
+      },
+    });
+  }
+  if (match.action === "301" && match.target) {
+    const response = NextResponse.redirect(absoluteUrl(match.target), 301);
+    response.headers.set("Cache-Control", "public, max-age=86400");
+    return response;
+  }
+  return null;
+}
+
 export async function proxy(request) {
+  const legacy = legacyRedirectResponse(request);
+  if (legacy) return legacy;
+
   const pathname = request.nextUrl.pathname;
   const spacedHub = redirectSpacedShopHub(pathname);
   if (spacedHub) {
@@ -142,6 +168,9 @@ export async function proxy(request) {
   if (shopRedirect) {
     return applySeoHeaders(request, shopRedirect);
   }
+
+  const missing = await missingDocumentResponse(pathname, request.method);
+  if (missing) return missing;
 
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   if (!refreshToken) {
