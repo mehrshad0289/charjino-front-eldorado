@@ -19,7 +19,7 @@ function ClockIcon() {
   );
 }
 
-export default function BlogArticleCard({ article, light = false, compact = false }) {
+export default function BlogArticleCard({ article, light = false, compact = false, loading }) {
   if (!article?.href) return null;
   return (
     <li className={`w-full list-none ${compact ? "h-full min-h-0 self-stretch overflow-hidden" : "self-start"}`}>
@@ -30,6 +30,7 @@ export default function BlogArticleCard({ article, light = false, compact = fals
               alt={article.title}
               className="absolute inset-0 block size-full max-w-full object-cover"
               src={article.image}
+              loading={loading}
             />
           ) : (
             <div className="absolute inset-0 bg-[rgb(30,31,40)]" />

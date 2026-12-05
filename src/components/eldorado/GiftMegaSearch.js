@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { FA } from "./data/faCopy";
-import { peekNavMega, prefetchNavMegas } from "./nav-mega-client";
+import { loadNavMega, peekNavMega } from "./nav-mega-client";
 import ShopNoResults from "./ShopNoResults";
 import {
   ALL_MEGA_VERTICALS,
@@ -47,7 +47,7 @@ function loadSearch(url) {
     .catch(() => null);
 }
 
-export function useMegaSearch(categoryKey, query, localGames) {
+export function useMegaSearch(categoryKey, query, localGames, catalogReady = true) {
   const q = String(query || "").trim();
   const physical = categoryKey === "Physical";
   const group = VERTICAL_GROUP[categoryKey] || "";
@@ -58,13 +58,22 @@ export function useMegaSearch(categoryKey, query, localGames) {
   );
   const [remote, setRemote] = useState({ q: "", scoped: [], global: [] });
   const [pending, setPending] = useState(false);
+  const [othersReady, setOthersReady] = useState(false);
 
   useEffect(() => {
-    prefetchNavMegas(ALL_MEGA_VERTICALS.filter((key) => key !== categoryKey));
+    let cancelled = false;
+    setOthersReady(false);
+    const keys = ALL_MEGA_VERTICALS.filter((key) => key !== categoryKey);
+    Promise.all(keys.map((key) => loadNavMega(key))).finally(() => {
+      if (!cancelled) setOthersReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [categoryKey]);
 
   useEffect(() => {
-    if (physical || q.length < 2) {
+    if (physical || q.length < 1) {
       setRemote({ q, scoped: [], global: [] });
       setPending(false);
       return undefined;
@@ -74,11 +83,11 @@ export function useMegaSearch(categoryKey, query, localGames) {
     const timer = window.setTimeout(() => {
       const encoded = encodeURIComponent(q);
       const scopedUrl = group
-        ? `/api/search?q=${encoded}&per_page=20&mode=products&group=${encodeURIComponent(group)}`
+        ? `/api/search?q=${encoded}&per_page=30&mode=products&group=${encodeURIComponent(group)}`
         : "";
       Promise.all([
         scopedUrl ? loadSearch(scopedUrl) : Promise.resolve(null),
-        loadSearch(`/api/search?q=${encoded}&per_page=12&mode=auto`),
+        loadSearch(`/api/search?q=${encoded}&per_page=30&mode=products`),
       ])
         .then(([scopedPayload, globalPayload]) => {
           if (cancelled) return;
@@ -99,6 +108,9 @@ export function useMegaSearch(categoryKey, query, localGames) {
   }, [q, group, physical]);
 
   if (physical) {
+    if (q && !catalogReady) {
+      return { kind: "pending", rows: [], pending: true, showCategory: false };
+    }
     const rows = q ? filterMegaGames(localGames, q) : Array.isArray(localGames) ? localGames : [];
     return {
       kind: q && rows.length === 0 ? "empty" : q ? "match" : "browse",
@@ -111,7 +123,10 @@ export function useMegaSearch(categoryKey, query, localGames) {
   if (!q) {
     return { kind: "browse", rows: Array.isArray(localGames) ? localGames : [], pending: false, showCategory: false };
   }
-  if (q.length >= 2 && remote.q !== q) {
+  if (!catalogReady) {
+    return { kind: "pending", rows: [], pending: true, showCategory: false };
+  }
+  if (q.length >= 1 && remote.q !== q) {
     if (local.length > 0) {
       return { kind: "match", rows: local, pending: true, showCategory: false };
     }
@@ -133,10 +148,13 @@ export function useMegaSearch(categoryKey, query, localGames) {
     ...fresh.global.filter((row) => !ownLabel || row.category !== ownLabel),
     ...collectOtherMegaHits(q, peekNavMega, VERTICAL_LABELS, categoryKey),
   ]);
+  if (!othersReady) {
+    return { kind: "pending", rows: [], pending: true, showCategory: false };
+  }
   if (other.length > 0) {
     return { kind: "other", rows: other, pending: false, showCategory: true };
   }
-  const waiting = pending || (q.length >= 2 && remote.q !== q);
+  const waiting = pending || (q.length >= 1 && remote.q !== q);
   return { kind: waiting ? "pending" : "empty", rows: [], pending: waiting, showCategory: false };
 }
 
@@ -169,6 +187,20 @@ export function GiftNotSoldBanner() {
 
 export function GiftMegaEmpty() {
   return <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} />;
+}
+
+export function SearchPending({ tone = "light" }) {
+  const bar = tone === "dark" ? "bg-white/15" : "bg-black/10";
+  return (
+    <div role="status" aria-busy="true" aria-label="در حال جستجو" className="flex flex-col gap-3 py-2">
+      {[0, 1, 2, 3, 4].map((row) => (
+        <div key={row} className="flex items-center gap-3">
+          <div className={`h-8 w-8 shrink-0 animate-pulse rounded-lg ${bar}`} />
+          <div className={`h-4 flex-1 animate-pulse rounded ${bar}`} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function SearchGlyph() {

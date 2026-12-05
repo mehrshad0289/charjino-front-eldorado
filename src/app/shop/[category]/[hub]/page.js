@@ -119,10 +119,11 @@ export default async function ShopHubPage({ params, searchParams }) {
   if (key === "top-ups" && hubKey !== rawHub) redirect(hrefWithSku(topupShopHref(hubKey), query.sku));
   if (isPlayStationPlusPlatform(hubKey)) redirect(hrefWithSku("/playstation-plus", query.sku));
   if (isXboxGamePassPlatform(hubKey)) redirect(hrefWithSku("/xbox-game-pass", query.sku));
+  let topupCatalog = null;
   if (key === "top-ups") {
-    const catalog = await loadTopupShop(hubKey);
-    if (!catalog.gameName) {
-      const catalogHub = await loadProductHub(giftHubPlatform(hubKey) || hubKey);
+    topupCatalog = await loadTopupShop(hubKey);
+    if (!topupCatalog.gameName) {
+      const catalogHub = await loadProductHub(hubKey);
       if (String(catalogHub?.storeCategoryKey || "").toLowerCase() === "currency") {
         redirect(`/shop/currency/${encodeURIComponent(hubKey)}`);
       }
@@ -146,7 +147,7 @@ export default async function ShopHubPage({ params, searchParams }) {
 
   const [store, catalogHub] = await Promise.all([
     loadStoreCategoryMeta(key),
-    loadProductHub(giftHubPlatform(hubKey) || hubKey),
+    loadProductHub(key === "top-ups" ? hubKey : giftHubPlatform(hubKey) || hubKey),
   ]);
   if (!store) notFound();
   if (key === "top-ups" && String(catalogHub?.storeCategoryKey || "").toLowerCase() === "currency") {
@@ -206,9 +207,13 @@ export default async function ShopHubPage({ params, searchParams }) {
       tab.tabKey === "top-up" ||
       tab.fulfillmentType === "topup" ||
       tab.catalogGroupSlug === "game-topup";
-    const catalog = isTopup
-      ? await loadTopupShop(sourceId)
-      : await loadGiftCardShop(sourceId, { giftDelivery: tab.deliveryMode || "standard" });
+    const catalog = {
+      ...(isTopup
+        ? topupCatalog && (sourceId === hubKey || sourceId === topupCatalog.platform)
+          ? topupCatalog
+          : await loadTopupShop(sourceId)
+        : await loadGiftCardShop(sourceId, { giftDelivery: tab.deliveryMode || "standard" })),
+    };
     if (!catalog.gameName || !catalog.amounts?.length) notFound();
     const pageHref = `/shop/${key}/${encodeURIComponent(hubKey)}`;
     const href = String(tab.href || "").startsWith("/shop/") ? tab.href : pageHref;
@@ -287,7 +292,7 @@ export default async function ShopHubPage({ params, searchParams }) {
     );
   }
   if (key === "top-ups") {
-    const catalog = await loadTopupShop(hubKey);
+    const catalog = { ...topupCatalog };
     if (!catalog.gameName || !catalog.amounts?.length) notFound();
     const href = `/shop/top-ups/${encodeURIComponent(hubKey)}`;
     const tabs = topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey);

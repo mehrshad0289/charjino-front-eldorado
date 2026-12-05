@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FA, SHOP_ACCOUNTS_HREF, SHOP_ITEMS_HREF } from "./data/faCopy";
-import { GiftMegaEmpty, GiftNotSoldBanner, MegaSearchField, useMegaSearch } from "./GiftMegaSearch";
+import { GiftMegaEmpty, GiftNotSoldBanner, MegaSearchField, SearchPending, useMegaSearch } from "./GiftMegaSearch";
 import { loadNavMega, peekNavMega } from "./nav-mega-client";
 
 const PROMO_ICONS = [
@@ -109,6 +109,7 @@ export default function MegaMenu({ onClose, categoryKey, fallbackHref = SHOP_ACC
   const [popular, setPopular] = useState(() => (Array.isArray(cached?.popular) ? cached.popular : []));
   const [allGames, setAllGames] = useState(() => (Array.isArray(cached?.all) ? cached.all : []));
   const [showPromo, setShowPromo] = useState(() => Boolean(cached?.promo) || categoryKey === "Items");
+  const [catalogReady, setCatalogReady] = useState(() => Array.isArray(cached?.all));
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -129,10 +130,10 @@ export default function MegaMenu({ onClose, categoryKey, fallbackHref = SHOP_ACC
       if (cancelled) return;
       if (data) {
         applyMegaData(data, setters);
-        return;
+      } else if (!peekNavMega(categoryKey)) {
+        applyMegaData({ popular: [], all: [], promo: categoryKey === "Items" }, setters);
       }
-      if (peekNavMega(categoryKey)) return;
-      applyMegaData({ popular: [], all: [], promo: categoryKey === "Items" }, setters);
+      setCatalogReady(true);
     });
     return () => {
       cancelled = true;
@@ -140,7 +141,7 @@ export default function MegaMenu({ onClose, categoryKey, fallbackHref = SHOP_ACC
   }, [categoryKey]);
 
   const source = allGames.length > 0 ? allGames : [];
-  const search = useMegaSearch(categoryKey, query, source);
+  const search = useMegaSearch(categoryKey, query, source, catalogReady);
   const physical = categoryKey === "Physical";
   const all = search.rows;
   const popularRows = physical ? popular : query.trim() ? [] : popular.slice(0, 12);
@@ -173,6 +174,7 @@ export default function MegaMenu({ onClose, categoryKey, fallbackHref = SHOP_ACC
                 />
                 <div>
                   {categoryKey === "Gift cards" && search.kind === "other" ? <GiftNotSoldBanner /> : null}
+                  {search.kind === "pending" ? <SearchPending /> : null}
                   {search.kind === "empty" ? <GiftMegaEmpty /> : null}
                   {search.kind === "pending"
                     ? null

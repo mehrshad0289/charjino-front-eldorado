@@ -53,11 +53,11 @@ export default async function SearchPage({ searchParams }) {
   const q = searchQuery((await searchParams)?.q);
   let items = [];
   let failed = false;
-  if (q.length >= 2) {
+  if (q.length >= 1) {
     const hubPromise = loadGlobalSearchHubHits(q, MEGA_LABELS);
     try {
       const [data, hubHits] = await Promise.all([
-        serverFetch(apiPaths.smartSearch({ q, mode: "auto", perPage: 24 })),
+        serverFetch(apiPaths.smartSearch({ q, mode: "products", perPage: 30 })),
         hubPromise,
       ]);
       const apiHits = mapSmartSearchItems(rewriteGiftSearchItems(data?.items), SEARCH_LABELS, q);
@@ -95,11 +95,8 @@ export default async function SearchPage({ searchParams }) {
               {...hotjarSuppress}
             />
           </form>
-          {q.length > 0 && q.length < 2 ? (
-            <p className="text-sm text-graytext">برای جستجو حداقل دو حرف بنویسید.</p>
-          ) : null}
           {failed ? <p className="text-sm text-graytext">اتصال به سرور برقرار نشد.</p> : null}
-          {q.length >= 2 && !failed && items.length === 0 ? (
+          {q.length >= 1 && !failed && items.length === 0 ? (
             <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} />
           ) : null}
           {items.length > 0 ? (

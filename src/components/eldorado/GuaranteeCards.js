@@ -2,6 +2,8 @@ function Card({
   bg,
   imageSrc,
   imageAlt,
+  imageWidth,
+  imageHeight,
   title,
   text,
   buttonText,
@@ -17,6 +19,8 @@ function Card({
         <img
           src={imageSrc}
           alt={imageAlt}
+          width={imageWidth}
+          height={imageHeight}
           loading="lazy"
           className={`h-28 w-auto shrink-0 md:h-[154px] ${imgClass || ""}`}
         />
@@ -47,8 +51,10 @@ export default function GuaranteeCards() {
               bg="var(--color-guarantee)"
               imageSrc="/home/trade-shield.svg"
               imageAlt="تضمین معامله"
+              imageWidth={125}
+              imageHeight={154}
               title="ضمانت بازگشت وجه"
-              text="با اطمینان خرید کنید؛ اگر سفارش مطابق شرایط معامله تحویل داده نشود، شارژینو از حقوق شما محافظت می‌کند و امکان بازگشت وجه را فراهم می‌سازد."
+              text="با اطمینان خرید کنید. اگر سفارش مطابق شرایط معامله تحویل داده نشود، شارژینو از حقوق شما محافظت می‌کند. امکان بازگشت وجه را فراهم می‌سازد."
               buttonText="جزئیات بیشتر"
               href="/terms-of-service"
             />
@@ -58,9 +64,10 @@ export default function GuaranteeCards() {
               bg="var(--color-support)"
               imageSrc="/home/chat-support.svg"
               imageAlt="پشتیبانی انسانی، همیشه در کنار شما"
+              imageWidth={125}
+              imageHeight={144}
               title="پشتیبانی شبانه‌روزی"
-              text="
-در هر مرحله از خرید به راهنمایی نیاز داشتید، تیم پشتیبانی شارژینو آماده پاسخ‌گویی و پیگیری درخواست‌های شما در تمام ساعات شبانه‌روز است."
+              text="در هر مرحله از خرید به راهنمایی نیاز داشتید، تیم پشتیبانی شارژینو آماده پاسخ‌گویی است. درخواست‌های شما را در تمام ساعات شبانه‌روز پیگیری می‌کند."
               buttonText="ارتباط با پشتیبانی"
               href="/contact-us"
               imgClass="md:h-36"

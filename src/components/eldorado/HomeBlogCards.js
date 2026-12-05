@@ -33,7 +33,7 @@ export default function HomeBlogCards({ articles }) {
           <div className="home-blog-scroller max-h-[calc(2*130px+0.75rem)] overflow-x-hidden overflow-y-auto overscroll-y-contain sm:max-h-[calc(2*160px+0.75rem)] md:max-h-[calc(3*160px+1.5rem)]">
             <ul className="grid grid-cols-1 auto-rows-[130px] gap-3 sm:auto-rows-[160px] md:grid-cols-2">
               {cards.map((article) => (
-                <BlogArticleCard article={article} compact key={article.href} light />
+                <BlogArticleCard article={article} compact key={article.href} light loading="lazy" />
               ))}
             </ul>
           </div>

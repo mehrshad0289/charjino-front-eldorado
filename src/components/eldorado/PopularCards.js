@@ -20,6 +20,7 @@ function OfferCard({ c, i }) {
           alt={c.item}
           draggable={false}
           loading={i < 2 ? "eager" : "lazy"}
+          fetchPriority={i === 0 ? "high" : "low"}
           className="pointer-events-none absolute start-0 top-0 size-full object-cover object-top"
         />
       ) : null}

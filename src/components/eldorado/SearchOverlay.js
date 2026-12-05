@@ -12,6 +12,7 @@ import {
 } from "../../lib/mega-gift-search";
 import { loadNavMega, peekNavMega } from "./nav-mega-client";
 import ShopNoResults from "./ShopNoResults";
+import { SearchPending } from "./GiftMegaSearch";
 import { hotjarSuppress } from "@/lib/hotjar";
 
 function SearchGlyph({ stroke }) {
@@ -128,7 +129,8 @@ export default function SearchOverlay({ onClose }) {
   }, []);
 
   const q = query.trim();
-  const searching = q.length >= 2;
+  const searching = q.length >= 1;
+  const hubsReady = hubTick > 0;
   const localHits = useMemo(() => {
     if (!searching) return [];
     return collectGlobalMegaHits(q, peekNavMega, MEGA_LABELS);
@@ -144,7 +146,7 @@ export default function SearchOverlay({ onClose }) {
     let cancelled = false;
     setApiPending(true);
     const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(q)}&mode=auto&per_page=24`)
+      fetch(`/api/search?q=${encodeURIComponent(q)}&mode=products&per_page=30`)
         .then((res) => res.json())
         .then((payload) => {
           if (cancelled) return;
@@ -174,15 +176,15 @@ export default function SearchOverlay({ onClose }) {
   }, [searching, localHits, apiHits, apiFor, q]);
 
   const list = searching ? merged : idleItems;
-  const showEmpty = searching && merged.length === 0 && apiFor === q && !apiPending;
-
+  const waitingForApi = searching && (apiPending || apiFor !== q);
+  const showPending = searching && merged.length === 0 && (!hubsReady || waitingForApi);
+  const showEmpty = searching && hubsReady && merged.length === 0 && !showPending;
   function goToSearch(event, value = q) {
     event.preventDefault();
     const next = String(value || "").trim();
-    if (next.length < 2) return;
-    const href = `/search?q=${encodeURIComponent(next)}`;
+    if (next.length < 1) return;
     onClose();
-    window.location.assign(href);
+    window.location.assign(`/search?q=${encodeURIComponent(next)}`);
   }
 
   return (
@@ -217,6 +219,7 @@ export default function SearchOverlay({ onClose }) {
         <div className="mb-1 mt-6">
           {searching ? null : <OverlayLabel />}
           {showEmpty ? <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} compact /> : null}
+          {showPending ? <SearchPending /> : null}
         </div>
 
         <ul>
@@ -250,6 +253,7 @@ export default function SearchOverlay({ onClose }) {
           <div className="mb-4 mt-2 max-h-[440px] overflow-auto px-6">
             {searching ? null : <OverlayLabel />}
             {showEmpty ? <ShopNoResults title={FA.nothingFound} text={FA.nothingFoundHint} compact tone="dark" /> : null}
+            {showPending ? <SearchPending tone="dark" /> : null}
             <div className="flex flex-col gap-2">
               <ResultRows items={list} desktop onSelect={onClose} />
             </div>

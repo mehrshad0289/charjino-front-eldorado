@@ -81,7 +81,7 @@ export default function RobloxCurrencies({ big, items }) {
                   {c.icon ? (
                     <img
                       src={c.icon}
-                      alt=""
+                      alt={c.name}
                       width="40"
                       height="40"
                       loading="lazy"

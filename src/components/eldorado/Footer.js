@@ -84,7 +84,7 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   className="opacity-100 hover:opacity-80"
                 >
-                  <img src={s.src} alt="" width={24} height={24} className="block size-6" />
+                  <img src={s.src} alt="" width={24} height={24} loading="lazy" className="block size-6" />
                 </a>
               ))}
             </div>

@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { CATEGORY_NAV, FA } from "./data/faCopy";
-import { MegaSearchField } from "./GiftMegaSearch";
-import { filterMegaGames } from "../../lib/mega-gift-search";
+import { MegaSearchField, SearchPending, useMegaSearch } from "./GiftMegaSearch";
 import PopularGames from "./PopularGames";
 import ShopNoResults from "./ShopNoResults";
 
@@ -17,10 +16,15 @@ const NAV_TO_SHOP = {
   Currency: "currency",
 };
 
+const SHOP_TO_NAV = Object.fromEntries(Object.entries(NAV_TO_SHOP).map(([nav, shop]) => [shop, nav]));
+
 export default function ShopGamesToolbar({ items, categoryKey = "" }) {
   const games = Array.isArray(items) ? items : [];
   const [query, setQuery] = useState("");
-  const shown = useMemo(() => filterMegaGames(games, query), [games, query]);
+  const vertical = SHOP_TO_NAV[categoryKey] || "";
+  const search = useMegaSearch(vertical, query, games, true);
+  const searching = query.trim().length > 0;
+  const shown = searching ? search.rows : games;
   const categories = CATEGORY_NAV.filter((item) => NAV_TO_SHOP[item.key]);
 
   return (
@@ -48,7 +52,11 @@ export default function ShopGamesToolbar({ items, categoryKey = "" }) {
           })}
         </div>
       </div>
-      {shown.length ? (
+      {searching && search.pending && shown.length === 0 ? (
+        <div className="mx-auto max-w-[1208px] px-4 md:px-6">
+          <SearchPending />
+        </div>
+      ) : shown.length ? (
         <PopularGames items={shown} title={null} />
       ) : (
         <div className="mx-auto max-w-[1208px] px-4 md:px-6">

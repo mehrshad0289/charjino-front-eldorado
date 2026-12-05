@@ -1,4 +1,5 @@
 import { shopTopupHref } from "./format-toman";
+import { shortHubGameName } from "./catalog-region";
 
 const PREFIXES = [
   ["mobile_legends_adventure", "mobile-legends-adventure"],
@@ -11,6 +12,7 @@ const PREFIXES = [
   ["blood_strike", "blood-strike"],
   ["delta_force", "delta-force"],
   ["pubg_mobile", "pubg-mobile"],
+  ["wild_rift", "wild-rift"],
   ["garena_free_fire", "free-fire"],
   ["call_of_duty_mobile", "cod-mobile"],
   ["codm_activision", "cod-mobile"],
@@ -54,39 +56,47 @@ const STRIP_TOKENS = new Set([
   "europe",
   "asia",
   "sea",
-  "ru",
-  "ph",
-  "id",
-  "us",
-  "eu",
-  "br",
-  "th",
-  "vn",
-  "tw",
-  "my",
-  "sg",
-  "kh",
-  "in",
-  "sa",
-  "ca",
-  "kz",
-  "tr",
+]);
+
+const REGION_TOKENS = new Set([
+  "ae",
+  "ar",
+  "au",
   "bd",
-  "uk",
-  "kr",
-  "jp",
+  "bh",
+  "br",
+  "by",
+  "ca",
+  "ch",
   "cn",
+  "dk",
+  "eu",
+  "gb",
   "hk",
+  "id",
+  "in",
+  "jp",
+  "kh",
+  "kr",
+  "kw",
+  "kz",
   "mo",
-  "russia",
-  "brazil",
-  "turkey",
-  "indonesia",
-  "malaysia",
-  "philippines",
-  "singapore",
-  "thailand",
-  "vietnam",
+  "my",
+  "no",
+  "nz",
+  "ph",
+  "pl",
+  "ru",
+  "sa",
+  "se",
+  "sg",
+  "th",
+  "tr",
+  "tw",
+  "ua",
+  "uk",
+  "us",
+  "vn",
 ]);
 
 const ACRONYMS = {
@@ -146,7 +156,12 @@ export function topupHubKey(...candidates) {
     const prefixed = prefixedHub(token);
     if (prefixed) return prefixed;
     const parts = token.split("_").filter(Boolean);
-    while (parts.length && STRIP_TOKENS.has(parts[parts.length - 1])) parts.pop();
+    while (
+      parts.length &&
+      (STRIP_TOKENS.has(parts[parts.length - 1]) || REGION_TOKENS.has(parts[parts.length - 1]))
+    ) {
+      parts.pop();
+    }
     const hub = parts.join("-");
     if (isTopupHubKey(hub) && !STRIP_TOKENS.has(hub.replace(/-/g, "_"))) return hub;
   }
@@ -159,6 +174,8 @@ export function canonicalTopupHrefKey(value) {
   const prefixed = prefixedHub(normalizeToken(raw));
   if (prefixed) return prefixed;
   if (raw.includes("_") || /-(auto|manual|fast|reserve)$/.test(raw)) return topupHubKey(raw) || raw;
+  const mapped = topupHubKey(raw);
+  if (mapped && mapped !== raw) return mapped;
   return raw;
 }
 
@@ -169,13 +186,21 @@ export function humanizeTopupHub(value) {
   return parts
     .map((part, index) => {
       if (ACRONYMS[part]) return ACRONYMS[part];
+      if (part.length === 2 && index === parts.length - 1 && REGION_TOKENS.has(part)) return "";
       if (index > 0 && SMALL_WORDS.has(part)) return part;
       return part.charAt(0).toUpperCase() + part.slice(1);
     })
+    .filter(Boolean)
     .join(" ");
 }
 
-export function cleanTopupGameTitle(value) {
+export function hubRegionCode(value) {
+  const match = asString(value).toLowerCase().match(/-([a-z]{2})$/);
+  if (!match || !REGION_TOKENS.has(match[1])) return "";
+  return match[1].toUpperCase();
+}
+
+export function cleanTopupGameTitle(value, hubKey = "") {
   let title = asString(value);
   if (!title) return "";
   title = title.replace(FULFILL_TAIL, "");
@@ -183,6 +208,10 @@ export function cleanTopupGameTitle(value) {
   title = title.replace(/\b(auto|manual)\b/gi, "");
   title = title.replace(PROVIDER_HEAD, "");
   title = title.replace(PROVIDER_TAIL, "");
+  const hubRegion = hubRegionCode(hubKey);
+  if (hubRegion && new RegExp(`\\(\\s*${hubRegion}\\s*\\)\\s*$`, "i").test(title)) {
+    return title.replace(/\s+/g, " ").trim();
+  }
   title = title.replace(REGION_TAIL, "");
   title = title.replace(REGION_WORD, "");
   title = title.replace(/\s*·\s*.*$/g, "");
@@ -226,19 +255,16 @@ export function topupHubKeyFromProduct(product) {
 
 export function pickTopupDisplayName({ hubKey, hubTitle, nameEn, faTitle }) {
   const key = canonicalTopupHrefKey(hubKey) || asString(hubKey);
-  const cleanedEn = cleanTopupGameTitle(nameEn);
-  const titled = asString(hubTitle);
-  const cleanedFa = cleanTopupGameTitle(faTitle);
-  const human = humanizeTopupHub(key);
-  if (cleanedEn && !isSkuLikeTopupTitle(cleanedEn) && !hasPersian(cleanedEn) && !looksLikeHubSlug(cleanedEn, key)) {
-    return cleanedEn;
-  }
+  const cleanedFa = cleanTopupGameTitle(faTitle, key);
+  const cleanedEn = cleanTopupGameTitle(nameEn, key);
+  const titled = cleanTopupGameTitle(hubTitle, key);
+  const mapped = shortHubGameName(cleanedFa || cleanedEn || titled, key);
+  if (mapped) return mapped;
   if (cleanedFa && !isSkuLikeTopupTitle(cleanedFa)) return cleanedFa;
-  if (titled && !looksLikeHubSlug(titled, key) && !isSkuLikeTopupTitle(titled)) {
-    return titled;
-  }
-  if (human) return human;
-  return titled || key;
+  if (titled && hasPersian(titled) && !isSkuLikeTopupTitle(titled)) return titled;
+  if (cleanedEn && !isSkuLikeTopupTitle(cleanedEn) && !looksLikeHubSlug(cleanedEn, key)) return cleanedEn;
+  if (titled && !looksLikeHubSlug(titled, key) && !isSkuLikeTopupTitle(titled)) return titled;
+  return humanizeTopupHub(key);
 }
 
 export function joinTopupSearchText(...parts) {

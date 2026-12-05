@@ -7,6 +7,7 @@ import { toFaDigits } from "./fa-digits";
 import { productHref } from "./format-toman";
 import { formatTomanInWords } from "./price";
 import {
+  giftCardPathKey,
   giftShopGroupKey,
   isGiftShopProduct,
   loadHubByMarketGame,
@@ -14,8 +15,15 @@ import {
   storefrontProductHref,
   tabForStoreCategory,
 } from "./gift-card-shop";
-import { preferFaTitle } from "./catalog-region";
-import { humanizeTopupHub, joinTopupSearchText, pickTopupDisplayName, topupShopHref } from "./topup-hub";
+import { preferFaTitle, searchHubTitle } from "./catalog-region";
+import {
+  canonicalTopupHrefKey,
+  hubRegionCode,
+  humanizeTopupHub,
+  joinTopupSearchText,
+  pickTopupDisplayName,
+  topupShopHref,
+} from "./topup-hub";
 import { looksLikeNumericRange, numericExtent } from "./numeric-facet";
 import { listingShopHref } from "./listing";
 import { shopHubSlug } from "./shop-hub-slug";
@@ -99,6 +107,38 @@ function compactHubLabel(value) {
     .replace(/[\s\u200c\-_·]+/g, "");
 }
 
+function shopGameDedupeKey(card) {
+  const base = compactHubLabel(card.gameTitle) || compactHubLabel(card.gameTitleFa) || compactHubLabel(card.name);
+  if (!base) return "";
+  const region = hubRegionCode(card.key);
+  return region ? `${base}:${region}` : base;
+}
+
+function collapseRegionalTopupCards(cards) {
+  const winners = new Map();
+  for (const card of cards) {
+    const raw = asString(card.key).toLowerCase();
+    const parent = canonicalTopupHrefKey(raw) || raw;
+    if (!parent) continue;
+    const collapsed = {
+      ...card,
+      key: parent,
+      href: topupShopHref(parent) || card.href,
+    };
+    const current = winners.get(parent);
+    if (!current) {
+      winners.set(parent, collapsed);
+      continue;
+    }
+    if (raw === parent) {
+      winners.set(parent, { ...collapsed, img: collapsed.img || current.img });
+    } else if (!current.img && collapsed.img) {
+      current.img = collapsed.img;
+    }
+  }
+  return [...winners.values()];
+}
+
 function preferShopGameCard(current, next) {
   const currentTitle = asString(current.gameTitle) || asString(current.name);
   const nextTitle = asString(next.gameTitle) || asString(next.name);
@@ -115,8 +155,7 @@ export function dedupeShopGameCards(cards) {
   const rows = Array.isArray(cards) ? cards : [];
   const winners = new Map();
   for (const card of rows) {
-    const key =
-      compactHubLabel(card.gameTitle) || compactHubLabel(card.gameTitleFa) || compactHubLabel(card.name);
+    const key = shopGameDedupeKey(card);
     if (!key) continue;
     const previous = winners.get(key);
     winners.set(key, previous ? preferShopGameCard(previous, card) : card);
@@ -124,8 +163,7 @@ export function dedupeShopGameCards(cards) {
   const emitted = new Set();
   const out = [];
   for (const card of rows) {
-    const key =
-      compactHubLabel(card.gameTitle) || compactHubLabel(card.gameTitleFa) || compactHubLabel(card.name);
+    const key = shopGameDedupeKey(card);
     if (!key) {
       out.push(card);
       continue;
@@ -137,34 +175,17 @@ export function dedupeShopGameCards(cards) {
   return out;
 }
 
-function parentGameGroupKey(card) {
-  const id = asString(card.gameKey) || asString(card.gameId);
-  if (id) return `id:${id}`;
-  return `name:${compactHubLabel(card.gameTitleFa) || compactHubLabel(card.gameTitle) || compactHubLabel(card.key)}`;
-}
-
 function labelTopupHubCards(cards) {
-  const counts = new Map();
-  for (const card of cards) {
-    const group = parentGameGroupKey(card);
-    counts.set(group, (counts.get(group) || 0) + 1);
-  }
   return cards.map((card) => {
     const gameFa = asString(card.gameTitleFa);
     const gameEn = asString(card.gameTitle);
-    const game = gameFa || gameEn;
     const tag = asString(card.tag);
-    const siblings = counts.get(parentGameGroupKey(card)) || 1;
-    const name = game
-      ? siblings > 1 && tag && compactHubLabel(tag) !== compactHubLabel(game)
-        ? `${game} · ${tag}`
-        : game
-      : pickTopupDisplayName({
-          hubKey: card.key,
-          hubTitle: card.hubTitle || card.name,
-          nameEn: gameEn,
-          faTitle: gameFa,
-        });
+    const name = pickTopupDisplayName({
+      hubKey: card.key,
+      hubTitle: card.hubTitle || card.name,
+      nameEn: gameEn,
+      faTitle: gameFa,
+    });
     return {
       ...card,
       name,
@@ -210,12 +231,22 @@ export function hubCardsFromCategory(category) {
       lastmod: row.updatedAt || row.updated_at || item.updatedAt || item.updated_at || "",
     });
   }
-  if (categoryKey === "top-ups") return labelTopupHubCards(cards);
+  if (categoryKey === "top-ups") return labelTopupHubCards(collapseRegionalTopupCards(cards));
   return dedupeShopGameCards(
-    cards.map((card) => ({
-      ...card,
-      name: card.gameTitleFa || card.gameTitle || card.name,
-    })),
+    cards.map((card) => {
+      const region = hubRegionCode(card.key);
+      const base = card.gameTitleFa || card.gameTitle || card.name;
+      const name =
+        categoryKey === "gift-cards"
+          ? searchHubTitle({
+              title: card.gameTitleFa || card.name,
+              titleEn: card.gameTitle || card.hubTitle,
+              hubKey: card.key,
+              region,
+            }) || base
+          : base;
+      return { ...card, name };
+    }),
   );
 }
 
@@ -292,13 +323,25 @@ export async function loadCatalogGroupCards(slug, { gift = false } = {}) {
       const title = preferFaTitle(rec) || asString(rec.title);
       if (!handle || !title) continue;
       const href = storefrontProductHref(rec) || productHref(handle);
-      const groupKey = gift || isGiftShopProduct(rec) ? giftShopGroupKey(rec) || href : href;
+      const region = asString(rec.region) || hubRegionCode(giftCardPathKey(rec));
+      const pathKey = giftCardPathKey(rec);
+      const groupKey =
+        gift || isGiftShopProduct(rec) ? `${giftShopGroupKey(rec) || href}:${region || pathKey || href}` : href;
       if (!href || seen.has(groupKey) || seen.has(href)) continue;
       seen.add(groupKey);
       seen.add(href);
+      const name =
+        gift || isGiftShopProduct(rec)
+          ? searchHubTitle({
+              title,
+              titleEn: asString(rec.titleEn) || asString(rec.nameEn),
+              hubKey: pathKey || giftShopGroupKey(rec),
+              region,
+            }) || title
+          : title;
       items.push({
         key: href,
-        name: title,
+        name,
         tag: asString(rec.categoryName),
         img: asString(rec.thumbnail) || asString(rec.imageUrl),
         href,

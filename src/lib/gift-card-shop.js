@@ -1,10 +1,11 @@
+import { cache } from "react";
 import { serverFetch, ApiError } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import { catalogNeedsIdAck } from "./catalog-checkout";
 import { discountLabel, formatTomanPrice, productHref, shopTopupHref } from "./format-toman";
 import { preferFaTitle } from "./catalog-region";
 import { consoleShopKey } from "./console-games";
-import { canonicalTopupHrefKey, joinTopupSearchText, pickTopupDisplayName, topupHubKey, topupHubKeyFromProduct, topupShopHref } from "./topup-hub";
+import { canonicalTopupHrefKey, hubRegionCode, joinTopupSearchText, pickTopupDisplayName, topupHubKey, topupHubKeyFromProduct, topupShopHref } from "./topup-hub";
 import { SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF, SHOP_TOPUPS_HREF } from "../components/eldorado/data/faCopy";
 import { hrefWithSku } from "./sku-query";
 
@@ -140,7 +141,7 @@ export function isTopupProduct(product) {
 }
 
 export function shopTopupHrefFromProduct(product) {
-  const hub = topupHubKeyFromProduct(product);
+  const hub = canonicalTopupHrefKey(topupHubKeyFromProduct(product));
   return hub ? shopTopupHref(hub) : "";
 }
 
@@ -343,7 +344,12 @@ function storefrontSearchHref(row) {
   const rec = asRecord(row);
   const type = asString(rec.result_type) || "product";
   const current = asString(rec.href);
-  if (type === "product") return storefrontProductHref(rec) || current;
+  if (type === "product") {
+    if (current.startsWith("/gift-card/") || current.startsWith("/shop/") || current.startsWith("/catalog/")) {
+      return current;
+    }
+    return storefrontProductHref(rec) || current;
+  }
   if (type === "tag") return landingHref(current);
   return storefrontEntityHref(rec) || landingHref(current);
 }
@@ -609,7 +615,7 @@ function skuHasLoginFields(fields) {
 function packDedupeKey(row) {
   if (row.loginPack) return `login:${row.skuId || row.key}`;
   const n = row.sort;
-  const device = asString(row.region).toLowerCase();
+  const device = asString(row.region).toLowerCase() || asString(row.handle).toLowerCase();
   if (Number.isFinite(n) && n !== Number.MAX_SAFE_INTEGER) {
     return `${n}:${normalizeTopupUnit(row.sub || row.name)}:${device}`;
   }
@@ -1065,7 +1071,13 @@ function belongsToTopupShop(product, id) {
   }
   const platform = canonicalTopupHrefKey(rec.platform) || normalizeGiftPlatform(rec.platform);
   const hub = canonicalTopupHrefKey(topupHubKeyFromProduct(rec));
-  return hub === want || platform === want || handle === want;
+  if (hub === want || platform === want || handle === want) return true;
+  const regionalChild = (value) => {
+    const raw = asString(value).toLowerCase();
+    if (!raw.startsWith(`${want}-`)) return false;
+    return Boolean(hubRegionCode(raw));
+  };
+  return regionalChild(hub) || regionalChild(platform) || regionalChild(handle);
 }
 
 async function fetchTopupProductsByPlatform(platform) {
@@ -1074,7 +1086,9 @@ async function fetchTopupProductsByPlatform(platform) {
     const family = id === "telegram-premium" ? "telegram-premium" : "telegram-stars";
     return fetchGiftProductPages({ q: family });
   }
-  return fetchGiftProductPages({ category: "game-topup", platform });
+  const exact = await fetchGiftProductPages({ category: "game-topup", platform: id });
+  if (exact.length > 0) return exact;
+  return fetchGiftProductPages({ category: "game-topup", q: id.replace(/-/g, " ") });
 }
 
 function pickTopupShop(details) {
@@ -1094,6 +1108,55 @@ function pickTopupShop(details) {
     if (!fallback) fallback = shop;
   }
   return fallback;
+}
+
+function listSkuHasInputFields(sku) {
+  return Array.isArray(asRecord(sku).inputFields) && asRecord(sku).inputFields.length > 0;
+}
+
+function productHasPricedSkuWithoutListFields(product) {
+  const skus = Array.isArray(asRecord(product).skus) ? product.skus : [];
+  for (const raw of skus) {
+    const sku = asRecord(raw);
+    const price = Number(sku.price);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    if (!listSkuHasInputFields(sku)) return true;
+  }
+  return false;
+}
+
+function topupShopDetailProducts(products) {
+  const chosen = [];
+  const seen = new Set();
+  const add = (item) => {
+    const rec = asRecord(item);
+    const handle = asString(rec.handle);
+    if (!handle || seen.has(handle) || chosen.length >= 24) return;
+    seen.add(handle);
+    chosen.push(rec);
+  };
+  add(products[0]);
+  for (const item of products) {
+    if (asString(asRecord(item).code).startsWith("local-topup-")) add(item);
+  }
+  return chosen;
+}
+
+function applyTopupDetailFallbacks(products, loaded) {
+  const buyerFieldsByHandle = { ...asRecord(loaded.buyerFieldsByHandle) };
+  const ackModeByHandle = { ...asRecord(loaded.ackModeByHandle) };
+  const firstHandle = asString(asRecord(products[0]).handle);
+  const fallbackFields = Array.isArray(buyerFieldsByHandle[firstHandle]) ? buyerFieldsByHandle[firstHandle] : [];
+  const fallbackAck = Boolean(ackModeByHandle[firstHandle]);
+  for (const item of products) {
+    const handle = asString(asRecord(item).handle);
+    if (!handle) continue;
+    if (!Array.isArray(buyerFieldsByHandle[handle]) && productHasPricedSkuWithoutListFields(item)) {
+      buyerFieldsByHandle[handle] = fallbackFields;
+    }
+    if (ackModeByHandle[handle] == null) ackModeByHandle[handle] = fallbackAck;
+  }
+  return { ...loaded, buyerFieldsByHandle, ackModeByHandle };
 }
 
 async function loadCatalogProductDetails(products) {
@@ -1132,8 +1195,7 @@ async function loadTopupDetails(products) {
   return { details, buyerFieldsByHandle, ackModeByHandle, shop: pickTopupShop(details) };
 }
 
-export async function loadTopupShop(platform) {
-  const id = normalizeGiftPlatform(platform);
+const loadTopupShopCached = cache(async function loadTopupShopCached(id) {
   if (!id) return emptyShop(id);
   let products = [];
   try {
@@ -1238,7 +1300,11 @@ export async function loadTopupShop(platform) {
   });
   const popularIndex = uniqueAmounts.length >= 3 ? Math.min(2, uniqueAmounts.length - 1) : 0;
   if (uniqueAmounts[popularIndex]) uniqueAmounts[popularIndex].popular = true;
-  const { details, buyerFieldsByHandle, ackModeByHandle, shop } = await loadTopupDetails(products);
+  const detailProducts = topupShopDetailProducts(products);
+  const loaded = detailProducts.length
+    ? await loadTopupDetails(detailProducts)
+    : { details: [], buyerFieldsByHandle: {}, ackModeByHandle: {}, shop: null };
+  const { details, buyerFieldsByHandle, ackModeByHandle, shop } = applyTopupDetailFallbacks(products, loaded);
   const configuredDevices = Array.isArray(shop?.devices) ? shop.devices.filter((item) => asString(item?.key)) : [];
   const pickerRegions = configuredDevices.length > 0 ? [] : pickerRegionsForTopup(regions);
   for (const row of uniqueAmounts) {
@@ -1263,4 +1329,9 @@ export async function loadTopupShop(platform) {
     seoDescription: asString(heroProduct.seoDescription) || asString(shop?.seoDescription),
     indexable: heroProduct.indexable !== false,
   };
+});
+
+export function loadTopupShop(platform) {
+  const id = canonicalTopupHrefKey(platform) || normalizeGiftPlatform(platform);
+  return loadTopupShopCached(id);
 }

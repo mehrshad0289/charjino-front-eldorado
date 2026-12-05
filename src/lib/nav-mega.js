@@ -2,6 +2,7 @@ import { serverFetch } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import {
   derivedGiftPlatform,
+  giftCardPathKey,
   giftHubPlatform,
   giftShopGroupKey,
   giftShopHrefFromProduct,
@@ -9,11 +10,12 @@ import {
   shopTopupHrefFromProduct,
   storefrontProductHref,
 } from "./gift-card-shop";
-import { preferFaTitle } from "./catalog-region";
+import { preferFaTitle, searchHubTitle } from "./catalog-region";
 import { gameCoverUrl, hubCardsFromCategory, loadStoreCategory } from "./store-engine";
 import {
   canonicalTopupHrefKey,
   cleanTopupGameTitle,
+  hubRegionCode,
   humanizeTopupHub,
   joinTopupSearchText,
   pickTopupDisplayName,
@@ -52,10 +54,6 @@ function asRecord(value) {
 
 function asString(value) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function stripRegion(title) {
-  return asString(title).replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
 const ICON_BY_NAME = new Map();
@@ -111,7 +109,7 @@ const MEGA_TTL_MS = 60_000;
 const megaMemo = new Map();
 
 export async function buildNavMegaCached(verticalKey) {
-  const key = `gift-hubs-v1:${verticalKey}`;
+  const key = `gift-hubs-v2:${verticalKey}`;
   const hit = megaMemo.get(key);
   if (hit && Date.now() - hit.at < MEGA_TTL_MS) return hit.data;
   const data = await buildNavMega(verticalKey);
@@ -130,7 +128,7 @@ function topupCatalogExtras(products) {
   const extras = new Map();
   for (const item of Array.isArray(products) ? products : []) {
     const rec = asRecord(item);
-    const hub = topupHubKeyFromProduct(rec);
+    const hub = canonicalTopupHrefKey(topupHubKeyFromProduct(rec));
     if (!hub) continue;
     const img = asString(rec.thumbnail) || asString(rec.image) || asString(rec.imageUrl);
     const nameEn = cleanTopupGameTitle(asString(rec.titleEn) || asString(rec.title_en) || asString(rec.nameEn));
@@ -152,17 +150,15 @@ function toTopupMegaRow(hubKey, hubTitle, extra = {}) {
   if (!href) return null;
   const gameFa = asString(extra.gameTitleFa) || asString(extra.faTitle);
   const gameEn = asString(extra.gameTitle) || asString(extra.nameEn);
-  const named = asString(hubTitle);
-  const name =
-    named ||
-    pickTopupDisplayName({
-      hubKey: key,
-      hubTitle,
-      nameEn: gameEn,
-      faTitle: gameFa,
-    });
+  const hub = pickTopupDisplayName({
+    hubKey: key,
+    hubTitle: extra.hubTitle || hubTitle,
+    nameEn: gameEn,
+    faTitle: gameFa,
+  });
+  const name = hub;
   const nameEn = joinTopupSearchText(
-    named,
+    name,
     extra.searchText,
     gameEn,
     gameFa,
@@ -312,31 +308,37 @@ function giftMegaPlatformFromHref(href, hubKey) {
 }
 
 async function mapGiftMega() {
+  let products = [];
+  try {
+    products = await fetchGiftMegaProducts();
+  } catch {
+    products = [];
+  }
+  const unique = uniqueCatalogGames(products, "Gift cards");
   let cards = [];
   try {
     cards = hubCardsFromCategory(await loadStoreCategory("gift-cards"));
   } catch {
     cards = [];
   }
-  if (cards.length === 0) return { popular: [], all: [] };
-
-  const rows = [];
-  const seen = new Set();
+  const imgByFamily = new Map();
   for (const card of cards) {
-    const href = asString(card.href);
-    const name = asString(card.name) || asString(card.gameTitleFa) || asString(card.gameTitle);
-    if (!href.startsWith("/") || !name || seen.has(href)) continue;
-    seen.add(href);
-    const platform = giftMegaPlatformFromHref(href, card.key);
-    rows.push({
-      name,
-      nameEn: asString(card.nameEn) || asString(card.gameTitle) || asString(card.hubTitle),
-      img: asString(card.img),
-      href,
-      platform,
-      popular: POPULAR_CATALOG_PLATFORMS.includes(platform),
-    });
+    const family = giftMegaPlatformFromHref(card.href, card.key);
+    const img = asString(card.img);
+    if (family && img && !imgByFamily.has(family)) imgByFamily.set(family, img);
   }
+  const rows = unique
+    .filter((row) => asString(row.href).startsWith("/") && asString(row.name))
+    .map((row) => {
+      const platform = giftMegaPlatformFromHref(row.href, row.platform);
+      return {
+        ...row,
+        platform,
+        img: row.img || imgByFamily.get(platform) || "",
+        popular: Boolean(row.popular) || POPULAR_CATALOG_PLATFORMS.includes(platform),
+      };
+    });
+  if (rows.length === 0) return { popular: [], all: [] };
   rows.sort((a, b) => a.name.localeCompare(b.name, "fa"));
   const flagged = rows.filter((row) => row.popular);
   const popular = (flagged.length > 0 ? flagged : rows).slice(0, 12);
@@ -353,7 +355,7 @@ function uniqueCatalogGames(products, verticalKey) {
     const rec = asRecord(item);
     const handle = asString(rec.handle);
     if (verticalKey === "Top ups") {
-      const hub = topupHubKeyFromProduct(rec);
+      const hub = canonicalTopupHrefKey(topupHubKeyFromProduct(rec));
       if (!hub) continue;
       const current = seen.get(hub);
       const extra = {
@@ -379,20 +381,33 @@ function uniqueCatalogGames(products, verticalKey) {
     const derived = verticalKey === "Gift cards" ? derivedGiftPlatform(rec) : "";
     const group = verticalKey === "Gift cards" ? giftShopGroupKey(rec) : "";
     const platform = verticalKey === "Gift cards" ? derived : asString(rec.platform);
+    const pathKey = verticalKey === "Gift cards" ? giftCardPathKey(rec) : "";
+    const region =
+      asString(rec.region) || (pathKey ? hubRegionCode(pathKey) : "") || "";
+    const href = catalogHref(rec, verticalKey);
     const key = group
-      ? `g:${group}`
+      ? `g:${group}:${region || href || handle}`
       : platform
-        ? `p:${platform}`
-        : `t:${stripRegion(rec.titleEn || title).toLowerCase()}`;
+        ? `p:${platform}:${region || href || handle}`
+        : `t:${href || handle}`;
     const current = seen.get(key);
     const rank =
       (rec.isPopular ? 2 : 0) + (verticalKey === "Gift cards" && isTelegramDirectProduct(rec) ? 1 : 0);
     const lastmod = rec.updatedAt || rec.updated_at || rec.createdAt || rec.created_at || "";
+    const name =
+      verticalKey === "Gift cards"
+        ? searchHubTitle({
+            title,
+            titleEn: asString(rec.titleEn) || asString(rec.nameEn),
+            hubKey: pathKey || group || platform,
+            region,
+          }) || title
+        : title;
     const row = {
-      name: stripRegion(title) || title,
-      nameEn: stripRegion(asString(rec.titleEn) || asString(rec.nameEn)),
+      name,
+      nameEn: joinTopupSearchText(asString(rec.titleEn) || asString(rec.nameEn), group, region, pathKey, handle),
       img: asString(rec.thumbnail) || asString(rec.image),
-      href: catalogHref(rec, verticalKey),
+      href,
       popular: Boolean(rec.isPopular),
       platform,
       rank,

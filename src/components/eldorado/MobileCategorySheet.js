@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FA } from "./data/faCopy";
-import { GiftMegaEmpty, GiftNotSoldBanner, MegaSearchField, useMegaSearch } from "./GiftMegaSearch";
+import { GiftMegaEmpty, GiftNotSoldBanner, MegaSearchField, SearchPending, useMegaSearch } from "./GiftMegaSearch";
 import { ItemsPromo } from "./MegaMenu";
 import { loadNavMega, peekNavMega } from "./nav-mega-client";
 
@@ -79,6 +79,7 @@ export default function MobileCategorySheet({ category, onBack, onClose }) {
   const [popular, setPopular] = useState(() => (Array.isArray(cached?.popular) ? cached.popular : []));
   const [allGames, setAllGames] = useState(() => (Array.isArray(cached?.all) ? cached.all : []));
   const [showPromo, setShowPromo] = useState(() => Boolean(cached?.promo) || categoryKey === "Items");
+  const [catalogReady, setCatalogReady] = useState(() => Array.isArray(cached?.all));
 
   useEffect(() => {
     const onKey = (e) => {
@@ -100,17 +101,17 @@ export default function MobileCategorySheet({ category, onBack, onClose }) {
       if (cancelled) return;
       if (data) {
         applyMegaData(data, setters);
-        return;
+      } else if (!peekNavMega(categoryKey)) {
+        applyMegaData({ popular: [], all: [], promo: categoryKey === "Items" }, setters);
       }
-      if (peekNavMega(categoryKey)) return;
-      applyMegaData({ popular: [], all: [], promo: categoryKey === "Items" }, setters);
+      setCatalogReady(true);
     });
     return () => {
       cancelled = true;
     };
   }, [categoryKey]);
 
-  const search = useMegaSearch(categoryKey, query, allGames);
+  const search = useMegaSearch(categoryKey, query, allGames, catalogReady);
   const filtered = search.rows;
   const showCategory = search.showCategory;
 
@@ -156,6 +157,11 @@ export default function MobileCategorySheet({ category, onBack, onClose }) {
             {categoryKey === "Gift cards" && search.kind === "other" ? (
               <div className="pt-6">
                 <GiftNotSoldBanner />
+              </div>
+            ) : null}
+            {search.kind === "pending" ? (
+              <div className="pt-6">
+                <SearchPending />
               </div>
             ) : null}
             {search.kind === "empty" ? (

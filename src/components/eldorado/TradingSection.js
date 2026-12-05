@@ -8,33 +8,37 @@ export default function TradingSection() {
           </h2>
           <div className="flex flex-col gap-4 text-base text-graytext md:text-xl">
             <p>
-              با خیال راحت خرید کنید؛ شارژینو با نگهداری مبلغ پرداختی تا زمان
-              تأیید سفارش و فراهم کردن امکان پیگیری و ثبت اختلاف، از حقوق
-              خریداران محافظت می‌کند.
+              با خیال راحت خرید کنید. شارژینو با نگهداری مبلغ پرداختی تا زمان
+              تأیید سفارش، از حقوق خریداران محافظت می‌کند. امکان پیگیری و ثبت
+              اختلاف را فراهم می‌کند.
             </p>
 
             <p>
               <strong>ساده، سریع و مطمئن:</strong>
-              محصول موردنظرتان را انتخاب کنید، پرداخت را انجام دهید و پس از
+              محصول موردنظرتان را انتخاب کنید و پرداخت را انجام دهید. پس از
               تحویل و بررسی، سفارش خود را تأیید کنید.
             </p>
 
             <p>
-              در تمام مراحل خرید، شارژینو در کنار شماست تا با اطمینان بیشتری
+              در تمام مراحل خرید، شارژینو در کنار شماست. با اطمینان بیشتری
               خرید کنید و بیشتر از همیشه از دنیای بازی لذت ببرید.
             </p>
           </div>
         </div>
         <img
           src="home/Secure-Shopping-Transparent-Transactions-Sharjino.png"
-          alt=""
+          alt="خرید مطمئن، معامله شفاف"
+          width={1402}
+          height={1122}
           loading="lazy"
           className="h-60 w-full object-contain md:hidden"
         />
         <div className="relative hidden h-[520px] w-[548px] shrink-0 md:block">
           <img
             src="home/Secure-Shopping-Transparent-Transactions-Sharjino.png"
-            alt=""
+            alt="خرید مطمئن، معامله شفاف"
+            width={1402}
+            height={1122}
             loading="lazy"
             className="absolute inset-0 h-full w-full object-contain"
           />

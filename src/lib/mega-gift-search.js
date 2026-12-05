@@ -1,5 +1,12 @@
 import { isGiftShopProduct, isTopupProduct, storefrontProductHref } from "./gift-card-shop";
-import { pickTopupDisplayName, topupHubKeyFromProduct } from "./topup-hub";
+import { searchHubTitle } from "./catalog-region";
+import {
+  canonicalTopupHrefKey,
+  hubRegionCode,
+  pickTopupDisplayName,
+  topupHubKeyFromProduct,
+  topupShopHref,
+} from "./topup-hub";
 import { toEnDigits } from "./fa-digits";
 
 export const MEGA_OTHER_VERTICALS = ["Currency", "Accounts", "Top ups", "Items", "Boosting", "Gift cards", "Games"];
@@ -33,6 +40,7 @@ const SEARCH_ALIAS_GROUPS = [
   ["valorant", "ولورانت", "ولورنت"],
   ["discord", "دیسکورد"],
   ["love and deepspace", "لاو اند دیپ", "لاو اند دیپسپس", "لاو اند دیپ اسپیس"],
+  ["wild rift", "wildrift", "وایلد ریفت", "وایلدریفت"],
 ];
 
 const CLOSED_COMPACTS = new Set();
@@ -66,13 +74,15 @@ function compactText(value) {
 
 function tokenize(value) {
   const seen = new Set();
-  const out = [];
+  const all = [];
+  const long = [];
   for (const part of foldMegaText(value).split(/\s+/).filter(Boolean)) {
-    if (part.length < 2 || seen.has(part)) continue;
+    if (seen.has(part)) continue;
     seen.add(part);
-    out.push(part);
+    all.push(part);
+    if (part.length >= 2) long.push(part);
   }
-  return out;
+  return long.length > 0 ? long : all;
 }
 
 function wordContains(hay, token) {
@@ -81,12 +91,10 @@ function wordContains(hay, token) {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(hay);
 }
 
-function wordPrefix(hay, token, maxExtra = 4) {
-  if (!token || token.length < 3) return false;
+function wordStarts(hay, token) {
+  if (!token) return false;
   const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}[\\p{L}\\p{N}]{1,${maxExtra}}(?![\\p{L}\\p{N}])`, "u").test(
-    hay,
-  );
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}`, "u").test(hay);
 }
 
 function isClosedToken(token) {
@@ -98,7 +106,7 @@ function groupHitsQuery(group, foldedQ, compactQ) {
     const folded = foldMegaText(alias);
     const compact = compactText(alias);
     if (folded === foldedQ || (compact && compact === compactQ)) return true;
-    return Boolean(compactQ && compactQ.length >= 3 && compact && compact.startsWith(compactQ));
+    return Boolean(compactQ && compact && compact.startsWith(compactQ));
   });
 }
 
@@ -140,8 +148,8 @@ function haystackOf(game) {
 
 function tokenInHay(hay, token) {
   if (wordContains(hay, token)) return true;
-  if (isClosedToken(token) || token.length < 3) return false;
-  return wordPrefix(hay, token, 4);
+  if (isClosedToken(token)) return false;
+  return wordStarts(hay, token);
 }
 
 function variantMatches(hay, compactHay, variant) {
@@ -149,8 +157,9 @@ function variantMatches(hay, compactHay, variant) {
   if (!folded) return false;
   const compactV = compactText(folded);
   const tokens = tokenize(folded);
+  if (compactV && compactHay.startsWith(compactV)) return true;
   if (tokens.length > 0 && tokens.every((token) => tokenInHay(hay, token))) return true;
-  if (compactV.length >= 5 && !CLOSED_COMPACTS.has(compactV) && compactHay.includes(compactV)) return true;
+  if (compactV.length >= 3 && !CLOSED_COMPACTS.has(compactV) && compactHay.includes(compactV)) return true;
   return false;
 }
 
@@ -182,6 +191,10 @@ export function filterTopupPacks(packs, query) {
   });
 }
 
+function hasPersian(value) {
+  return /[\u0600-\u06FF]/.test(asString(value));
+}
+
 function megaCardScore(row) {
   const href = asString(row.href);
   if (href.startsWith("/gift-card/") || href.startsWith("/shop/top-ups/")) return 0;
@@ -191,8 +204,9 @@ function megaCardScore(row) {
 
 function rowKey(row) {
   const href = asString(row.href).split("?")[0];
-  if (href) return `h:${href}`;
-  return `n:${compactText(row.name)}|${asString(row.category)}`;
+  const category = asString(row.category);
+  if (href) return `h:${href}|${category}`;
+  return `n:${compactText(row.name)}|${category}`;
 }
 
 export function uniqueMegaGames(rows) {
@@ -221,6 +235,8 @@ export function uniqueMegaGames(rows) {
     }
     if (megaCardScore(next) < megaCardScore(current)) {
       winners.set(key, { ...next, img: next.img || current.img });
+    } else if (megaCardScore(next) === megaCardScore(current) && hasPersian(next.name) && !hasPersian(current.name)) {
+      winners.set(key, { ...current, name: next.name, nameEn: next.nameEn || current.nameEn, img: current.img || next.img });
     } else if (!current.img && next.img) {
       current.img = next.img;
     }
@@ -232,18 +248,22 @@ export function rankMegaHits(rows, query) {
   const compactQ = compactText(query);
   const foldedQ = foldMegaText(query);
   const variantCompacts = new Set(expandQueryVariants(query).map(compactText).filter(Boolean));
+  const short = foldedQ.length > 0 && foldedQ.length <= 2;
   const scored = (Array.isArray(rows) ? rows : []).map((row, index) => {
     const rec = asRecord(row);
     const name = foldMegaText(rec.name);
+    const nameEn = foldMegaText(rec.nameEn);
     const compactN = compactText(rec.name);
     const compactEn = compactText(rec.nameEn);
     let score = 0;
     if (compactQ && (compactN === compactQ || compactEn === compactQ)) score += 120;
     else if (variantCompacts.has(compactN) || variantCompacts.has(compactEn)) score += 110;
-    else if (compactQ && compactN.startsWith(compactQ)) score += 70;
-    if (foldedQ && name.startsWith(foldedQ)) score += 40;
-    if (foldedQ && wordContains(name, foldedQ)) score += 20;
+    else if (compactQ && (compactN.startsWith(compactQ) || compactEn.startsWith(compactQ))) score += 70;
+    if (foldedQ && (name.startsWith(foldedQ) || nameEn.startsWith(foldedQ))) score += 40;
+    else if (foldedQ && (wordStarts(name, foldedQ) || wordStarts(nameEn, foldedQ))) score += 35;
+    if (foldedQ && (wordContains(name, foldedQ) || wordContains(nameEn, foldedQ))) score += 20;
     if (matchesMegaQuery(rec, query)) score += 10;
+    if (short && megaCardScore(rec) === 0) score += 50;
     return { row: rec, score, index };
   });
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
@@ -319,6 +339,17 @@ function categoryLabel(item, labels) {
   return asString(rec.categoryName) || asString(rec.group) || labels.accounts;
 }
 
+function hubKeyFromHref(href) {
+  const path = asString(href);
+  const gift = path.match(/\/gift-card\/([^/?#]+)/);
+  if (gift) return decodeURIComponent(gift[1]);
+  const top = path.match(/\/shop\/top-ups\/([^/?#]+)/);
+  if (top) return decodeURIComponent(top[1]);
+  if (path.includes("playstation-plus")) return "playstation-plus";
+  if (path.includes("xbox-game-pass")) return "xbox-game-pass";
+  return "";
+}
+
 function categoryFromHref(href, labels) {
   if (href.startsWith("/gift-card/") || href.startsWith("/shop/gift-cards") || href.includes("/playstation-plus") || href.includes("/xbox-game-pass")) {
     return labels.giftCards;
@@ -337,41 +368,64 @@ export function mapSmartSearchItems(items, labels, query = "") {
   for (const item of Array.isArray(items) ? items : []) {
     const rec = asRecord(item);
     const type = asString(rec.result_type) || "product";
-    const name = asString(rec.title) || asString(rec.name);
-    const href = asString(rec.href);
-    if (!name || !href) continue;
+    let href = asString(rec.href);
+    const rawName = asString(rec.title) || asString(rec.name);
+    if (!rawName || !href) continue;
     const fromHref = categoryFromHref(href, labels);
     const category =
       type === "category" || type === "group" ? "" : fromHref || categoryLabel(rec, labels);
+    let hubKey = hubKeyFromHref(href) || asString(rec.platform);
+    if (fromHref === labels.topUps) {
+      hubKey = canonicalTopupHrefKey(hubKey) || hubKey;
+      href = topupShopHref(hubKey) || href;
+    }
+    const region = fromHref === labels.giftCards ? asString(rec.region) || hubRegionCode(hubKey) : "";
+    const giftOrTopup = fromHref === labels.giftCards || fromHref === labels.topUps;
+    const name = giftOrTopup
+      ? searchHubTitle({
+          title: rawName,
+          titleEn: asString(rec.title_en) || asString(rec.titleEn) || asString(rec.name_en),
+          hubKey,
+          region,
+        }) || rawName
+      : rawName;
     rows.push({
       name,
-      nameEn: [rec.title_en, rec.titleEn, rec.name_en, rec.name, rec.title].map(asString).filter(Boolean).join(" "),
+      nameEn: [rec.title_en, rec.titleEn, rec.name_en, rec.name, rec.title, hubKey, region].map(asString).filter(Boolean).join(" "),
       img: asString(rec.thumbnail) || asString(rec.image) || asString(rec.icon),
       href,
       category,
     });
   }
-  const unique = uniqueMegaGames(rows);
-  const matched = foldMegaText(query).length >= 2 ? unique.filter((row) => matchesMegaQuery(row, query)) : unique;
-  return rankMegaHits(matched, query);
+  return rankMegaHits(uniqueMegaGames(rows), query);
 }
 
 function searchItemToGame(item, category) {
   const rec = asRecord(item);
-  const href = storefrontProductHref(rec) || asString(rec.href);
-  const topupHref = isTopupProduct(rec) ? href : "";
-  const hub = topupHref ? topupHubKeyFromProduct(rec) : "";
+  const topup = isTopupProduct(rec);
+  const hub = topup
+    ? canonicalTopupHrefKey(topupHubKeyFromProduct(rec))
+    : hubKeyFromHref(storefrontProductHref(rec) || asString(rec.href));
+  const href = topup && hub ? topupShopHref(hub) : storefrontProductHref(rec) || asString(rec.href);
+  const region = topup ? "" : asString(rec.region) || hubRegionCode(hub);
+  const rawName = asString(rec.title) || asString(rec.name);
   const name = hub
-    ? pickTopupDisplayName({
+    ? searchHubTitle({
+        title: rawName,
+        titleEn: asString(rec.titleEn) || asString(rec.title_en) || asString(rec.name_en),
+        hubKey: hub,
+        region,
+      }) ||
+      pickTopupDisplayName({
         hubKey: hub,
         hubTitle: "",
         nameEn: asString(rec.titleEn) || asString(rec.title_en) || asString(rec.name_en),
-        faTitle: asString(rec.title) || asString(rec.name),
+        faTitle: rawName,
       })
-    : asString(rec.title) || asString(rec.name);
+    : rawName;
   return {
     name,
-    nameEn: [rec.title_en, rec.titleEn, rec.name_en, rec.title, rec.name, hub].map(asString).filter(Boolean).join(" "),
+    nameEn: [rec.title_en, rec.titleEn, rec.name_en, rec.title, rec.name, hub, region].map(asString).filter(Boolean).join(" "),
     img: asString(rec.thumbnail) || asString(rec.image),
     href,
     category,
