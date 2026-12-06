@@ -2,6 +2,8 @@ import { irrFromToman, tomanPrice } from "./price";
 import { APP_NAME, APP_NAME_EN, SITE_LOGO, SITE_URL, absoluteUrl } from "./site";
 import { SOCIAL } from "./social";
 import { LEGAL_CONTACT } from "./legal-contact";
+import { cleanPublicLabel } from "./public-label";
+import { hrefWithSku } from "./sku-query";
 
 const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
@@ -208,30 +210,61 @@ function uniqueTomanRows(rows) {
   return [...byPrice.values()].sort((left, right) => left.price - right.price);
 }
 
-function catalogSkuPrices(product, skus) {
-  if (fulfillmentFamily(product) === "steam-topup") {
-    const shown = tomanPrice(product?.minPrice);
-    return shown > 0 ? [{ price: shown }] : [];
+function putSelectedFirst(rows, selectedSkuId) {
+  const id = Number(selectedSkuId);
+  if (!Number.isInteger(id) || id < 1) return rows;
+  const selected = [];
+  const rest = [];
+  for (const row of rows) {
+    if (Number(row.skuId) === id) selected.push(row);
+    else rest.push(row);
   }
-  const list = Array.isArray(skus) && skus.length ? skus : Array.isArray(product?.skus) ? product.skus : [];
-  const fromSkus = uniqueTomanRows(list.map((row) => ({ price: row?.price })));
-  if (fromSkus.length) return fromSkus;
-  const fallback = tomanPrice(product?.minPrice);
-  return fallback > 0 ? [{ price: fallback }] : [];
+  return selected.length ? [...selected, ...rest] : rows;
 }
 
-function hubAmountRows(amounts) {
-  const rows = [];
+function catalogSkuOfferRows({ product, skus, amounts, path, selectedSkuId }) {
+  const fromAmounts = [];
   for (const row of Array.isArray(amounts) ? amounts : []) {
     const price = tomanPrice(row?.priceToman ?? row?.priceValue ?? row?.price);
     if (price <= 0) continue;
-    rows.push({
+    const id = Number(row?.skuId);
+    fromAmounts.push({
       price,
       orderable: row?.orderable,
-      url: asString(row?.href),
+      url: asString(row?.href) || (id > 0 ? hrefWithSku(path, id) : path),
+      sku: jsonLdSku(row?.code, charjinoSku(id)),
+      skuId: id > 0 ? id : null,
     });
   }
-  return rows;
+  if (fromAmounts.length) return putSelectedFirst(fromAmounts, selectedSkuId);
+
+  const list = Array.isArray(skus) && skus.length ? skus : Array.isArray(product?.skus) ? product.skus : [];
+  const fromSkus = [];
+  for (const row of list) {
+    const price = tomanPrice(row?.price);
+    if (price <= 0) continue;
+    const id = Number(row?.id);
+    fromSkus.push({
+      price,
+      orderable: row?.orderable,
+      url: id > 0 ? hrefWithSku(path, id) : path,
+      sku: jsonLdSku(row?.code, charjinoSku(id)),
+      skuId: id > 0 ? id : null,
+    });
+  }
+  if (fromSkus.length) return putSelectedFirst(fromSkus, selectedSkuId);
+  const fallback = tomanPrice(product?.minPrice);
+  return fallback > 0 ? [{ price: fallback, url: path }] : [];
+}
+
+function jsonLdCleanName(product, selectedAmount, fallback) {
+  const base = cleanPublicLabel(asString(product?.title) || asString(fallback));
+  const extra = cleanPublicLabel(
+    asString(selectedAmount?.faceLabel || selectedAmount?.label),
+  );
+  if (!base) return extra || cleanPublicLabel(asString(selectedAmount?.name));
+  if (!extra || base.includes(extra)) return base;
+  return `${base} ${extra}`;
 }
 
 function productDescriptionText(product, fallback) {
@@ -249,21 +282,24 @@ function offerList(url, rows, { orderable, condition }) {
       const rial = irrFromToman(row.price);
       if (rial <= 0) return null;
       const available = row.orderable === false ? false : orderable;
-      return withMerchantOffer(
+      const offer = withMerchantOffer(
         {
           "@type": "Offer",
-          url: asString(row.url) || url,
+          url: absoluteUrl(asString(row.url) || url),
           price: String(rial),
           availability: available ? IN_STOCK : OUT_OF_STOCK,
           seller: { "@type": "Organization", name: APP_NAME },
         },
         { condition },
       );
+      if (row.sku) offer.sku = row.sku;
+      return offer;
     })
     .filter(Boolean);
   if (!offers.length) return null;
   if (offers.length === 1) return offers[0];
-  if (offers.length <= MAX_INDIVIDUAL_OFFERS) return offers;
+  const skuLevel = rows.some((row) => row.sku || row.skuId);
+  if (skuLevel || offers.length <= MAX_INDIVIDUAL_OFFERS) return offers;
   const prices = offers.map((offer) => Number(offer.price)).filter((value) => Number.isFinite(value) && value > 0);
   if (!prices.length) return null;
   return withMerchantOffer(
@@ -500,23 +536,34 @@ function productJsonLdBase({ name, description, path, image, brand, family, sku,
   return data;
 }
 
-export function catalogProductJsonLd({ product, path, skus }) {
-  const title = asString(product?.seoTitle) || asString(product?.title);
+export function catalogProductJsonLd({ product, path, skus, amounts, selectedSkuId, selectedAmount }) {
+  const title = jsonLdCleanName(product, selectedAmount, asString(product?.title));
+  const offerPath = asString(path);
   const data = productJsonLdBase({
     name: title,
     description: productDescriptionText(product),
-    path,
+    path: offerPath,
     image: product?.thumbnail || product?.image,
     brand: jsonLdBrandName(product),
     family: fulfillmentFamily(product),
-    sku: jsonLdSku(product?.code, product?.handle, charjinoSku(product?.id)),
+    sku: jsonLdSku(
+      selectedAmount?.code,
+      charjinoSku(selectedSkuId),
+      product?.code,
+      product?.handle,
+      charjinoSku(product?.id),
+    ),
     keywords: product?.searchTags,
   });
   if (!data) return null;
-  const offers = offerList(data.url, catalogSkuPrices(product, skus), {
-    orderable: isCatalogOrderable(product),
-    condition: NEW_CONDITION,
-  });
+  const offers = offerList(
+    data.url,
+    catalogSkuOfferRows({ product, skus, amounts, path: offerPath, selectedSkuId }),
+    {
+      orderable: isCatalogOrderable(product),
+      condition: NEW_CONDITION,
+    },
+  );
   if (!offers) return null;
   data.offers = offers;
   return withRequiredProductSnippet(data);
@@ -591,26 +638,37 @@ export function shopHubProductJsonLd({
   family,
   amounts,
   product,
+  selectedSkuId,
+  selectedAmount,
 } = {}) {
-  const title = asString(name) || asString(product?.seoTitle) || asString(product?.title);
+  const title = jsonLdCleanName(product, selectedAmount, asString(name) || asString(product?.title));
   const fam = asString(family) || fulfillmentFamily(product);
+  const offerPath = asString(path);
   const data = productJsonLdBase({
     name: title,
     description: productDescriptionText(product, description),
-    path,
+    path: offerPath,
     image: image || product?.thumbnail || product?.image,
     brand: brandNameFromHub({ brand, platform, product, name: title }),
     family: fam,
-    sku: jsonLdSku(product?.code, product?.handle, charjinoSku(product?.id)),
+    sku: jsonLdSku(
+      selectedAmount?.code,
+      charjinoSku(selectedSkuId),
+      product?.code,
+      product?.handle,
+      charjinoSku(product?.id),
+    ),
     keywords: product?.searchTags,
   });
   if (!data) return null;
-  const amountRows = hubAmountRows(amounts);
-  const offerRows = amountRows.length ? amountRows : catalogSkuPrices(product);
-  const offers = offerList(data.url, offerRows, {
-    orderable: isCatalogOrderable(product),
-    condition: NEW_CONDITION,
-  });
+  const offers = offerList(
+    data.url,
+    catalogSkuOfferRows({ product, amounts, path: offerPath, selectedSkuId }),
+    {
+      orderable: isCatalogOrderable(product),
+      condition: NEW_CONDITION,
+    },
+  );
   if (!offers) return null;
   data.offers = offers;
   return withRequiredProductSnippet(data);

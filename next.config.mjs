@@ -109,6 +109,7 @@ const nextConfig = {
       { source: "/pagelist", headers: noIndexFollow },
       { source: "/pagelist/:path*", headers: noIndexFollow },
       { source: "/list", headers: noIndexNoFollow },
+      { source: "/wp-json/:path*", headers: noIndexNoFollow },
       { source: "/sell", headers: noIndexFollow },
       { source: "/verify/:path*", headers: noIndexFollow },
       { source: "/coming-soon", headers: noIndexFollow },

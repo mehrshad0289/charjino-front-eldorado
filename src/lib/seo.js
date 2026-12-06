@@ -83,6 +83,7 @@ export function buildMetadata({
   image,
   noIndex = false,
   follow,
+  product,
 } = {}) {
   const href = canonicalPath(path);
   const canonical = href ? absoluteUrl(href) : undefined;
@@ -90,6 +91,18 @@ export function buildMetadata({
   const ogImage = image
     ? [{ url: absoluteUrl(image), alt: pageTitle }]
     : [{ url: OG_IMAGE.url, width: OG_IMAGE.width, height: OG_IMAGE.height, alt: OG_IMAGE.alt }];
+  const amount = Number(product?.amountIrr);
+  const hasProductOffer = Number.isFinite(amount) && amount > 0;
+  const availability =
+    product?.availability === "outofstock" || product?.availability === "oos" ? "oos" : "instock";
+  const other = hasProductOffer
+    ? {
+        "og:type": "product",
+        "product:price:amount": String(amount),
+        "product:price:currency": product?.currency || "IRR",
+        "product:availability": availability,
+      }
+    : undefined;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -99,7 +112,7 @@ export function buildMetadata({
     ...(canonical ? { alternates: { canonical } } : {}),
     robots: robotsFor({ noIndex, follow }),
     openGraph: {
-      type: "website",
+      ...(hasProductOffer ? {} : { type: "website" }),
       locale: SITE_OG_LOCALE,
       ...(canonical ? { url: canonical } : {}),
       siteName: APP_NAME,
@@ -113,6 +126,7 @@ export function buildMetadata({
       description,
       images: image ? [absoluteUrl(image)] : [TWITTER_IMAGE],
     },
+    ...(other ? { other } : {}),
   };
 }
 

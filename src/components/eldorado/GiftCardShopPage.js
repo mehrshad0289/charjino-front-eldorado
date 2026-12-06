@@ -42,6 +42,8 @@ import { headingFromSeoTitle } from "../../lib/shop-seo";
 import { shortHubGameName } from "../../lib/catalog-region";
 import { SHOP_GIFT_CARDS_HREF } from "./data/faCopy";
 import { PS_PLUS_BANNER } from "./data/shopSubscriptionData";
+import ProductMeta from "../seo/product-meta";
+import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
 
 export default async function GiftCardShopPage({ platform, initialSkuId = null }) {
   const id = normalizeGiftPlatform(platform || "");
@@ -136,10 +138,16 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   const faqItems = telegram ? telegramShopFaq() : giftShopFaq(name);
   const tabs = bannerTabsFromHub(hub);
   const activeTab = activeHubTabKey(tabs, href);
-  const visibleAmounts = Array.isArray(catalog.amounts)
-    ? catalog.amounts.filter((row) => !catalog.initialRegion || !row.region || row.region === catalog.initialRegion)
-    : catalog.amounts;
-  const skuOffers = (Array.isArray(visibleAmounts) ? visibleAmounts : [])
+  const offer = selectedOffer(
+    catalog.amounts,
+    initialSkuId,
+    catalog.initialRegion,
+    !catalog.temporarilyUnavailable,
+  );
+  const skuId = offer.skuId || initialSkuId;
+  const selectedRegion = offer.amount?.region || catalog.initialRegion;
+  const productPath = productPathWithSku(href, skuId);
+  const skuOffers = (Array.isArray(catalog.amounts) ? catalog.amounts : [])
     .filter((row) => row?.href && (row.label || row.name))
     .map((row) => ({ href: row.href, title: row.label || row.name }));
   const itemList = shopHubItemListJsonLd({
@@ -150,23 +158,26 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
 
   return (
     <>
+      <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
       <JsonLd
         data={collectionPageJsonLd({
-          name: catalog.seoTitle || `خرید ${name}`,
-          path: href,
+          name: `گیفت کارت ${name}`,
+          path: productPath,
           itemList,
         })}
       />
       <JsonLd
         data={shopHubProductJsonLd({
-          name: catalog.seoTitle || name,
-          path: href,
+          name,
+          path: productPath,
           description: catalog.seoDescription || catalog.description || catalog.subtitle,
           image: catalog.bannerIcon || plus?.bannerIcon,
           platform: catalog.familyId || id,
           family: "giftcard",
-          amounts: visibleAmounts,
+          amounts: catalog.amounts,
           product: catalog.heroProduct,
+          selectedSkuId: skuId,
+          selectedAmount: offer.amount,
         })}
       />
       <JsonLd data={itemList} />
@@ -180,8 +191,8 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
           thumbnail: catalog.bannerIcon || plus?.bannerIcon,
           category: { slug: "gift-card" },
         }}
-        href={href}
-        price={Array.isArray(catalog.amounts) ? catalog.amounts.find((row) => row?.from)?.from || "" : ""}
+        href={productPath}
+        price={offer.amount?.from || (Array.isArray(catalog.amounts) ? catalog.amounts.find((row) => row?.from)?.from || "" : "")}
       />
       <main className="relative">
         <div
@@ -212,9 +223,9 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
                 amounts={catalog.amounts}
                 productIcon={catalog.bannerIcon || plus?.bannerIcon || ""}
                 buyerFieldsByHandle={catalog?.buyerFieldsByHandle || {}}
-                initialSkuId={initialSkuId}
+                initialSkuId={skuId}
                 regionHrefs={catalog.regionHrefs}
-                initialRegion={catalog.initialRegion}
+                initialRegion={selectedRegion || catalog.initialRegion}
               />
             </div>
             <div className="mx-auto mt-10 flex w-full max-w-[1208px] flex-col gap-10 px-4 lg:mt-16 lg:gap-[128px] lg:px-6">

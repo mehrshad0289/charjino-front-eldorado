@@ -8,6 +8,7 @@ import { catalogKeyShopFromProduct, isCatalogKeyProduct } from "../../../lib/gam
 import { hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel } from "../../../lib/public-label";
+import { selectedOffer, productPathWithSku, productMetadataFields } from "../../../lib/selected-offer";
 
 export const instant = false;
 
@@ -30,8 +31,9 @@ function catalogMetaDescription(product, name) {
   return `خرید ${name} از شارژینو با پرداخت تومانی و تحویل پس از پرداخت.`;
 }
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { handle } = await params;
+  const query = searchParams ? await searchParams : {};
   let product;
   try {
     product = await serverFetch(apiPaths.catalogProduct(handle));
@@ -42,21 +44,23 @@ export async function generateMetadata({ params }) {
     throw error;
   }
   if (!product?.title) notFound();
-  if (isCatalogKeyProduct(product)) {
-    const shop = catalogKeyShopFromProduct(product);
-    if (!shop.amounts.length && !shop.temporarilyUnavailable) notFound();
-  }
+  const shop = isCatalogKeyProduct(product) ? catalogKeyShopFromProduct(product) : null;
+  if (shop && !shop.amounts.length && !shop.temporarilyUnavailable) notFound();
   const shopHref = storefrontProductHref(product);
   const path = shopHref || productHref(handle);
+  const offer = shop
+    ? selectedOffer(shop.amounts, query.sku, shop.initialRegion, !shop.temporarilyUnavailable)
+    : null;
   const name = cleanPublicLabel(product.title);
   const seoTitle = cleanPublicLabel(product.seoTitle);
   return buildMetadata({
     title: seoTitle || `خرید ${name} با تومان | شارژینو`,
     description: catalogMetaDescription(product, name),
-    path,
+    path: productPathWithSku(path, offer?.skuId),
     image: product.thumbnail || product.image || undefined,
     noIndex: product.indexable === false || product.temporarilyUnavailable === true,
     follow: product.temporarilyUnavailable === true ? true : undefined,
+    product: productMetadataFields(offer),
   });
 }
 

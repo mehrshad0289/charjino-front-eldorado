@@ -175,6 +175,7 @@ export default async function ShopHubPage({ params, searchParams }) {
             family: "giftcard",
             amounts: catalog.amounts,
             product: catalog.heroProduct,
+            selectedSkuId: initialSkuId,
           })}
         />
         <CategoryNav activeCategory={store.navKey || store.label} />

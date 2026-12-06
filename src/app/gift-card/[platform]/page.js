@@ -12,11 +12,13 @@ import { notFound } from "next/navigation";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel, loadCatalogGroupSeo } from "../../../lib/shop-seo";
 import { shortHubGameName } from "../../../lib/catalog-region";
+import { selectedOffer, productPathWithSku, productMetadataFields } from "../../../lib/selected-offer";
 
 export const instant = false;
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { platform } = await params;
+  const query = searchParams ? await searchParams : {};
   const id = normalizeGiftPlatform(platform);
   if (!id) notFound();
   const shop = await loadGiftCardShop(id);
@@ -44,6 +46,11 @@ export async function generateMetadata({ params }) {
       };
   const meta = giftBrandPageMeta(brandPage, fallback);
   const unavailable = shop?.temporarilyUnavailable === true;
+  const path = shop?.isBrandHub ? `/gift-card/${id}` : shop?.redirectTo || shop?.canonicalHref || `/gift-card/${id}`;
+  const offer =
+    !shop?.isBrandHub && shop?.amounts?.length
+      ? selectedOffer(shop.amounts, query.sku, shop.initialRegion, !unavailable)
+      : null;
   return buildMetadata({
     title: shop?.isBrandHub
       ? meta.title || fallback.title
@@ -51,9 +58,10 @@ export async function generateMetadata({ params }) {
     description: shop?.isBrandHub
       ? meta.description || fallback.description
       : shop?.seoDescription || group?.seoDescription || meta.description || fallback.description,
-    path: shop?.isBrandHub ? `/gift-card/${id}` : shop?.redirectTo || shop?.canonicalHref || `/gift-card/${id}`,
+    path: productPathWithSku(path, offer?.skuId),
     noIndex: shop?.isBrandHub ? unavailable : shop?.indexable === false || unavailable,
     follow: unavailable ? true : undefined,
+    product: productMetadataFields(offer),
   });
 }
 
