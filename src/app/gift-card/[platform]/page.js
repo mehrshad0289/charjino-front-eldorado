@@ -12,7 +12,7 @@ import { notFound } from "next/navigation";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel, loadCatalogGroupSeo } from "../../../lib/shop-seo";
 import { shortHubGameName } from "../../../lib/catalog-region";
-import { selectedOffer, productPathWithSku, productMetadataFields } from "../../../lib/selected-offer";
+import { selectedOffer, productMetadataFields } from "../../../lib/selected-offer";
 
 export const instant = false;
 
@@ -58,7 +58,7 @@ export async function generateMetadata({ params, searchParams }) {
     description: shop?.isBrandHub
       ? meta.description || fallback.description
       : shop?.seoDescription || group?.seoDescription || meta.description || fallback.description,
-    path: productPathWithSku(path, offer?.skuId),
+    path,
     noIndex: shop?.isBrandHub ? unavailable : shop?.indexable === false || unavailable,
     follow: unavailable ? true : undefined,
     product: productMetadataFields(offer),

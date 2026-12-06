@@ -9,6 +9,7 @@ import {
   TWITTER_IMAGE,
   absoluteUrl,
 } from "./site";
+import { pathWithoutSku } from "./sku-query";
 
 export const SHOP_KIND_FA = {
   accounts: "اکانت",
@@ -72,8 +73,7 @@ function robotsFor({ noIndex, follow }) {
 }
 
 function canonicalPath(path) {
-  const raw = typeof path === "string" ? path.trim() : "";
-  return raw || "";
+  return pathWithoutSku(typeof path === "string" ? path.trim() : "");
 }
 
 export function buildMetadata({
@@ -93,16 +93,7 @@ export function buildMetadata({
     : [{ url: OG_IMAGE.url, width: OG_IMAGE.width, height: OG_IMAGE.height, alt: OG_IMAGE.alt }];
   const amount = Number(product?.amountIrr);
   const hasProductOffer = Number.isFinite(amount) && amount > 0;
-  const availability =
-    product?.availability === "outofstock" || product?.availability === "oos" ? "oos" : "instock";
-  const other = hasProductOffer
-    ? {
-        "og:type": "product",
-        "product:price:amount": String(amount),
-        "product:price:currency": product?.currency || "IRR",
-        "product:availability": availability,
-      }
-    : undefined;
+  const isProductPage = product === true || hasProductOffer;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -112,7 +103,7 @@ export function buildMetadata({
     ...(canonical ? { alternates: { canonical } } : {}),
     robots: robotsFor({ noIndex, follow }),
     openGraph: {
-      ...(hasProductOffer ? {} : { type: "website" }),
+      ...(isProductPage ? {} : { type: "website" }),
       locale: SITE_OG_LOCALE,
       ...(canonical ? { url: canonical } : {}),
       siteName: APP_NAME,
@@ -126,7 +117,6 @@ export function buildMetadata({
       description,
       images: image ? [absoluteUrl(image)] : [TWITTER_IMAGE],
     },
-    ...(other ? { other } : {}),
   };
 }
 
@@ -147,7 +137,6 @@ export function rootMetadata() {
     applicationName: home.applicationName,
     robots: home.robots,
     openGraph: {
-      type: home.openGraph.type,
       locale: home.openGraph.locale,
       siteName: home.openGraph.siteName,
       title: home.openGraph.title,

@@ -8,7 +8,7 @@ import { catalogKeyShopFromProduct, isCatalogKeyProduct } from "../../../lib/gam
 import { hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel } from "../../../lib/public-label";
-import { selectedOffer, productPathWithSku, productMetadataFields } from "../../../lib/selected-offer";
+import { selectedOffer, productMetadataFields } from "../../../lib/selected-offer";
 
 export const instant = false;
 
@@ -56,7 +56,7 @@ export async function generateMetadata({ params, searchParams }) {
   return buildMetadata({
     title: seoTitle || `خرید ${name} با تومان | شارژینو`,
     description: catalogMetaDescription(product, name),
-    path: productPathWithSku(path, offer?.skuId),
+    path,
     image: product.thumbnail || product.image || undefined,
     noIndex: product.indexable === false || product.temporarilyUnavailable === true,
     follow: product.temporarilyUnavailable === true ? true : undefined,

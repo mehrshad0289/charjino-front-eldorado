@@ -3,7 +3,7 @@ import { APP_NAME, APP_NAME_EN, SITE_LOGO, SITE_URL, absoluteUrl } from "./site"
 import { SOCIAL } from "./social";
 import { LEGAL_CONTACT } from "./legal-contact";
 import { cleanPublicLabel } from "./public-label";
-import { hrefWithSku } from "./sku-query";
+import { hrefWithSku, pathWithoutSku } from "./sku-query";
 
 const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
@@ -222,7 +222,14 @@ function putSelectedFirst(rows, selectedSkuId) {
   return selected.length ? [...selected, ...rest] : rows;
 }
 
+function offerUrlForSku(basePath, skuId, href) {
+  if (skuId > 0) return hrefWithSku(basePath, skuId);
+  const extra = asString(href);
+  return extra || basePath;
+}
+
 function catalogSkuOfferRows({ product, skus, amounts, path, selectedSkuId }) {
+  const basePath = pathWithoutSku(path);
   const fromAmounts = [];
   for (const row of Array.isArray(amounts) ? amounts : []) {
     const price = tomanPrice(row?.priceToman ?? row?.priceValue ?? row?.price);
@@ -231,7 +238,7 @@ function catalogSkuOfferRows({ product, skus, amounts, path, selectedSkuId }) {
     fromAmounts.push({
       price,
       orderable: row?.orderable,
-      url: asString(row?.href) || (id > 0 ? hrefWithSku(path, id) : path),
+      url: offerUrlForSku(basePath, id, row?.href),
       sku: jsonLdSku(row?.code, charjinoSku(id)),
       skuId: id > 0 ? id : null,
     });
@@ -247,23 +254,25 @@ function catalogSkuOfferRows({ product, skus, amounts, path, selectedSkuId }) {
     fromSkus.push({
       price,
       orderable: row?.orderable,
-      url: id > 0 ? hrefWithSku(path, id) : path,
+      url: offerUrlForSku(basePath, id),
       sku: jsonLdSku(row?.code, charjinoSku(id)),
       skuId: id > 0 ? id : null,
     });
   }
   if (fromSkus.length) return putSelectedFirst(fromSkus, selectedSkuId);
   const fallback = tomanPrice(product?.minPrice);
-  return fallback > 0 ? [{ price: fallback, url: path }] : [];
+  return fallback > 0 ? [{ price: fallback, url: basePath }] : [];
+}
+
+function looksLikeDenomination(text) {
+  return /[\d\u06F0-\u06F9]/.test(text) && /[\u0600-\u06FF]/.test(text);
 }
 
 function jsonLdCleanName(product, selectedAmount, fallback) {
   const base = cleanPublicLabel(asString(product?.title) || asString(fallback));
-  const extra = cleanPublicLabel(
-    asString(selectedAmount?.faceLabel || selectedAmount?.label),
-  );
+  const extra = cleanPublicLabel(asString(selectedAmount?.faceLabel || selectedAmount?.label));
   if (!base) return extra || cleanPublicLabel(asString(selectedAmount?.name));
-  if (!extra || base.includes(extra)) return base;
+  if (!extra || base.includes(extra) || !looksLikeDenomination(extra)) return base;
   return `${base} ${extra}`;
 }
 
@@ -419,13 +428,14 @@ export function breadcrumbJsonLd(items) {
 }
 
 export function collectionPageJsonLd({ name, description, path, itemList } = {}) {
-  if (!name || !path) return null;
+  const loc = pathWithoutSku(path);
+  if (!name || !loc) return null;
   const data = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name,
     description: description || undefined,
-    url: absoluteUrl(path),
+    url: absoluteUrl(loc),
     isPartOf: { "@id": `${SITE_URL}/#website` },
     inLanguage: "fa-IR",
   };
@@ -516,13 +526,14 @@ export function faqFromShopItems(items) {
 
 function productJsonLdBase({ name, description, path, image, brand, family, sku, keywords }) {
   const title = asString(name);
-  if (!title || !path || isNumericCatalogPath(path)) return null;
+  const loc = pathWithoutSku(path);
+  if (!title || !loc || isNumericCatalogPath(loc)) return null;
   const data = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: title,
     description: asString(description) || `خرید ${title} از شارژینو.`,
-    url: absoluteUrl(path),
+    url: absoluteUrl(loc),
     inLanguage: "fa-IR",
     brand: { "@type": "Brand", name: asString(brand) || APP_NAME_EN },
     category: googleProductCategory(family),

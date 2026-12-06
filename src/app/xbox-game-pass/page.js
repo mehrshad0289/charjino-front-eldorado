@@ -47,7 +47,7 @@ export async function generateMetadata({ searchParams }) {
   return buildMetadata({
     title: meta.title || fallback.title,
     description: meta.description || fallback.description,
-    path: productPathWithSku("/xbox-game-pass", offer.skuId),
+    path: "/xbox-game-pass",
     product: productMetadataFields(offer),
   });
 }
@@ -70,11 +70,11 @@ export default async function XboxGamePassPage({ searchParams }) {
   return (
     <>
       <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
-      <JsonLd data={collectionPageJsonLd({ name, path: productPath })} />
+      <JsonLd data={collectionPageJsonLd({ name, path: "/xbox-game-pass" })} />
       <JsonLd
         data={shopHubProductJsonLd({
           name,
-          path: productPath,
+          path: "/xbox-game-pass",
           description: catalog.seoDescription || catalog.description || catalog.subtitle,
           image: catalog.bannerIcon,
           platform: "xbox-game-pass",

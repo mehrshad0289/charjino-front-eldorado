@@ -99,11 +99,11 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
   return (
     <>
       <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
-      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, parent, { name, path: productPath }])} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, parent, { name, path }])} />
       <JsonLd
         data={catalogProductJsonLd({
           product,
-          path: productPath,
+          path,
           skus: product?.skus,
           amounts: catalog.amounts,
           selectedSkuId: skuId,

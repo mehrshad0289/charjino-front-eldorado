@@ -54,7 +54,7 @@ export async function generateMetadata({ searchParams }) {
   return buildMetadata({
     title: meta.title || fallback.title,
     description: meta.description || fallback.description,
-    path: productPathWithSku("/playstation-plus", offer.skuId),
+    path: "/playstation-plus",
     product: productMetadataFields(offer),
   });
 }
@@ -79,11 +79,11 @@ export default async function PlayStationPlusPage({ searchParams }) {
   return (
     <>
       <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
-      <JsonLd data={collectionPageJsonLd({ name, path: productPath })} />
+      <JsonLd data={collectionPageJsonLd({ name, path: "/playstation-plus" })} />
       <JsonLd
         data={shopHubProductJsonLd({
           name,
-          path: productPath,
+          path: "/playstation-plus",
           description: catalog.seoDescription || catalog.description || catalog.subtitle,
           image: icon,
           platform: "playstation-plus",

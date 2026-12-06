@@ -162,14 +162,14 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
       <JsonLd
         data={collectionPageJsonLd({
           name: `گیفت کارت ${name}`,
-          path: productPath,
+          path: href,
           itemList,
         })}
       />
       <JsonLd
         data={shopHubProductJsonLd({
           name,
-          path: productPath,
+          path: href,
           description: catalog.seoDescription || catalog.description || catalog.subtitle,
           image: catalog.bannerIcon || plus?.bannerIcon,
           platform: catalog.familyId || id,

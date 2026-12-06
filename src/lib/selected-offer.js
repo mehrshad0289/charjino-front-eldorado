@@ -1,5 +1,5 @@
 import { irrFromToman, tomanPrice } from "./price";
-import { defaultAmount, hrefWithSku } from "./sku-query";
+import { defaultAmount, hrefWithSku, pathWithoutSku } from "./sku-query";
 
 export function selectedOffer(amounts, rawSku, initialRegion, orderable = true) {
   const amount = defaultAmount(amounts, rawSku, initialRegion);
@@ -17,6 +17,10 @@ export function selectedOffer(amounts, rawSku, initialRegion, orderable = true) 
 
 export function productPathWithSku(path, skuId) {
   return hrefWithSku(path, skuId) || path;
+}
+
+export function canonicalProductPath(path) {
+  return pathWithoutSku(path);
 }
 
 export function productMetadataFields(offer) {

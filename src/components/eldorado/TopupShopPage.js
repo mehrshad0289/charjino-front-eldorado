@@ -60,7 +60,7 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
       <JsonLd
         data={shopHubProductJsonLd({
           name,
-          path: productPath,
+          path,
           description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
           image: icon,
           platform: catalog?.platform,

@@ -233,18 +233,6 @@ export default async function ShopHubPage({ params, searchParams }) {
             ])}
           />
           <JsonLd data={collectionPageJsonLd({ name: `خرید ارز ${title}`, description, path: pageHref })} />
-          <JsonLd
-            data={shopHubProductJsonLd({
-              name: title,
-              path: pageHref,
-              description: catalog.heroProduct?.seoDescription || catalog.heroProduct?.description || description,
-              image: catalog.bannerIcon,
-              platform: sourceId,
-              family: "topup",
-              amounts: catalog.amounts,
-              product: catalog.heroProduct,
-            })}
-          />
           <TopupShopPage
             catalog={catalog}
             tabs={tabs}

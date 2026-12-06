@@ -80,15 +80,20 @@ async function pluginParams(request) {
 async function proxy(request) {
   await connection();
   const { token, page, limit, variation } = await pluginParams(request);
-  const target = new URL(`${getBackendUrl()}/emalls/products`);
-  target.searchParams.set("token", token);
-  target.searchParams.set("page", String(page));
-  target.searchParams.set("limit", String(limit));
-  if (variation) target.searchParams.set("variation", variation);
+  const target = `${getBackendUrl()}/emalls/products`;
+  const body = new URLSearchParams();
+  if (token) body.set("token", token);
+  body.set("page", String(page));
+  body.set("limit", String(limit));
+  if (variation) body.set("variation", variation);
   try {
     const res = await fetch(target, {
-      method: "GET",
-      headers: { Accept: "application/json" },
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
       cache: "no-store",
     });
     const text = await res.text();
