@@ -25,12 +25,15 @@ import {
 import { skuIdFromQuery } from "../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import JsonLd from "../../components/seo/json-ld";
+import ProductMeta from "../../components/seo/product-meta";
 import { collectionPageJsonLd, howToJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
+import { selectedOffer, productPathWithSku, productMetadataFields } from "../../lib/selected-offer";
 
 export const instant = false;
 
-export async function generateMetadata() {
+export async function generateMetadata({ searchParams }) {
   await connection();
+  const query = searchParams ? await searchParams : {};
   const shop = await loadGiftCardShop("xbox-game-pass");
   if (!shop?.amounts?.length) notFound();
   const brandPage = await loadGiftBrandPage("xbox-game-pass");
@@ -40,10 +43,12 @@ export async function generateMetadata() {
     description: `خرید ${name} از شارژینو با پرداخت تومانی. ریجن و مدت اشتراک را از کاتالوگ همین صفحه انتخاب کنید.`,
   };
   const meta = giftBrandPageMeta(brandPage, fallback);
+  const offer = selectedOffer(shop.amounts, query.sku, shop.initialRegion);
   return buildMetadata({
     title: meta.title || fallback.title,
     description: meta.description || fallback.description,
     path: "/xbox-game-pass",
+    product: productMetadataFields(offer),
   });
 }
 
@@ -58,10 +63,28 @@ export default async function XboxGamePassPage({ searchParams }) {
   const seo = giftBrandPageSeo(brandPage, `خرید ${name}`) || GAME_PASS_SEO;
   const tabs = bannerTabsFromHub(hub);
   const activeTab = activeHubTabKey(tabs, "/xbox-game-pass", "game-pass");
+  const offer = selectedOffer(catalog.amounts, query.sku, catalog.initialRegion);
+  const skuId = offer.skuId || skuIdFromQuery(query.sku);
+  const productPath = productPathWithSku("/xbox-game-pass", skuId);
 
   return (
     <>
-      <JsonLd data={collectionPageJsonLd({ name: `خرید ${name}`, path: "/xbox-game-pass" })} />
+      <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
+      <JsonLd data={collectionPageJsonLd({ name, path: "/xbox-game-pass" })} />
+      <JsonLd
+        data={shopHubProductJsonLd({
+          name,
+          path: "/xbox-game-pass",
+          description: catalog.seoDescription || catalog.description || catalog.subtitle,
+          image: catalog.bannerIcon,
+          platform: "xbox-game-pass",
+          family: "giftcard",
+          amounts: catalog.amounts,
+          product: catalog.heroProduct,
+          selectedSkuId: skuId,
+          selectedAmount: offer.amount,
+        })}
+      />
       <JsonLd data={howToJsonLd({ name: GIFT_SHOP_CHROME.processTitle, steps: GIFT_SHOP_CHROME.processSteps })} />
       <CategoryNav activeCategory="Gift cards" />
       <RecordRecentView
@@ -88,7 +111,7 @@ export default async function XboxGamePassPage({ searchParams }) {
                 amounts={catalog.amounts}
                 offerTitle={FA.gamePass}
                 productIcon={catalog.bannerIcon}
-                initialSkuId={skuIdFromQuery(query.sku)}
+                initialSkuId={skuId}
               />
             </div>
             <div className="mx-auto mt-12 flex w-full max-w-[1208px] flex-col gap-10 px-4 lg:mt-12 lg:gap-[128px] lg:px-6">

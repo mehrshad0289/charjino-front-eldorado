@@ -9,6 +9,7 @@ import {
   TWITTER_IMAGE,
   absoluteUrl,
 } from "./site";
+import { pathWithoutSku } from "./sku-query";
 
 export const SHOP_KIND_FA = {
   accounts: "اکانت",
@@ -72,8 +73,7 @@ function robotsFor({ noIndex, follow }) {
 }
 
 function canonicalPath(path) {
-  const raw = typeof path === "string" ? path.trim() : "";
-  return raw || "";
+  return pathWithoutSku(typeof path === "string" ? path.trim() : "");
 }
 
 export function buildMetadata({
@@ -83,6 +83,7 @@ export function buildMetadata({
   image,
   noIndex = false,
   follow,
+  product,
 } = {}) {
   const href = canonicalPath(path);
   const canonical = href ? absoluteUrl(href) : undefined;
@@ -90,6 +91,9 @@ export function buildMetadata({
   const ogImage = image
     ? [{ url: absoluteUrl(image), alt: pageTitle }]
     : [{ url: OG_IMAGE.url, width: OG_IMAGE.width, height: OG_IMAGE.height, alt: OG_IMAGE.alt }];
+  const amount = Number(product?.amountIrr);
+  const hasProductOffer = Number.isFinite(amount) && amount > 0;
+  const isProductPage = product === true || hasProductOffer;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -99,7 +103,7 @@ export function buildMetadata({
     ...(canonical ? { alternates: { canonical } } : {}),
     robots: robotsFor({ noIndex, follow }),
     openGraph: {
-      type: "website",
+      ...(isProductPage ? {} : { type: "website" }),
       locale: SITE_OG_LOCALE,
       ...(canonical ? { url: canonical } : {}),
       siteName: APP_NAME,
@@ -133,7 +137,6 @@ export function rootMetadata() {
     applicationName: home.applicationName,
     robots: home.robots,
     openGraph: {
-      type: home.openGraph.type,
       locale: home.openGraph.locale,
       siteName: home.openGraph.siteName,
       title: home.openGraph.title,

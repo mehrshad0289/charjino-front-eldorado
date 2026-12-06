@@ -14,6 +14,8 @@ import JsonLd from "../seo/json-ld";
 import { faqFromShopItems, faqPageJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
 import { preferFaTitle } from "../../lib/catalog-region";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
+import ProductMeta from "../seo/product-meta";
+import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
 
 function hubFaq(shop, name) {
   const rows = Array.isArray(shop?.faq) ? shop.faq : [];
@@ -49,18 +51,24 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
   const faqItems = hubFaq(catalog?.shop, name);
 
   const path = href || "/shop/top-ups";
+  const offer = selectedOffer(catalog?.amounts, initialSkuId, catalog?.initialRegion);
+  const skuId = offer.skuId || initialSkuId;
+  const productPath = productPathWithSku(String(path).startsWith("/shop/") ? path : "/shop/top-ups", skuId);
   return (
     <>
+      <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
       <JsonLd
         data={shopHubProductJsonLd({
-          name: seo.title || name,
-          path: String(path).startsWith("/shop/") ? path : "/shop/top-ups",
+          name,
+          path,
           description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
           image: icon,
           platform: catalog?.platform,
           family: "topup",
           amounts: catalog?.amounts,
           product: catalog?.heroProduct,
+          selectedSkuId: skuId,
+          selectedAmount: offer.amount,
         })}
       />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
@@ -71,8 +79,8 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
           thumbnail: icon,
           category: { slug: "game-topup" },
         }}
-        href={href}
-        price={Array.isArray(catalog?.amounts) ? catalog.amounts.find((row) => row?.from)?.from || "" : ""}
+        href={productPath}
+        price={offer.amount?.from || (Array.isArray(catalog?.amounts) ? catalog.amounts.find((row) => row?.from)?.from || "" : "")}
       />
       <main className="relative">
         <div aria-hidden="true" className="absolute left-0 top-0 z-0 h-[465px] w-full overflow-hidden">
@@ -101,7 +109,7 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
                 productIcon={icon}
                 buyerFieldsByHandle={catalog?.buyerFieldsByHandle || {}}
                 shop={catalog?.shop || null}
-                initialSkuId={initialSkuId}
+                initialSkuId={skuId}
               />
             </div>
             <div className="mx-auto mt-12 flex w-full max-w-[1208px] flex-col gap-10 px-4 lg:mt-12 lg:gap-[128px] lg:px-6">

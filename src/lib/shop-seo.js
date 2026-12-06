@@ -236,6 +236,7 @@ export function metadataFromSeo(seo) {
     image: rec.image,
     noIndex: rec.noIndex === true,
     follow: rec.follow,
+    product: rec.productPage === true ? true : rec.product,
   });
 }
 
@@ -298,6 +299,7 @@ export const resolveShopHubSeo = cache(async function resolveShopHubSeo(category
       }),
       name,
       kind,
+      productPage: true,
       redirectTo: slugRedirect,
     };
   }
@@ -330,6 +332,7 @@ export const resolveShopHubSeo = cache(async function resolveShopHubSeo(category
       }),
       name,
       kind,
+      productPage: true,
       redirectTo: href && href !== currentPath ? href : "",
     };
   }

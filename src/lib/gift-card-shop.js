@@ -1304,6 +1304,7 @@ const loadTopupShopCached = cache(async function loadTopupShopCached(id) {
   const regions = [];
   const seenRegion = new Set();
   const amounts = [];
+  const shopHref = topupShopHref(id);
   let bannerIcon = "";
   let gameName = "";
 
@@ -1378,7 +1379,7 @@ const loadTopupShopCached = cache(async function loadTopupShopCached(id) {
         was: sale ? formatTomanPrice(original) : "",
         img: thumbnail,
         region: isGenericTopupRegion(amountRegion) ? "" : amountRegion,
-        href: null,
+        href: sku.id && shopHref ? hrefWithSku(shopHref, sku.id) : shopHref || null,
         handle,
         sort: denominationSort(name),
         name: title,

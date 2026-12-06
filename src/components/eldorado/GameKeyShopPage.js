@@ -39,6 +39,8 @@ import CrawlerLinkList from "../seo/crawler-link-list";
 import { consoleShopKey } from "../../lib/console-games";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
 import { formatTomanPrice, productHref } from "../../lib/format-toman";
+import ProductMeta from "../seo/product-meta";
+import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
 
 export default async function GameKeyShopPage({ product, initialSkuId = null }) {
   const catalog = catalogKeyShopFromProduct(product);
@@ -46,6 +48,14 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
   const name = catalog.gameName;
   const handle = String(product?.handle || "").trim();
   const path = handle ? productHref(handle) : "";
+  const offer = selectedOffer(
+    catalog.amounts,
+    initialSkuId,
+    catalog.initialRegion,
+    !catalog.temporarilyUnavailable,
+  );
+  const skuId = offer.skuId || initialSkuId;
+  const productPath = productPathWithSku(path, skuId);
   const steamGift = catalog.kind === "steam-gift";
   const chrome = GAME_KEY_SHOP_CHROME;
   const hubKey = catalogKeyHubKey(product);
@@ -88,16 +98,26 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
 
   return (
     <>
+      <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
       <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, parent, { name, path }])} />
-      <JsonLd data={catalogProductJsonLd({ product, path, skus: product?.skus })} />
+      <JsonLd
+        data={catalogProductJsonLd({
+          product,
+          path,
+          skus: product?.skus,
+          amounts: catalog.amounts,
+          selectedSkuId: skuId,
+          selectedAmount: offer.amount,
+        })}
+      />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <JsonLd data={howToJsonLd({ name: chrome.processTitle, steps: chrome.processSteps })} />
       <CrawlerLinkList items={siblingKeys} label="کلید بازی مرتبط" />
       <CategoryNav activeCategory={steamGift ? "Gift cards" : "Games"} />
       <RecordRecentView
         product={product}
-        href={path}
-        price={price || (product?.minPrice ? formatTomanPrice(product.minPrice) : "")}
+        href={productPath}
+        price={offer.amount?.from || price || (product?.minPrice ? formatTomanPrice(product.minPrice) : "")}
       />
       <main className="relative">
         <div
@@ -150,7 +170,7 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
                   amounts={catalog.amounts}
                   productIcon={icon}
                   buyerFieldsByHandle={catalog.buyerFieldsByHandle}
-                  initialSkuId={initialSkuId}
+                  initialSkuId={skuId}
                   initialRegion={catalog.initialRegion}
                   itemCategory={steamGift ? "giftcard" : "gamekey"}
                   selectLabel={chrome.selectAmount}

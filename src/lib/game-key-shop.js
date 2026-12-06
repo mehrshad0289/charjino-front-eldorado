@@ -2,6 +2,7 @@ import { serverFetch, ApiError } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import { catalogNeedsIdAck } from "./catalog-checkout";
 import { formatTomanPrice, productHref } from "./format-toman";
+import { hrefWithSku } from "./sku-query";
 import { preferFaTitle } from "./catalog-region";
 import {
   CONSOLE_PLATFORMS,
@@ -68,6 +69,7 @@ export function catalogKeyShopFromProduct(product) {
       regions.push(region);
     }
     const face = sku.face && typeof sku.face === "object" ? sku.face : null;
+    const shopHref = handle ? productHref(handle) : "";
     amounts.push({
       key: `${handle}:${sku.id || name}`,
       skuId: sku.id || null,
@@ -81,8 +83,9 @@ export function catalogKeyShopFromProduct(product) {
       from: formatTomanPrice(price),
       img: thumbnail,
       region,
-      href: null,
+      href: sku.id && shopHref ? hrefWithSku(shopHref, sku.id) : shopHref || null,
       handle,
+      code: asString(sku.code),
       name,
       instantUse: rec.instantUse === true,
       needsIdAck: catalogNeedsIdAck(rec),

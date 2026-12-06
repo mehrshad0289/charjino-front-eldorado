@@ -21,10 +21,13 @@ export default function SubscriptionBuyFlow({
   initialSkuId = null,
 }) {
   const preset = amountForSku(amounts, initialSkuId);
-  const [region, setRegion] = useState(
-    preset?.region && (regions.length === 0 || regions.includes(preset.region)) ? preset.region : regions[0] || null,
+  const startRegion =
+    preset?.region && (regions.length === 0 || regions.includes(preset.region)) ? preset.region : regions[0] || null;
+  const firstVisible = (Array.isArray(amounts) ? amounts : []).find(
+    (row) => !startRegion || !row.region || row.region === startRegion,
   );
-  const [selectedKey, setSelectedKey] = useState(preset?.key || null);
+  const [region, setRegion] = useState(startRegion);
+  const [selectedKey, setSelectedKey] = useState(preset?.key || firstVisible?.key || null);
   const checkout = useCheckoutPreview();
 
   const visibleAmounts = useMemo(() => {

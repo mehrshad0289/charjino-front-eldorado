@@ -32,12 +32,15 @@ import {
 import { skuIdFromQuery } from "../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import JsonLd from "../../components/seo/json-ld";
+import ProductMeta from "../../components/seo/product-meta";
 import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
+import { selectedOffer, productPathWithSku, productMetadataFields } from "../../lib/selected-offer";
 
 export const instant = false;
 
-export async function generateMetadata() {
+export async function generateMetadata({ searchParams }) {
   await connection();
+  const query = searchParams ? await searchParams : {};
   const shop = await loadGiftCardShop("playstation-plus");
   if (!shop?.amounts?.length) permanentRedirect("/gift-card/playstation");
   const brandPage = await loadGiftBrandPage("playstation-plus");
@@ -47,10 +50,12 @@ export async function generateMetadata() {
     description: `خرید ${name} از شارژینو با پرداخت تومانی. ریجن و مدت اشتراک را از کاتالوگ همین صفحه انتخاب کنید.`,
   };
   const meta = giftBrandPageMeta(brandPage, fallback);
+  const offer = selectedOffer(shop.amounts, query.sku, shop.initialRegion);
   return buildMetadata({
     title: meta.title || fallback.title,
     description: meta.description || fallback.description,
     path: "/playstation-plus",
+    product: productMetadataFields(offer),
   });
 }
 
@@ -67,10 +72,28 @@ export default async function PlayStationPlusPage({ searchParams }) {
   const seo = giftBrandPageSeo(brandPage, `خرید ${name}`) || psPlusSeo();
   const tabs = bannerTabsFromHub(hub);
   const activeTab = activeHubTabKey(tabs, "/playstation-plus", "subscription");
+  const offer = selectedOffer(catalog.amounts, query.sku, catalog.initialRegion);
+  const skuId = offer.skuId || skuIdFromQuery(query.sku);
+  const productPath = productPathWithSku("/playstation-plus", skuId);
 
   return (
     <>
-      <JsonLd data={collectionPageJsonLd({ name: `خرید ${name}`, path: "/playstation-plus" })} />
+      <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
+      <JsonLd data={collectionPageJsonLd({ name, path: "/playstation-plus" })} />
+      <JsonLd
+        data={shopHubProductJsonLd({
+          name,
+          path: "/playstation-plus",
+          description: catalog.seoDescription || catalog.description || catalog.subtitle,
+          image: icon,
+          platform: "playstation-plus",
+          family: "giftcard",
+          amounts: catalog.amounts,
+          product: catalog.heroProduct,
+          selectedSkuId: skuId,
+          selectedAmount: offer.amount,
+        })}
+      />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(psPlusFaq()))} />
       <JsonLd data={howToJsonLd({ name: GIFT_SHOP_CHROME.processTitle, steps: GIFT_SHOP_CHROME.processSteps })} />
       <CategoryNav activeCategory="Gift cards" />
@@ -110,7 +133,7 @@ export default async function PlayStationPlusPage({ searchParams }) {
                 amounts={catalog.amounts}
                 offerTitle={FA.subscription}
                 productIcon={icon}
-                initialSkuId={skuIdFromQuery(query.sku)}
+                initialSkuId={skuId}
               />
             </div>
             <div className="mx-auto mt-12 flex w-full max-w-[1208px] flex-col gap-10 px-4 lg:mt-12 lg:gap-[128px] lg:px-6">

@@ -29,8 +29,12 @@ export default function GiftCardBuyFlow({
   const router = useRouter();
   const pathname = usePathname();
   const preset = amountForSku(amounts, initialSkuId);
-  const [region, setRegion] = useState(preset?.region || initialRegion || null);
-  const [selectedKey, setSelectedKey] = useState(preset?.key || null);
+  const startRegion = preset?.region || initialRegion || null;
+  const firstVisible = (Array.isArray(amounts) ? amounts : []).find(
+    (row) => !startRegion || !row.region || row.region === startRegion,
+  );
+  const [region, setRegion] = useState(startRegion);
+  const [selectedKey, setSelectedKey] = useState(preset?.key || firstVisible?.key || null);
   const [buyerValues, setBuyerValues] = useState({});
   const checkout = useCheckoutPreview();
 
