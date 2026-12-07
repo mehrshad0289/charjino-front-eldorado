@@ -451,6 +451,36 @@ function denominationSort(name) {
   return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
 }
 
+function hasPersianText(value) {
+  return /[\u0600-\u06FF]/.test(asString(value));
+}
+
+function telegramAmountKey(row) {
+  const n = denominationSort(row?.name || row?.label);
+  return n === Number.MAX_SAFE_INTEGER ? asString(row?.name || row?.label).toLowerCase() : String(n);
+}
+
+function telegramAmountScore(row) {
+  const handle = asString(row?.handle).toLowerCase();
+  let score = 0;
+  if (handle && !handle.startsWith("giftcard-")) score += 4;
+  if (hasPersianText(row?.label) || hasPersianText(row?.name)) score += 2;
+  return score;
+}
+
+function dedupeTelegramShopAmounts(rows) {
+  const best = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const key = telegramAmountKey(row);
+    if (!key) continue;
+    const prev = best.get(key);
+    if (!prev || telegramAmountScore(row) > telegramAmountScore(prev)) {
+      best.set(key, row);
+    }
+  }
+  return [...best.values()];
+}
+
 function skuLabel(brandLabel, skuName) {
   const name = asString(skuName);
   if (!name) return brandLabel;
@@ -514,28 +544,22 @@ export function brandHubChildLinks(products, hubId) {
   return links;
 }
 
-export function giftBrandHubPaths(rows) {
-  const families = new Map();
-  const telegram = new Set();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const rec = asRecord(row);
-    if (!isGiftShopProduct(rec) || rec.temporarilyUnavailable === true || rec.available === false) continue;
-    const href = String(storefrontProductHref(rec) || "").split("?")[0];
-    const family = giftShopFamilyKey(rec.handle) || giftShopFamilyKey(rec.platform);
-    if (family === "telegram-stars" || family === "telegram-premium") {
-      if (href.startsWith("/gift-card/")) telegram.add(href);
-    }
-    if (!family || !href.startsWith("/gift-card/") || href === `/gift-card/${family}`) continue;
-    if (!families.has(family)) families.set(family, new Set());
-    families.get(family).add(href);
+function pickGiftRegionShopHref(products, hubId) {
+  const hubHref = giftShopHref(hubId);
+  const ranked = [...(Array.isArray(products) ? products : [])].sort(
+    (left, right) => Number(Boolean(asRecord(right).isPopular)) - Number(Boolean(asRecord(left).isPopular)),
+  );
+  for (const item of ranked) {
+    const rec = asRecord(item);
+    if (rec.temporarilyUnavailable === true) continue;
+    const href = giftShopHrefFromProduct(rec);
+    if (href && href !== hubHref) return href;
   }
-  const paths = [];
-  for (const [family, hrefs] of families) {
-    if (hrefs.size > 1) paths.push(`/gift-card/${family}`);
-  }
-  if ((families.get("itunes")?.size || 0) > 1) paths.push("/gift-card/app-store-itunes");
-  if (telegram.size > 1) paths.push("/gift-card/telegram");
-  return paths;
+  return brandHubChildLinks(products, hubId)[0]?.href || "";
+}
+
+export function giftBrandHubPaths(_rows) {
+  return [];
 }
 
 export function isGiftBrandHubRequest(id) {
@@ -917,12 +941,24 @@ export function catalogProductSeoBlocks(product, fallbackTitle) {
 
 function pickActiveGiftProduct(products, requestedId) {
   const keys = new Set(giftHandleCandidates(requestedId));
-  const exact = products.find((item) => {
-    const rec = asRecord(item);
-    return keys.has(normalizeGiftPlatform(rec.handle)) || keys.has(giftCardPathKey(rec));
-  });
-  if (exact) return exact;
-  return products.find((item) => asRecord(item).isPopular) || products[0] || null;
+  const list = Array.isArray(products) ? products : [];
+  const telegramFirst =
+    isTelegramShopId(requestedId) && list.some((item) => isTelegramDirectProduct(item))
+      ? list.filter((item) => isTelegramDirectProduct(item))
+      : list;
+  const matchHandle = (rows) =>
+    rows.find((item) => {
+      const rec = asRecord(item);
+      return keys.has(normalizeGiftPlatform(rec.handle)) || keys.has(giftCardPathKey(rec));
+    });
+  return (
+    matchHandle(telegramFirst) ||
+    telegramFirst.find((item) => asRecord(item).isPopular) ||
+    telegramFirst[0] ||
+    matchHandle(list) ||
+    list[0] ||
+    null
+  );
 }
 
 function regionHrefsFromProducts(products) {
@@ -1044,7 +1080,7 @@ export async function loadGiftCardShop(platform, options = {}) {
 
   const regions = [];
   const seenRegion = new Set();
-  const amounts = [];
+  let amounts = [];
   let bannerIcon = asString(heroProduct.thumbnail) || asString(heroProduct.imageUrl) || asString(heroProduct.image);
   let gameName =
     stripRegion(preferFaTitle(heroProduct)) ||
@@ -1102,6 +1138,7 @@ export async function loadGiftCardShop(platform, options = {}) {
   }
 
   regions.sort((a, b) => a.localeCompare(b, "fa"));
+  if (isTelegramShopId(id)) amounts = dedupeTelegramShopAmounts(amounts);
   amounts.sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label, "fa"));
 
   const canonicalHref = giftShopHrefFromProduct(heroProduct);
@@ -1112,16 +1149,19 @@ export async function loadGiftCardShop(platform, options = {}) {
     brandPage = publishedGiftBrandPage(await loadGiftBrandPage(family));
     if (!brandPage && family !== id) brandPage = publishedGiftBrandPage(await loadGiftBrandPage(id));
   }
-  const isBrandHub =
-    isGiftBrandHubRequest(id) && (childLinks.length > 1 || Boolean(brandPage) || temporarilyUnavailable);
   const temporarilyUnavailable =
     products.length > 0 && products.every((item) => asRecord(item).temporarilyUnavailable === true);
-  const redirectTo =
-    isBrandHub || isDedicatedGiftShop(id) || family !== id
-      ? ""
-      : canonicalHref && canonicalHref !== requestedHref
-        ? canonicalHref
-        : "";
+  const regionShopHref = pickGiftRegionShopHref(products, id);
+  const isBrandHub = false;
+  const redirectTo = isDedicatedGiftShop(id)
+    ? ""
+    : regionShopHref && regionShopHref !== requestedHref
+      ? regionShopHref
+      : family !== id
+        ? ""
+        : canonicalHref && canonicalHref !== requestedHref
+          ? canonicalHref
+          : "";
 
   return {
     platform: id,
