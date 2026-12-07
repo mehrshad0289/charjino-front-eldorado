@@ -246,7 +246,9 @@ export async function ShopListingPage({ category, hub, slug }) {
     offer === "ConsoleGame" && consolePlatformKey
       ? `/shop/games/${encodeURIComponent(consolePlatformKey)}`
       : hubTabs.find((tab) => tab.key === tabKey)?.href ||
-        (currencyHubKey ? `/shop/currency/${encodeURIComponent(currencyHubKey)}` : `/shop/${key}/${encodeURIComponent(game)}`);
+        (currencyHubKey
+          ? `/shop/currency/${encodeURIComponent(currencyHubKey)}`
+          : `/shop/${key}/${encodeURIComponent(listingShopHub(listing) || game)}`);
   const relatedOffer = offer === "CustomItem" ? "CustomItem" : offer === "Currency" ? "Currency" : offer === "ConsoleGame" ? "ConsoleGame" : undefined;
   const relatedSource = consolePlatformKey
     ? await loadPlatformListings({ platform: consolePlatformKey, offer: "ConsoleGame", perPage: 24 })

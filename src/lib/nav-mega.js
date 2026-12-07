@@ -12,6 +12,7 @@ import {
 } from "./gift-card-shop";
 import { preferFaTitle, searchHubTitle } from "./catalog-region";
 import { gameCoverUrl, hubCardsFromCategory, loadStoreCategory } from "./store-engine";
+import { EFOOTBALL_ACCOUNTS_HUB, isEfootballMarketName } from "./shop-hub-slug";
 import {
   canonicalTopupHrefKey,
   cleanTopupGameTitle,
@@ -71,6 +72,9 @@ function emptyMega(promo = false) {
 }
 
 function shopGameHref(shopKey, rec) {
+  if (shopKey === "accounts" && isEfootballMarketName(rec.game_name || rec.game_name_fa)) {
+    return `/shop/accounts/${EFOOTBALL_ACCOUNTS_HUB}`;
+  }
   const id = rec.id != null ? String(rec.id) : asString(rec.game_name);
   if (!shopKey || !id) return "";
   return `/shop/${shopKey}/${encodeURIComponent(id)}`;

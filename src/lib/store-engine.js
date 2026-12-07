@@ -26,7 +26,7 @@ import {
 } from "./topup-hub";
 import { looksLikeNumericRange, numericExtent } from "./numeric-facet";
 import { listingShopHref } from "./listing";
-import { shopHubSlug } from "./shop-hub-slug";
+import { EFOOTBALL_ACCOUNTS_HUB, isEfootballMarketName, shopHubSlug } from "./shop-hub-slug";
 import { cleanPublicLabel } from "./public-label";
 
 export const STORE_CATEGORY_KEYS = ["currency", "accounts", "top-ups", "items", "boosting", "games", "gift-cards"];
@@ -364,7 +364,9 @@ export async function loadMarketGameCards(offer, categoryKey) {
         const rec = asRecord(row);
         const name = cleanPublicLabel(asString(rec.game_name_fa) || asString(rec.game_name));
         const id = rec.id != null ? String(rec.id) : "";
-        const hub = shopHubSlug(rec.game_name) || asString(rec.game_name);
+        const hub = isEfootballMarketName(rec.game_name)
+          ? EFOOTBALL_ACCOUNTS_HUB
+          : shopHubSlug(rec.game_name) || asString(rec.game_name);
         if (!name || !hub || /^\d+$/.test(hub)) return null;
         return {
           key: id || hub,

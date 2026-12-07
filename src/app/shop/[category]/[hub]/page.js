@@ -36,6 +36,7 @@ import {
   MARKET_SHOP_CATEGORIES,
   sameShopPath,
   shopHubPath,
+  withCanonicalShopTabs,
 } from "../../../../lib/shop-hub-canonical";
 import { canonicalTopupHrefKey, topupShopHref } from "../../../../lib/topup-hub";
 import { hrefWithSku, skuIdFromQuery } from "../../../../lib/sku-query";
@@ -218,7 +219,9 @@ export default async function ShopHubPage({ params, searchParams }) {
     if (!catalog.gameName || !catalog.amounts?.length) notFound();
     const pageHref = `/shop/${key}/${encodeURIComponent(hubKey)}`;
     const href = String(tab.href || "").startsWith("/shop/") ? tab.href : pageHref;
-    const tabs = isTopup ? topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey) : bannerTabsFromHub(catalogHub);
+    const tabs = await withCanonicalShopTabs(
+      isTopup ? topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey) : bannerTabsFromHub(catalogHub),
+    );
     if (isTopup) {
       catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
       const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
@@ -284,7 +287,9 @@ export default async function ShopHubPage({ params, searchParams }) {
     const catalog = { ...topupCatalog };
     if (!catalog.gameName || !catalog.amounts?.length) notFound();
     const href = `/shop/top-ups/${encodeURIComponent(hubKey)}`;
-    const tabs = topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey);
+    const tabs = await withCanonicalShopTabs(
+      topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey),
+    );
     catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
     const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
     const description = `خرید شارژ ${title} از شارژینو با پرداخت تومانی.`;
@@ -465,11 +470,13 @@ export default async function ShopHubPage({ params, searchParams }) {
     const hub = await loadHubByMarketGame(game?.id || gameName, game?.game_name || gameName);
     const href = `/shop/${key}/${encodeURIComponent(hubKey)}`;
     const tabKey = key === "items" ? "items" : "accounts";
-    const tabs = withFallbackHubTab(bannerTabsFromHub(hub), {
-      key: tabKey,
-      label: key === "items" ? "آیتم" : "اکانت",
-      href,
-    });
+    const tabs = await withCanonicalShopTabs(
+      withFallbackHubTab(bannerTabsFromHub(hub), {
+        key: tabKey,
+        label: key === "items" ? "آیتم" : "اکانت",
+        href,
+      }),
+    );
     return (
       <>
         <JsonLd
@@ -556,7 +563,9 @@ export default async function ShopHubPage({ params, searchParams }) {
       catalog.bannerName = topupBannerName(catalog.shop, hubKey, catalog.bannerName);
       const title = cleanPublicLabel(catalog.bannerName || catalog.gameName || store.label);
       const description = `خرید ارز ${title} از شارژینو با پرداخت تومانی.`;
-      const tabs = topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey);
+      const tabs = await withCanonicalShopTabs(
+        topupTabsFromShop(catalog.shop, bannerTabsFromHub(catalogHub), hubKey),
+      );
       return (
         <>
           <JsonLd

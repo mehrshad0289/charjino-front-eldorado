@@ -1,7 +1,7 @@
 import { onlyDigits, toFaDigits } from "./fa-digits";
 import { defaultOfferPlatforms } from "./offer-platforms";
 import { formatTomanInWords } from "./price";
-import { shopHubSlug } from "./shop-hub-slug";
+import { EFOOTBALL_ACCOUNTS_HUB, isEfootballMarketName, shopHubSlug } from "./shop-hub-slug";
 
 export const LISTING_PRICE_MIN = 10_000;
 export const LISTING_PRICE_MAX = 2_000_000_000;
@@ -94,6 +94,7 @@ export function listingShopHub(row) {
   if (row?.offer_type === "ConsoleGame") {
     return shopHubSlug(row?.attributes?.platform);
   }
+  if (isEfootballMarketName(row?.game_name)) return EFOOTBALL_ACCOUNTS_HUB;
   return shopHubSlug(row?.game_name);
 }
 

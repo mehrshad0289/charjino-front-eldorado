@@ -20,3 +20,10 @@ export function shopHubSlug(value) {
     .replace(/^-|-$/g, "")
     .toLowerCase();
 }
+
+/** Live accounts hub for eFootball. Do not use the top-up key `efootball`. */
+export const EFOOTBALL_ACCOUNTS_HUB = "e-football-accounts";
+
+export function isEfootballMarketName(value) {
+  return asString(value).toLowerCase().replace(/[\s\u200c\-_]+/g, "") === "efootball";
+}

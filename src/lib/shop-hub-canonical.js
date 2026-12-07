@@ -65,3 +65,17 @@ export async function canonicalMarketGamePath(id) {
     ""
   );
 }
+
+export async function withCanonicalShopTabs(tabs) {
+  const rows = Array.isArray(tabs) ? tabs : [];
+  return Promise.all(
+    rows.map(async (tab) => {
+      const href = asString(tab?.href).split("?")[0];
+      const match = href.match(/^\/shop\/(accounts|items|currency|boosting)\/([^/]+)$/);
+      if (!match) return tab;
+      const canonical = await canonicalShopHubPath(match[1], decodeURIComponent(match[2]));
+      if (!canonical || canonical === href || canonical === `/shop/${match[1]}`) return tab;
+      return { ...tab, href: canonical };
+    }),
+  );
+}
