@@ -33,6 +33,7 @@ import {
   catalogProductSeoBlocks,
   loadProductHub,
   withFallbackHubTab,
+  withRegionGiftCardTabs,
 } from "../../lib/gift-card-shop";
 import { catalogKeyHubKey, catalogKeyShopFromProduct, loadGameKeyProducts } from "../../lib/game-key-shop";
 import CrawlerLinkList from "../seo/crawler-link-list";
@@ -61,11 +62,13 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
   const hubKey = catalogKeyHubKey(product);
   const hub = (await loadProductHub(hubKey)) || (hubKey !== "pc" ? await loadProductHub("pc") : null);
   const gamesHref = `${SHOP_GAMES_HREF}/${encodeURIComponent(consoleShopKey(catalog.platform) || "pc")}`;
-  const tabs = withFallbackHubTab(bannerTabsFromHub(hub), {
-    key: "games",
-    label: FA.games,
-    href: gamesHref,
-  });
+  const tabs = await withRegionGiftCardTabs(
+    withFallbackHubTab(bannerTabsFromHub(hub), {
+      key: "games",
+      label: FA.games,
+      href: gamesHref,
+    }),
+  );
   const activeTab = activeHubTabKey(tabs, path, steamGift ? "gift-cards" : "games");
   const guideFaq = buyGuideFaqItems(product?.buyGuide);
   const faqItems = guideFaq.length ? guideFaq : catalogKeyShopFaq(name, catalog.kind);

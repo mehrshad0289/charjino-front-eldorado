@@ -773,6 +773,22 @@ export function bannerTabsFromHub(hub) {
   return sortBannerTabs(tabs);
 }
 
+export async function withRegionGiftCardTabs(tabs) {
+  const rows = Array.isArray(tabs) ? tabs : [];
+  return Promise.all(
+    rows.map(async (tab) => {
+      const href = asString(tab.href);
+      if (asString(tab.key) !== "gift-cards" || !href.startsWith("/gift-card/")) return tab;
+      const id = normalizeGiftPlatform(href.replace(/^\/gift-card\//, "").split("/")[0]);
+      if (!id || isDedicatedGiftShop(id) || !isGiftBrandHubRequest(id)) return tab;
+      const shop = await loadGiftCardShop(id);
+      const next = asString(shop?.redirectTo);
+      if (!next || next === href) return tab;
+      return { ...tab, href: next };
+    }),
+  );
+}
+
 export function withFallbackHubTab(tabs, fallback) {
   const rows = Array.isArray(tabs) ? [...tabs] : [];
   const key = asString(fallback?.key);

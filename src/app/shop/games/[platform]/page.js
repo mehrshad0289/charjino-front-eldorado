@@ -15,7 +15,7 @@ import {
   labelConsoleOffer,
   schemaConsoleFacets,
 } from "../../../../lib/console-games";
-import { activeHubTabKey, bannerTabsFromHub, loadProductHub, tabForStoreCategory, withFallbackHubTab } from "../../../../lib/gift-card-shop";
+import { activeHubTabKey, bannerTabsFromHub, loadProductHub, tabForStoreCategory, withFallbackHubTab, withRegionGiftCardTabs } from "../../../../lib/gift-card-shop";
 import { productHref } from "../../../../lib/format-toman";
 import { listingToOffer, loadPlatformListings } from "../../../../lib/store-engine";
 import {
@@ -73,11 +73,13 @@ export default async function ConsolePlatformPage({ params, searchParams }) {
   const sell = apiRow ? Boolean(apiRow.sell_enabled) : Boolean(row.sell);
   const titleFa = apiRow?.title_fa || row.title;
   const hub = await loadProductHub(hubKey);
-  const tabs = withFallbackHubTab(
-    bannerTabsFromHub(hub).filter((tab) =>
-      ["games", "gift-cards", "subscription", "game-pass", "instant-use"].includes(tab.key),
+  const tabs = await withRegionGiftCardTabs(
+    withFallbackHubTab(
+      bannerTabsFromHub(hub).filter((tab) =>
+        ["games", "gift-cards", "subscription", "game-pass", "instant-use"].includes(tab.key),
+      ),
+      { key: "games", label: "بازی", href: `/shop/games/${hubKey}` },
     ),
-    { key: "games", label: "بازی", href: `/shop/games/${hubKey}` },
   );
   const href = `/shop/games/${hubKey}`;
   const q = typeof query.q === "string" ? query.q.trim() : "";
