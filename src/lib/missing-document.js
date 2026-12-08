@@ -1,10 +1,11 @@
 import { ApiError, serverFetch } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import { decodeBlogSlug, isBlogFileParam } from "./blog";
-import { loadGiftCardShop, normalizeGiftPlatform } from "./gift-card-shop";
+import { loadGiftCardShop, loadTopupShop, normalizeGiftPlatform } from "./gift-card-shop";
 import { isStoreCategoryKey } from "./store-engine";
 import { resolveShopHubSeo } from "./shop-seo";
 import { normalizePath } from "./legacy-redirects.mjs";
+import { findAmountByVariantSlug, normalizeVariantSlug } from "./sku-variant";
 
 const PRODUCT = "محصول پیدا نشد";
 const CATEGORY = "دسته پیدا نشد";
@@ -81,6 +82,27 @@ async function giftCardMissing(platform) {
   return null;
 }
 
+function amountShopMissing(shop, variant) {
+  const slug = normalizeVariantSlug(variant);
+  if (!slug) return PAGE;
+  if (!shop?.gameName) return PAGE;
+  const found = findAmountByVariantSlug(shop.amounts, slug)
+    || findAmountByVariantSlug(shop.allAmounts, slug);
+  return found ? null : PAGE;
+}
+
+async function giftCardVariantMissing(platform, variant) {
+  const id = normalizeGiftPlatform(platform);
+  if (!id) return PAGE;
+  const shop = await loadGiftCardShop(id);
+  const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
+  return amountShopMissing(shop?.amounts?.length ? shop : plus, variant);
+}
+
+async function topupVariantMissing(hub, variant) {
+  return amountShopMissing(await loadTopupShop(hub), variant);
+}
+
 async function shopMissing(segments) {
   const key = String(segments[0] || "").toLowerCase();
   if (!isStoreCategoryKey(key)) return CATEGORY;
@@ -101,6 +123,18 @@ async function missingTitle(pathname) {
     return catalogCategoryMissing(decodeBlogSlug(segments[2]));
   }
   if (segments[0] === "gift-card" && segments.length === 2) return giftCardMissing(decodeBlogSlug(segments[1]));
+  if (segments[0] === "gift-card" && segments.length === 3) {
+    return giftCardVariantMissing(decodeBlogSlug(segments[1]), decodeBlogSlug(segments[2]));
+  }
+  if (segments[0] === "shop" && segments[1] === "top-ups" && segments.length === 4) {
+    return topupVariantMissing(decodeBlogSlug(segments[2]), decodeBlogSlug(segments[3]));
+  }
+  if (segments[0] === "playstation-plus" && segments.length === 2) {
+    return amountShopMissing(await loadGiftCardShop("playstation-plus"), decodeBlogSlug(segments[1]));
+  }
+  if (segments[0] === "xbox-game-pass" && segments.length === 2) {
+    return amountShopMissing(await loadGiftCardShop("xbox-game-pass"), decodeBlogSlug(segments[1]));
+  }
   if (segments[0] === "shop" && segments.length >= 2 && segments.length <= 3) return shopMissing(segments.slice(1));
   return null;
 }

@@ -631,6 +631,7 @@ function emptyShop(id) {
     bannerName: "",
     regions: [],
     amounts: [],
+    allAmounts: [],
     bannerIcon: "",
     buyerFieldsByHandle: {},
     shop: null,
@@ -1077,7 +1078,8 @@ export async function loadGiftCardShop(platform, options = {}) {
   const requestedHref = giftShopHref(id);
   if (family !== id && !isGiftBrandHubRequest(id)) {
     const scoped = products.filter((item) => giftShopHrefFromProduct(item) === requestedHref);
-    if (scoped.length) products = scoped;
+    if (!scoped.length) return emptyShop(id);
+    products = scoped;
   }
 
   let buyerFieldsByHandle = {};
