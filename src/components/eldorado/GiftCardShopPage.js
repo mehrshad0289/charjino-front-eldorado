@@ -28,14 +28,12 @@ import {
   giftBrandPageSeo,
   giftHubPlatform,
   giftShopFamilyKey,
-  isPlayStationPlusPlatform,
+  giftShopHref,
   isTelegramShopId,
-  isXboxGamePassPlatform,
   loadGiftBrandPage,
   loadGiftCardShop,
   loadProductHub,
   normalizeGiftPlatform,
-  telegramShopHref,
   withRegionGiftCardTabs,
 } from "../../lib/gift-card-shop";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
@@ -50,21 +48,22 @@ import {
   skuVariantDocumentTitle,
   skuVariantHeading,
   variantCrawlerLinks,
+  variantShopPath,
 } from "../../lib/sku-variant";
 
 export default async function GiftCardShopPage({ platform, initialSkuId = null, variantSlug = null }) {
   const id = normalizeGiftPlatform(platform || "");
   if (!id) notFound();
-  if (isPlayStationPlusPlatform(id)) permanentRedirect("/gift-card/playstation");
-  if (isXboxGamePassPlatform(id)) permanentRedirect("/xbox-game-pass");
   const family = giftShopFamilyKey(id) || id;
   const catalog = await loadGiftCardShop(id);
-  const telegramHref = telegramShopHref(id);
-  if (variantSlug) {
-    if (telegramHref) permanentRedirect(`${telegramHref}/${variantSlug}`);
-  } else {
-    if (telegramHref) permanentRedirect(telegramHref);
-    if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
+  const requestedShop = `/gift-card/${id}`;
+  const requestedPath = variantSlug ? variantShopPath(requestedShop, variantSlug) : requestedShop;
+  const liveShop = giftShopHref(id);
+  const livePath = variantSlug ? variantShopPath(liveShop, variantSlug) : liveShop;
+  if (livePath && requestedPath && livePath !== requestedPath) permanentRedirect(livePath);
+  if (catalog.redirectTo) {
+    const dest = variantSlug ? variantShopPath(catalog.redirectTo, variantSlug) : catalog.redirectTo;
+    if (dest && dest !== requestedPath) permanentRedirect(dest);
   }
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
   if (!catalog.gameName && !plus?.gameName) notFound();
@@ -96,7 +95,10 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null, 
   const routedAmounts = Array.isArray(catalog.allAmounts) && catalog.allAmounts.length
     ? catalog.allAmounts
     : catalog.amounts;
-  const variantAmount = variantSlug ? findAmountByVariantSlug(routedAmounts, variantSlug) : null;
+  const variantAmount = variantSlug
+    ? findAmountByVariantSlug(catalog.amounts, variantSlug)
+      || findAmountByVariantSlug(routedAmounts, variantSlug)
+    : null;
   if (variantSlug && !variantAmount) notFound();
   let name = catalog.bannerName || catalog.gameName || plus?.bannerName || plus?.gameName;
   if (id === "playstation" && (!catalog.gameName || /plus|پلاس/i.test(name))) {

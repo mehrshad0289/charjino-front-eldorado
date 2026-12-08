@@ -58,6 +58,7 @@ export default function SubscriptionBuyFlow({
     img: row.img || productIcon,
     imgAlt: row.label || row.name,
     ariaLabel: row.label || row.name,
+    href: row.href,
   }));
   const selected = visibleAmounts.find((row) => row.key === selectedKey) || null;
   const coupon = useCheckoutCoupon(selected?.skuId);

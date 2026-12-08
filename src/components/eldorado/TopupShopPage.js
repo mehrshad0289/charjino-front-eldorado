@@ -68,7 +68,10 @@ export default function TopupShopPage({
   const routedAmounts = Array.isArray(catalog?.allAmounts) && catalog.allAmounts.length
     ? catalog.allAmounts
     : catalog?.amounts;
-  const variantAmount = variantSlug ? findAmountByVariantSlug(routedAmounts, variantSlug) : null;
+  const variantAmount = variantSlug
+    ? findAmountByVariantSlug(catalog?.amounts, variantSlug)
+      || findAmountByVariantSlug(routedAmounts, variantSlug)
+    : null;
   if (variantSlug && !variantAmount) notFound();
   const variantHeading = variantAmount ? skuVariantHeading(name, variantAmount) : "";
   const seo = hubSeo(catalog?.shop, name, catalog?.heroProduct);

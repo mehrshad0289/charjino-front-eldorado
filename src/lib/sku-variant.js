@@ -1,9 +1,10 @@
 /**
- * Stable storefront slug for one catalog SKU (gift-card / top-up package).
+ * Stable storefront slug for one shop package (gift / top-up / subscription).
  * Keep in sync with Backend-charjino/app/Modules/Catalog/SkuVariantSlug.php.
  *
- * Built from face value or package name (50-stars, 20-usd, 60-uc), never from
- * price or sort order. Duplicate slugs on the same shop get `-{skuId}`.
+ * Identity is the package value (qty + unit, plus leftover plan words), never
+ * price, sort order, or a brand-specific rule. Duplicate SKU rows of the same
+ * value share one slug so language twins are one page, not `-{skuId}` URLs.
  */
 
 const UNIT_ALIASES = {
@@ -77,6 +78,11 @@ const ISO_UNITS = new Set([
   "zar", "rub", "uah", "czk", "huf", "ron", "ils",
 ]);
 
+const TOKEN_STOP = new Set([
+  "of", "the", "and", "for", "with", "pack", "card", "gift", "value", "code",
+  "from", "to", "a", "an", "or", "on", "in",
+]);
+
 function asString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -109,9 +115,27 @@ export function formatVariantQuantity(value) {
   return String(n).replace(".", "-");
 }
 
+function slugToken(raw) {
+  const folded = foldUnit(raw);
+  if (!/^[a-z][a-z0-9]{1,15}$/.test(folded)) return "";
+  if (TOKEN_STOP.has(folded)) return "";
+  return folded;
+}
+
+function nameUnit(raw) {
+  return knownUnit(raw) || slugToken(raw);
+}
+
 function slugFromAmountUnit(amount, unit) {
   const qty = formatVariantQuantity(amount);
   const key = knownUnit(unit);
+  if (!qty || !key) return "";
+  return `${qty}-${key}`;
+}
+
+function slugFromNameAmountUnit(amount, unit) {
+  const qty = formatVariantQuantity(amount);
+  const key = nameUnit(unit);
   if (!qty || !key) return "";
   return `${qty}-${key}`;
 }
@@ -123,10 +147,41 @@ function parseAmountUnit(text) {
   let match = pattern.exec(raw);
   while (match) {
     const qty = match[1].replace(",", ".");
-    const slug = slugFromAmountUnit(qty, match[2]);
+    const slug = slugFromNameAmountUnit(qty, match[2]);
     if (slug) return slug;
     match = pattern.exec(raw);
   }
+  return "";
+}
+
+function splitQtyUnit(slug) {
+  const i = asString(slug).lastIndexOf("-");
+  if (i < 1) return { qty: "", unit: "" };
+  return { qty: slug.slice(0, i), unit: slug.slice(i + 1) };
+}
+
+function distinctivePrefix(row, qtyUnit) {
+  if (!qtyUnit) return "";
+  const { qty, unit } = splitQtyUnit(qtyUnit);
+  const text = latinDigits(row?.nameEn || row?.name_en || row?.label || row?.name || "");
+  const tokens = text.toLowerCase().match(/[a-z][a-z0-9]{1,15}/g) || [];
+  const leftover = [];
+  for (const token of tokens) {
+    if (TOKEN_STOP.has(token)) continue;
+    if (qty && token === String(qty).replace(/-/g, "")) continue;
+    if (unit && (knownUnit(token) === unit || slugToken(token) === unit)) continue;
+    leftover.push(token);
+  }
+  return leftover.slice(0, 3).join("-");
+}
+
+function nameFallbackSlug(row) {
+  const text = latinDigits(row?.nameEn || row?.name_en || row?.name || row?.label || row?.code || "");
+  const slug = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (slug.length >= 2 && slug.length <= 60) return slug;
   return "";
 }
 
@@ -138,20 +193,27 @@ function faceSlug(row) {
 }
 
 export function packageVariantBase(row) {
-  return (
-    faceSlug(row) ||
+  const fromFace = faceSlug(row);
+  if (fromFace) return fromFace;
+  const qtyUnit =
     parseAmountUnit(row?.nameEn || row?.name_en) ||
     parseAmountUnit(row?.name) ||
     parseAmountUnit(row?.faceLabel) ||
     parseAmountUnit([asString(row?.label), asString(row?.sub)].filter(Boolean).join(" ")) ||
     parseAmountUnit(row?.code) ||
-    ""
-  );
+    "";
+  const prefix = distinctivePrefix(row, qtyUnit);
+  if (qtyUnit && prefix) return `${prefix}-${qtyUnit}`;
+  if (qtyUnit) return qtyUnit;
+  return nameFallbackSlug(row);
 }
 
 export function shopSupportsVariantPages(href) {
-  const path = asString(href).split("?")[0];
-  return path.startsWith("/gift-card/") || path.startsWith("/shop/top-ups/");
+  const path = asString(href).split("?")[0].replace(/\/+$/, "");
+  if (path.startsWith("/gift-card/") || path.startsWith("/shop/top-ups/")) return true;
+  if (path === "/playstation-plus" || path.startsWith("/playstation-plus/")) return true;
+  if (path === "/xbox-game-pass" || path.startsWith("/xbox-game-pass/")) return true;
+  return false;
 }
 
 export function normalizeVariantSlug(value) {
@@ -171,20 +233,11 @@ export function withVariantPaths(amounts, shopHref) {
   const rows = Array.isArray(amounts) ? amounts : [];
   const href = asString(shopHref).split("?")[0];
   if (!shopSupportsVariantPages(href)) return rows;
-  const prepared = rows.map((row) => {
+  return rows.map((row) => {
     const skuId = Number(row?.skuId || row?.id);
-    const base = packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku");
-    return { row, base, skuId };
-  });
-  const counts = new Map();
-  for (const item of prepared) {
-    counts.set(item.base, (counts.get(item.base) || 0) + 1);
-  }
-  return prepared.map((item) => {
-    const collide = (counts.get(item.base) || 0) > 1 && item.skuId > 0;
-    const variantSlug = collide ? `${item.base}-${item.skuId}` : item.base;
+    const variantSlug = packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku");
     return {
-      ...item.row,
+      ...row,
       variantSlug,
       href: variantShopPath(href, variantSlug),
     };

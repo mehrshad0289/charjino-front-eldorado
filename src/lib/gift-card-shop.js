@@ -223,19 +223,20 @@ export function giftShopFamilyKey(value) {
   if (!id) return "";
   if (isPlayStationPlusPlatform(id)) return "playstation-plus";
   if (isXboxGamePassPlatform(id)) return "xbox-game-pass";
-  if (id === "telegram-stars" || id.startsWith("telegram-stars-")) return "telegram-stars";
+  if (id === "telegram" || id === "telegram-stars" || id.startsWith("telegram-stars-")) return "telegram-stars";
   if (id === "telegram-premium" || id.startsWith("telegram-premium-")) return "telegram-premium";
   return giftBrandFromHandle(id) || id;
 }
 
 function isDedicatedGiftShop(value) {
-  const family = giftShopFamilyKey(value) || normalizeGiftPlatform(value);
+  const id = normalizeGiftPlatform(value);
+  if (!id || id === "telegram") return false;
+  const href = giftShopHref(id);
   return (
-    isPlayStationPlusPlatform(family) ||
-    isXboxGamePassPlatform(family) ||
-    family === "telegram-stars" ||
-    family === "telegram-premium" ||
-    isTelegramShopId(family)
+    href === "/playstation-plus" ||
+    href === "/xbox-game-pass" ||
+    href === "/gift-card/telegram-stars" ||
+    href === "/gift-card/telegram-premium"
   );
 }
 
@@ -1180,14 +1181,17 @@ export async function loadGiftCardShop(platform, options = {}) {
     products.length > 0 && products.every((item) => asRecord(item).temporarilyUnavailable === true);
   const regionShopHref = pickGiftRegionShopHref(products, id);
   const isBrandHub = false;
-  const familyRoot = family === id || isGiftBrandHubRequest(id);
+  const liveHref = giftShopHref(id);
+  const familyRoot = family === id || isGiftBrandHubRequest(id) || (liveHref !== requestedHref);
   const redirectTo = isDedicatedGiftShop(id) || !familyRoot
     ? ""
     : regionShopHref && regionShopHref !== requestedHref
       ? regionShopHref
       : canonicalHref && canonicalHref !== requestedHref
         ? canonicalHref
-        : "";
+        : liveHref && liveHref !== requestedHref
+          ? liveHref
+          : "";
 
   return {
     platform: id,
