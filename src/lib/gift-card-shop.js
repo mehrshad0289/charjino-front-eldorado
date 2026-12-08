@@ -10,6 +10,7 @@ import { SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF, SHOP_TOPUPS_HREF } from "../comp
 import { hrefWithSku } from "./sku-query";
 import { withVariantPaths } from "./sku-variant";
 import { dedicatedSubscriptionHub } from "./dedicated-subscription-shop";
+import { giftFamilyRegionPicker, matchesGiftDelivery } from "./gift-family-region-picker";
 
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
@@ -981,19 +982,6 @@ function pickActiveGiftProduct(products, requestedId) {
   );
 }
 
-function regionHrefsFromProducts(products) {
-  const hrefs = {};
-  const ranked = [...products].sort((left, right) => Number(Boolean(asRecord(right).isPopular)) - Number(Boolean(asRecord(left).isPopular)));
-  for (const item of ranked) {
-    const rec = asRecord(item);
-    const region = asString(rec.region);
-    if (!region || hrefs[region]) continue;
-    const href = giftShopHrefFromProduct(rec);
-    if (href) hrefs[region] = href;
-  }
-  return hrefs;
-}
-
 function overlayProductSeo(products, detail) {
   const rec = asRecord(detail);
   const handle = asString(rec.handle);
@@ -1013,12 +1001,6 @@ function overlayProductSeo(products, detail) {
       shortDescription: rec.shortDescription || item.shortDescription,
     };
   });
-}
-
-function matchesGiftDelivery(product, giftDelivery) {
-  const rec = asRecord(product);
-  const instant = rec.instantUse === true || asString(rec.giftDelivery) === "instant_use";
-  return giftDelivery === "instant_use" ? instant : !instant;
 }
 
 export async function loadGiftCardShop(platform, options = {}) {
@@ -1076,6 +1058,11 @@ export async function loadGiftCardShop(platform, options = {}) {
   });
   products.sort((left, right) => Number(isTelegramDirectProduct(right)) - Number(isTelegramDirectProduct(left)));
   if (products.length === 0) return emptyShop(id);
+  const familyProducts = products.filter((item) => {
+    if (!belongsToShop(item, family)) return false;
+    if (isGiftBrandHubRequest(id)) return true;
+    return matchesGiftDelivery(item, giftDelivery);
+  });
   const requestedHref = giftShopHref(id);
   if (family !== id && !isGiftBrandHubRequest(id)) {
     const scoped = products.filter((item) => giftShopHrefFromProduct(item) === requestedHref);
@@ -1103,9 +1090,8 @@ export async function loadGiftCardShop(platform, options = {}) {
     }
   }
   const heroProduct = pickActiveGiftProduct(products, id) || asRecord(products[0]);
+  const { regions, regionHrefs } = giftFamilyRegionPicker(familyProducts, giftShopHrefFromProduct);
 
-  const regions = [];
-  const seenRegion = new Set();
   let amounts = [];
   let bannerIcon = asString(heroProduct.thumbnail) || asString(heroProduct.imageUrl) || asString(heroProduct.image);
   let gameName =
@@ -1121,10 +1107,6 @@ export async function loadGiftCardShop(platform, options = {}) {
     const region = asString(rec.region);
     const thumbnail = asString(rec.thumbnail) || asString(rec.imageUrl) || asString(rec.image);
     if (!bannerIcon && thumbnail) bannerIcon = thumbnail;
-    if (region && !seenRegion.has(region)) {
-      seenRegion.add(region);
-      regions.push(region);
-    }
     const skus = Array.isArray(rec.skus) ? rec.skus : [];
     if (!handle || skus.length === 0) continue;
     for (const raw of skus) {
@@ -1133,10 +1115,6 @@ export async function loadGiftCardShop(platform, options = {}) {
       const name = asString(sku.name) || asString(sku.nameEn);
       if (!Number.isFinite(price) || price <= 0) continue;
       const amountRegion = asString(sku.region) || region;
-      if (amountRegion && !seenRegion.has(amountRegion)) {
-        seenRegion.add(amountRegion);
-        regions.push(amountRegion);
-      }
       const face = sku.face && typeof sku.face === "object" ? sku.face : null;
       const faceLabel = asString(face?.label);
       const usdLabel = asString(face?.usdLabel);
@@ -1169,7 +1147,6 @@ export async function loadGiftCardShop(platform, options = {}) {
     }
   }
 
-  regions.sort((a, b) => a.localeCompare(b, "fa"));
   amounts = withVariantPaths(amounts, giftShopHref(id));
   amounts.sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label, "fa"));
   const allAmounts = amounts;
@@ -1215,7 +1192,7 @@ export async function loadGiftCardShop(platform, options = {}) {
     seoDescription: asString(heroProduct.seoDescription),
     description: asString(heroProduct.description),
     indexable: heroProduct.indexable !== false,
-    regionHrefs: regionHrefsFromProducts(products),
+    regionHrefs,
     initialRegion: asString(heroProduct.region),
     canonicalHref,
     redirectTo,
