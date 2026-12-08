@@ -1,6 +1,6 @@
 /**
- * Stable storefront slug for one shop package (gift / top-up / subscription).
- * Keep in sync with Backend-charjino/app/Modules/Catalog/SkuVariantSlug.php.
+ * Fallback slug for a shop package when the API has not yet sent `path`.
+ * Live URLs come from PublicSku.path (`StorefrontHref::sku` in Laravel).
  *
  * Identity is the package value (qty + unit, plus leftover plan words), never
  * price, sort order, or a brand-specific rule. Duplicate SKU rows of the same
@@ -210,7 +210,7 @@ export function packageVariantBase(row) {
 
 export function shopSupportsVariantPages(href) {
   const path = asString(href).split("?")[0].replace(/\/+$/, "");
-  if (path.startsWith("/gift-card/") || path.startsWith("/shop/top-ups/")) return true;
+  if (path.startsWith("/gift-card/") || path.startsWith("/shop/top-ups/") || path.startsWith("/catalog/")) return true;
   if (path === "/playstation-plus" || path.startsWith("/playstation-plus/")) return true;
   if (path === "/xbox-game-pass" || path.startsWith("/xbox-game-pass/")) return true;
   return false;
@@ -229,13 +229,46 @@ export function variantShopPath(shopHref, slug) {
   return `${base}/${id}`;
 }
 
+export function catalogLifecycleRedirect(error, variantSlug) {
+  const status = Number(error?.statusCode || 0);
+  if (status !== 301 && status !== 308) return "";
+  const to = asString(error?.data?.to).split("?")[0].replace(/\/+$/, "");
+  if (!to.startsWith("/")) return "";
+  const slug = normalizeVariantSlug(variantSlug);
+  if (!slug) return to;
+  const parts = to.split("/").filter(Boolean);
+  if (parts[0] === "catalog" && parts.length === 2 && parts[1] !== "category") {
+    return `${to}/${slug}`;
+  }
+  return to;
+}
+
+export function canonicalOfferPath(amount) {
+  const path = asString(amount?.href || amount?.path).split("?")[0].replace(/\/+$/, "");
+  if (!shopSupportsVariantPages(path)) return "";
+  const parts = path.split("/").filter(Boolean);
+  if (path.startsWith("/shop/top-ups/")) return parts.length >= 4 ? path : "";
+  if (path === "/playstation-plus" || path === "/xbox-game-pass") return "";
+  if (path.startsWith("/playstation-plus/") || path.startsWith("/xbox-game-pass/")) return path;
+  return parts.length >= 3 ? path : "";
+}
+
 export function withVariantPaths(amounts, shopHref) {
   const rows = Array.isArray(amounts) ? amounts : [];
   const href = asString(shopHref).split("?")[0];
-  if (!shopSupportsVariantPages(href)) return rows;
   return rows.map((row) => {
+    const apiPath = asString(row?.path).split("?")[0];
+    const apiSlug = asString(row?.variantSlug);
+    if (apiPath && shopSupportsVariantPages(apiPath)) {
+      return {
+        ...row,
+        variantSlug: apiSlug || apiPath.slice(apiPath.lastIndexOf("/") + 1),
+        href: apiPath,
+      };
+    }
+    if (!shopSupportsVariantPages(href)) return row;
     const skuId = Number(row?.skuId || row?.id);
-    const variantSlug = packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku");
+    const variantSlug = apiSlug || packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku");
     return {
       ...row,
       variantSlug,

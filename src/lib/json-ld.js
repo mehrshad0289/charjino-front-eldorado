@@ -256,7 +256,7 @@ function catalogSkuOfferRows({ product, skus, amounts, path, selectedSkuId }) {
     fromSkus.push({
       price,
       orderable: row?.orderable,
-      url: offerUrlForSku(basePath, id),
+      url: offerUrlForSku(basePath, id, row?.path || row?.href),
       sku: jsonLdSku(row?.code, charjinoSku(id)),
       skuId: id > 0 ? id : null,
     });

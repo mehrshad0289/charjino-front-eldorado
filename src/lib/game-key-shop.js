@@ -3,6 +3,7 @@ import { apiPaths } from "./api-paths";
 import { catalogNeedsIdAck } from "./catalog-checkout";
 import { formatTomanPrice, productHref } from "./format-toman";
 import { hrefWithSku } from "./sku-query";
+import { withVariantPaths } from "./sku-variant";
 import { preferFaTitle } from "./catalog-region";
 import {
   CONSOLE_PLATFORMS,
@@ -83,22 +84,28 @@ export function catalogKeyShopFromProduct(product) {
       from: formatTomanPrice(price),
       img: thumbnail,
       region,
-      href: sku.id && shopHref ? hrefWithSku(shopHref, sku.id) : shopHref || null,
+      path: asString(sku.path),
+      variantSlug: asString(sku.variantSlug),
+      href: asString(sku.path) || (sku.id && shopHref ? hrefWithSku(shopHref, sku.id) : shopHref || null),
       handle,
       code: asString(sku.code),
       name,
+      nameEn: asString(sku.nameEn || sku.name_en),
       instantUse: rec.instantUse === true,
       needsIdAck: catalogNeedsIdAck(rec),
     });
   }
 
   regions.sort((a, b) => a.localeCompare(b, "fa"));
+  const shopHref = handle ? productHref(handle) : "";
+  const routedAmounts = withVariantPaths(amounts, shopHref);
 
   return {
     gameName,
     bannerIcon: thumbnail,
     regions,
-    amounts,
+    amounts: routedAmounts,
+    allAmounts: routedAmounts,
     buyerFieldsByHandle: handle
       ? { [handle]: Array.isArray(rec.inputFields) ? rec.inputFields : [] }
       : {},

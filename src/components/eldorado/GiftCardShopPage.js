@@ -42,8 +42,10 @@ import { SHOP_GIFT_CARDS_HREF } from "./data/faCopy";
 import { PS_PLUS_BANNER } from "./data/shopSubscriptionData";
 import ProductMeta from "../seo/product-meta";
 import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
+import { amountForSku } from "../../lib/sku-query";
 import {
   amountsForVariantGrid,
+  canonicalOfferPath,
   findAmountByVariantSlug,
   skuVariantDocumentTitle,
   skuVariantHeading,
@@ -100,6 +102,12 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null, 
       || findAmountByVariantSlug(routedAmounts, variantSlug)
     : null;
   if (variantSlug && !variantAmount) notFound();
+  if (!variantSlug && initialSkuId) {
+    const dest = canonicalOfferPath(
+      amountForSku(catalog.amounts, initialSkuId) || amountForSku(routedAmounts, initialSkuId),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   let name = catalog.bannerName || catalog.gameName || plus?.bannerName || plus?.gameName;
   if (id === "playstation" && (!catalog.gameName || /plus|پلاس/i.test(name))) {
     name = PS_PLUS_BANNER.gameName;

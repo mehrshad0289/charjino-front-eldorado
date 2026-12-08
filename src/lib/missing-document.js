@@ -2,6 +2,7 @@ import { ApiError, serverFetch } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import { decodeBlogSlug, isBlogFileParam } from "./blog";
 import { loadGiftCardShop, loadTopupShop, normalizeGiftPlatform } from "./gift-card-shop";
+import { catalogKeyShopFromProduct } from "./game-key-shop";
 import { isStoreCategoryKey } from "./store-engine";
 import { resolveShopHubSeo } from "./shop-seo";
 import { normalizePath } from "./legacy-redirects.mjs";
@@ -25,14 +26,27 @@ async function statusOf(path) {
   }
 }
 
+async function catalogVariantMissing(handle, variant) {
+  const slug = normalizeVariantSlug(variant);
+  if (!handle || !slug) return PAGE;
+  try {
+    const product = await serverFetch(apiPaths.catalogProduct(handle));
+    if (!product?.title) return PRODUCT;
+    const shop = catalogKeyShopFromProduct(product);
+    const found = findAmountByVariantSlug(shop.amounts, slug);
+    return found ? null : PAGE;
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 404) return PRODUCT;
+    return null;
+  }
+}
+
 async function catalogProductMissing(handle) {
   try {
     const product = await serverFetch(apiPaths.catalogProduct(handle));
     return product?.title ? null : PRODUCT;
   } catch (error) {
-    if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 301 || error.statusCode === 308)) {
-      return PRODUCT;
-    }
+    if (error instanceof ApiError && error.statusCode === 404) return PRODUCT;
     return null;
   }
 }
@@ -121,6 +135,9 @@ async function missingTitle(pathname) {
   if (segments[0] === "catalog" && segments.length === 2) return catalogProductMissing(decodeBlogSlug(segments[1]));
   if (segments[0] === "catalog" && segments[1] === "category" && segments.length === 3) {
     return catalogCategoryMissing(decodeBlogSlug(segments[2]));
+  }
+  if (segments[0] === "catalog" && segments.length === 3) {
+    return catalogVariantMissing(decodeBlogSlug(segments[1]), decodeBlogSlug(segments[2]));
   }
   if (segments[0] === "gift-card" && segments.length === 2) return giftCardMissing(decodeBlogSlug(segments[1]));
   if (segments[0] === "gift-card" && segments.length === 3) {

@@ -20,12 +20,14 @@ import ProductMeta from "../seo/product-meta";
 import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
 import {
   amountsForVariantGrid,
+  canonicalOfferPath,
   findAmountByVariantSlug,
   skuVariantDocumentTitle,
   skuVariantHeading,
   variantCrawlerLinks,
 } from "../../lib/sku-variant";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { amountForSku } from "../../lib/sku-query";
 
 function hubFaq(shop, name) {
   const rows = Array.isArray(shop?.faq) ? shop.faq : [];
@@ -73,6 +75,12 @@ export default function TopupShopPage({
       || findAmountByVariantSlug(routedAmounts, variantSlug)
     : null;
   if (variantSlug && !variantAmount) notFound();
+  if (!variantSlug && initialSkuId) {
+    const dest = canonicalOfferPath(
+      amountForSku(catalog?.amounts, initialSkuId) || amountForSku(routedAmounts, initialSkuId),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   const variantHeading = variantAmount ? skuVariantHeading(name, variantAmount) : "";
   const seo = hubSeo(catalog?.shop, name, catalog?.heroProduct);
   const faqItems = hubFaq(catalog?.shop, name);

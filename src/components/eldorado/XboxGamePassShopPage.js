@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
@@ -23,7 +23,7 @@ import {
   loadGiftCardShop,
   loadProductHub,
 } from "../../lib/gift-card-shop";
-import { skuIdFromQuery } from "../../lib/sku-query";
+import { amountForSku, skuIdFromQuery } from "../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import JsonLd from "../seo/json-ld";
 import CrawlerLinkList from "../seo/crawler-link-list";
@@ -32,6 +32,7 @@ import { collectionPageJsonLd, howToJsonLd, shopHubProductJsonLd, shopVariantPro
 import { selectedOffer, productPathWithSku, productMetadataFields } from "../../lib/selected-offer";
 import {
   amountsForVariantGrid,
+  canonicalOfferPath,
   findAmountByVariantSlug,
   skuVariantDocumentTitle,
   skuVariantHeading,
@@ -50,6 +51,12 @@ export async function generateXboxGamePassMetadata({ searchParams, variantSlug =
       || findAmountByVariantSlug(shop.allAmounts, variantSlug)
     : null;
   if (variantSlug && !amount) notFound();
+  if (!variantSlug) {
+    const dest = canonicalOfferPath(
+      amountForSku(shop.amounts, query.sku) || amountForSku(shop.allAmounts, query.sku),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   const name = shop.bannerName || shop.gameName || "Xbox Game Pass";
   if (amount) {
     const offer = selectedOffer([amount], amount.skuId, amount.region);
@@ -89,6 +96,12 @@ export default async function XboxGamePassShopPage({ searchParams, variantSlug =
       || findAmountByVariantSlug(catalog.allAmounts, variantSlug)
     : null;
   if (variantSlug && !variantAmount) notFound();
+  if (!variantSlug) {
+    const dest = canonicalOfferPath(
+      amountForSku(catalog.amounts, query.sku) || amountForSku(catalog.allAmounts, query.sku),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   const hub = await loadProductHub("xbox");
   const brandPage = await loadGiftBrandPage("xbox-game-pass");
   const name = catalog.bannerName || catalog.gameName || "Xbox Game Pass";

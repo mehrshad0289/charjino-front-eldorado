@@ -60,7 +60,7 @@ function isFresh(chunk) {
 
 function allowInSitemap(path) {
   const raw = String(path || "").split("?")[0].trim();
-  if (!raw || raw === "/playstation-plus" || !isSitemapIndexablePath(raw) || isRetiredSitemapPath(raw)) return false;
+  if (!raw || !isSitemapIndexablePath(raw) || isRetiredSitemapPath(raw)) return false;
   return true;
 }
 
@@ -671,6 +671,8 @@ async function collectVariants() {
         code: sku.code,
         face: sku.face,
         label: sku.face?.label || sku.name,
+        path: sku.path,
+        variantSlug: sku.variantSlug,
       }));
     const assigned = withVariantPaths(packages, href);
     const stamp = sitemapLastmod(rec.updatedAt || rec.updated_at || rec.createdAt || rec.created_at) || null;

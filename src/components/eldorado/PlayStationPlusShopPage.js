@@ -30,7 +30,7 @@ import {
   loadGiftCardShop,
   loadProductHub,
 } from "../../lib/gift-card-shop";
-import { skuIdFromQuery } from "../../lib/sku-query";
+import { amountForSku, skuIdFromQuery } from "../../lib/sku-query";
 import { buildMetadata } from "@/lib/seo";
 import JsonLd from "../seo/json-ld";
 import CrawlerLinkList from "../seo/crawler-link-list";
@@ -39,6 +39,7 @@ import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, sho
 import { selectedOffer, productPathWithSku, productMetadataFields } from "../../lib/selected-offer";
 import {
   amountsForVariantGrid,
+  canonicalOfferPath,
   findAmountByVariantSlug,
   skuVariantDocumentTitle,
   skuVariantHeading,
@@ -51,15 +52,26 @@ export async function generatePlayStationPlusMetadata({ searchParams, variantSlu
   await connection();
   const query = searchParams ? await searchParams : {};
   const shop = await loadGiftCardShop("playstation-plus");
+  if (variantSlug && !shop?.amounts?.length) notFound();
   if (!shop?.amounts?.length) {
-    if (variantSlug) notFound();
-    permanentRedirect("/gift-card/playstation");
+    return buildMetadata({
+      title: "خرید پلی‌استیشن پلاس با تومان | شارژینو",
+      description: "خرید پلی‌استیشن پلاس از شارژینو. این اشتراک فعلاً در کاتالوگ موجود نیست.",
+      path: HUB,
+      noIndex: true,
+    });
   }
   const amount = variantSlug
     ? findAmountByVariantSlug(shop.amounts, variantSlug)
       || findAmountByVariantSlug(shop.allAmounts, variantSlug)
     : null;
   if (variantSlug && !amount) notFound();
+  if (!variantSlug) {
+    const dest = canonicalOfferPath(
+      amountForSku(shop.amounts, query.sku) || amountForSku(shop.allAmounts, query.sku),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   const name = shop.bannerName || shop.gameName || "پلی‌استیشن پلاس";
   if (amount) {
     const offer = selectedOffer([amount], amount.skuId, amount.region);
@@ -95,13 +107,32 @@ export default async function PlayStationPlusShopPage({ searchParams, variantSlu
   const catalog = await loadGiftCardShop("playstation-plus");
   if (!catalog.amounts?.length) {
     if (variantSlug) notFound();
-    permanentRedirect("/gift-card/playstation");
+    return (
+      <>
+        <CategoryNav activeCategory="Gift cards" />
+        <main className="mx-auto max-w-[682px] px-4 py-24 text-center">
+          <h1 className="text-2xl font-bold">خرید پلی‌استیشن پلاس</h1>
+          <p className="mt-4 text-base text-graytext">این اشتراک فعلاً در کاتالوگ موجود نیست.</p>
+          <Link href="/gift-card/playstation" className="mt-6 inline-flex font-bold text-linkblue">
+            گیفت کارت پلی‌استیشن
+          </Link>
+        </main>
+        <Footer />
+        <ChatBubble />
+      </>
+    );
   }
   const variantAmount = variantSlug
     ? findAmountByVariantSlug(catalog.amounts, variantSlug)
       || findAmountByVariantSlug(catalog.allAmounts, variantSlug)
     : null;
   if (variantSlug && !variantAmount) notFound();
+  if (!variantSlug) {
+    const dest = canonicalOfferPath(
+      amountForSku(catalog.amounts, query.sku) || amountForSku(catalog.allAmounts, query.sku),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   const gifts = catalog.gameName ? null : await loadGiftCardShop("playstation");
   const brandPage = await loadGiftBrandPage("playstation-plus");
   const hub = await loadProductHub("playstation");

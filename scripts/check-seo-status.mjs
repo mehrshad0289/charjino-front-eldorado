@@ -101,9 +101,14 @@ if (base) {
       `status ${response.status} canonical ${canonical?.[1] || ""}`,
     );
   }
-  const plus = await hit("/playstation-plus");
-  const plusPath = plus.location.replace(/^https?:\/\/[^/]+/i, "");
-  check("http playstation-plus 301", plus.status === 301 && plusPath === "/gift-card/playstation", `status ${plus.status} ${plus.location}`);
+  const plus = await fetch(`${base}/playstation-plus`, { redirect: "manual" });
+  const plusHtml = await plus.text();
+  const plusCanonical = plusHtml.match(/rel="canonical" href="([^"]+)"/);
+  check(
+    "http playstation-plus hub",
+    plus.status === 200 && plusCanonical?.[1]?.endsWith("/playstation-plus"),
+    `status ${plus.status} canonical ${plusCanonical?.[1] || plus.headers.get("location") || ""}`,
+  );
   const boosting = await hit("/shop/boosting");
   check("http boosting 404", boosting.status === 404, `status ${boosting.status}`);
   const article = await fetch(`${base}/blog/call-of-duty-mobile/codm-redeem-code`);

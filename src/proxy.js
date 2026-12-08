@@ -14,6 +14,7 @@ import { absoluteUrl } from "@/lib/site";
 import { lookupLegacyRedirect } from "@/lib/legacy-redirects.mjs";
 import { missingDocumentResponse } from "@/lib/missing-document";
 import { boostingShelfEmpty } from "@/lib/empty-shelf";
+import { giftCardPathToDedicatedShop } from "@/lib/dedicated-subscription-shop";
 
 function buildRequestHeadersWithAccessToken(request, accessToken) {
   const headers = new Headers(request.headers);
@@ -161,8 +162,9 @@ export async function proxy(request) {
   if (legacy) return legacy;
 
   const pathname = request.nextUrl.pathname;
-  if (pathname === "/playstation-plus" || pathname === "/playstation-plus/") {
-    const response = NextResponse.redirect(absoluteUrl("/gift-card/playstation"), 301);
+  const dedicatedFromGiftCard = giftCardPathToDedicatedShop(pathname);
+  if (dedicatedFromGiftCard) {
+    const response = NextResponse.redirect(absoluteUrl(dedicatedFromGiftCard), 301);
     response.headers.set("Cache-Control", "public, max-age=86400");
     return response;
   }

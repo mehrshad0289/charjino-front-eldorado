@@ -7,8 +7,9 @@ import {
   loadGiftCardShop,
   normalizeGiftPlatform,
 } from "../../../lib/gift-card-shop";
-import { skuIdFromQuery } from "../../../lib/sku-query";
-import { notFound } from "next/navigation";
+import { amountForSku, skuIdFromQuery } from "../../../lib/sku-query";
+import { canonicalOfferPath } from "../../../lib/sku-variant";
+import { notFound, permanentRedirect } from "next/navigation";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel, loadCatalogGroupSeo } from "../../../lib/shop-seo";
 import { shortHubGameName } from "../../../lib/catalog-region";
@@ -25,6 +26,12 @@ export async function generateMetadata({ params, searchParams }) {
   const plus = id === "playstation" && !shop?.isBrandHub ? await loadGiftCardShop("playstation-plus") : null;
   const hasHub = shop?.isBrandHub && ((shop.childLinks?.length || 0) > 0 || shop.brandPage || shop.temporarilyUnavailable);
   if (!hasHub && !shop?.gameName && !plus?.gameName) notFound();
+  if (!hasHub) {
+    const dest = canonicalOfferPath(
+      amountForSku(shop?.amounts, query.sku) || amountForSku(plus?.amounts, query.sku),
+    );
+    if (dest) permanentRedirect(dest);
+  }
   if (!hasHub && !(shop?.amounts?.length) && !(plus?.amounts?.length) && !shop?.temporarilyUnavailable) notFound();
   const family = shop?.familyId || giftShopFamilyKey(id) || id;
   const [brandPage, group] = await Promise.all([

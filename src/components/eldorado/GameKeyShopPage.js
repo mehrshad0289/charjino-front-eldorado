@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
 import GiftCardBuyFlow from "./GiftCardBuyFlow";
@@ -25,6 +25,7 @@ import {
   faqFromShopItems,
   faqPageJsonLd,
   howToJsonLd,
+  shopVariantProductJsonLd,
 } from "../../lib/json-ld";
 import { buyGuideFaqItems, buyGuideSeoBlocks } from "../../lib/buy-guide";
 import {
@@ -42,21 +43,50 @@ import { headingFromSeoTitle } from "../../lib/shop-seo";
 import { formatTomanPrice, productHref } from "../../lib/format-toman";
 import ProductMeta from "../seo/product-meta";
 import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
+import { amountForSku } from "../../lib/sku-query";
+import {
+  amountsForVariantGrid,
+  canonicalOfferPath,
+  findAmountByVariantSlug,
+  skuVariantDocumentTitle,
+  skuVariantHeading,
+  variantCrawlerLinks,
+} from "../../lib/sku-variant";
 
-export default async function GameKeyShopPage({ product, initialSkuId = null }) {
+export default async function GameKeyShopPage({ product, initialSkuId = null, variantSlug = null }) {
   const catalog = catalogKeyShopFromProduct(product);
   if (!catalog.amounts.length && !catalog.temporarilyUnavailable) notFound();
   const name = catalog.gameName;
   const handle = String(product?.handle || "").trim();
   const path = handle ? productHref(handle) : "";
+  const variantAmount = variantSlug
+    ? findAmountByVariantSlug(catalog.amounts, variantSlug)
+    : null;
+  if (variantSlug && !variantAmount) notFound();
+  if (!variantSlug && initialSkuId) {
+    const dest = canonicalOfferPath(amountForSku(catalog.amounts, initialSkuId));
+    if (dest) permanentRedirect(dest);
+  }
+  const gridAmounts = variantAmount
+    ? amountsForVariantGrid(catalog.amounts, variantAmount)
+    : catalog.amounts;
   const offer = selectedOffer(
-    catalog.amounts,
-    initialSkuId,
-    catalog.initialRegion,
-    !catalog.temporarilyUnavailable,
+    gridAmounts,
+    variantAmount?.skuId || initialSkuId,
+    variantAmount?.region || catalog.initialRegion,
+    variantAmount ? variantAmount.orderable !== false : !catalog.temporarilyUnavailable,
   );
-  const skuId = offer.skuId || initialSkuId;
-  const productPath = productPathWithSku(path, skuId);
+  const skuId = offer.skuId || variantAmount?.skuId || initialSkuId;
+  const productPath = variantAmount?.href || productPathWithSku(path, skuId);
+  const variantHeading = variantAmount ? skuVariantHeading(name, variantAmount) : "";
+  const crawlerItems = variantAmount
+    ? variantCrawlerLinks({
+        hubHref: path,
+        hubTitle: name,
+        amounts: catalog.amounts,
+        currentSlug: variantAmount.variantSlug,
+      })
+    : [];
   const steamGift = catalog.kind === "steam-gift";
   const chrome = GAME_KEY_SHOP_CHROME;
   const hubKey = catalogKeyHubKey(product);
@@ -77,6 +107,7 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
   const fallbackSeo = catalogKeyShopSeo(name, catalog.kind);
   const seo = {
     title:
+      variantHeading ||
       headingFromSeoTitle(catalog.seoTitle) ||
       headingFromSeoTitle(productSeo?.title) ||
       headingFromSeoTitle(guideSeo?.title) ||
@@ -102,20 +133,33 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
   return (
     <>
       <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
-      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, parent, { name, path }])} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "خانه", path: "/" }, parent, { name, path: productPath || path }])} />
       <JsonLd
-        data={catalogProductJsonLd({
-          product,
-          path,
-          skus: product?.skus,
-          amounts: catalog.amounts,
-          selectedSkuId: skuId,
-          selectedAmount: offer.amount,
-        })}
+        data={
+          variantAmount
+            ? shopVariantProductJsonLd({
+                name: skuVariantDocumentTitle(name, variantAmount),
+                path: variantAmount.href || productPath,
+                description: catalog.description || catalog.subtitle,
+                image: catalog.bannerIcon,
+                platform: catalog.platform,
+                family: catalog.kind === "steam-gift" ? "steam-gift" : "gamekey",
+                amount: variantAmount,
+                product,
+              })
+            : catalogProductJsonLd({
+                product,
+                path,
+                skus: product?.skus,
+                amounts: catalog.amounts,
+                selectedSkuId: skuId,
+                selectedAmount: offer.amount,
+              })
+        }
       />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <JsonLd data={howToJsonLd({ name: chrome.processTitle, steps: chrome.processSteps })} />
-      <CrawlerLinkList items={siblingKeys} label="کلید بازی مرتبط" />
+      <CrawlerLinkList items={crawlerItems.length ? crawlerItems : siblingKeys} label={crawlerItems.length ? "سایر مبالغ" : "کلید بازی مرتبط"} />
       <CategoryNav activeCategory={steamGift ? "Gift cards" : "Games"} />
       <RecordRecentView
         product={product}
@@ -166,11 +210,11 @@ export default async function GameKeyShopPage({ product, initialSkuId = null }) 
                   ) : null}
                 </div>
               ) : null}
-              {catalog.amounts.length ? (
+              {gridAmounts.length ? (
                 <GiftCardBuyFlow
                   key={handle}
                   regions={catalog.regions}
-                  amounts={catalog.amounts}
+                  amounts={gridAmounts}
                   productIcon={icon}
                   buyerFieldsByHandle={catalog.buyerFieldsByHandle}
                   initialSkuId={skuId}

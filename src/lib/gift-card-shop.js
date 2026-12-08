@@ -9,6 +9,7 @@ import { canonicalTopupHrefKey, hubRegionCode, joinTopupSearchText, pickTopupDis
 import { SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF, SHOP_TOPUPS_HREF } from "../components/eldorado/data/faCopy";
 import { hrefWithSku } from "./sku-query";
 import { withVariantPaths } from "./sku-variant";
+import { dedicatedSubscriptionHub } from "./dedicated-subscription-shop";
 
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
@@ -55,8 +56,8 @@ export function giftShopHref(platform) {
   if (!id) return "";
   const telegramHref = telegramShopHref(id);
   if (telegramHref) return telegramHref;
-  if (isPlayStationPlusPlatform(id)) return "/playstation-plus";
-  if (isXboxGamePassPlatform(id)) return "/xbox-game-pass";
+  const dedicated = dedicatedSubscriptionHub(id);
+  if (dedicated) return dedicated;
   return `/gift-card/${encodeURIComponent(id)}`;
 }
 
@@ -1155,7 +1156,9 @@ export async function loadGiftCardShop(platform, options = {}) {
         from: formatTomanPrice(price),
         img: thumbnail,
         region: amountRegion,
-        href: sku.id ? hrefWithSku(shopHref, sku.id) : shopHref,
+        path: asString(sku.path),
+        variantSlug: asString(sku.variantSlug),
+        href: asString(sku.path) || (sku.id ? hrefWithSku(shopHref, sku.id) : shopHref),
         handle,
         sort: denominationSort(name),
         name,
@@ -1452,7 +1455,9 @@ const loadTopupShopCached = cache(async function loadTopupShopCached(id) {
         was: sale ? formatTomanPrice(original) : "",
         img: thumbnail,
         region: isGenericTopupRegion(amountRegion) ? "" : amountRegion,
-        href: sku.id && shopHref ? hrefWithSku(shopHref, sku.id) : shopHref || null,
+        path: asString(sku.path),
+        variantSlug: asString(sku.variantSlug),
+        href: asString(sku.path) || (sku.id && shopHref ? hrefWithSku(shopHref, sku.id) : shopHref || null),
         handle,
         sort: denominationSort(name),
         name: title,

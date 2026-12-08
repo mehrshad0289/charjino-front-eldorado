@@ -1639,7 +1639,7 @@ export interface paths {
         put?: never;
         /**
          * Mark held Telegram Stars or Premium as delivered after a manual Fazer Telegram top-up
-         * @description `AdminOrderController::completeManual`. Telegram Stars at or above 1,000,000 toman and all Telegram Premium orders are held for fraud review. Completes the shop order without calling Fazer/Shop2 APIs. Admin copies `telegramUsername` and charges the buyer from Fazer Telegram.
+         * @description `AdminOrderController::completeManual`. Telegram Stars and Premium at or above 4,000,000 toman (`charjino.orders.telegram_stars_manual_toman`) are held for fraud review. Completes the shop order without calling Fazer/Shop2 APIs. Admin copies `telegramUsername` and charges the buyer from Fazer Telegram.
          */
         post: operations["adminCompleteManualOrder"];
         delete?: never;
@@ -1694,6 +1694,275 @@ export interface paths {
         };
         /** Today orders, revenue, pending fulfillment, supplier wallet */
         get: operations["adminDashboardSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics overview (cards, queues, monthly bars, YoY gauge, series, recent activity)
+         * @description `AdminAnalyticsController::overview`. Query dates are `YYYY-MM-DD` in Asia/Tehran; inclusive both ends.
+         *     Default range is the last 30 Tehran days including today. `compare=previous` (default) is the equal-length window ending the day before `from`.
+         *     Range longer than 400 inclusive days → 422. `compare=none` omits percent change.
+         *     Catalog collected = `orders.amount_toman` where `paid_at` is in range and status is paid/submitting/submitted/processing/completed/needs_review.
+         *     draft/awaiting_payment/cancelled/expired/failed/refund_pending/refunded are not collected. Rows with empty `paid_at` are counted in `paidWithoutTimestampCount` only.
+         *     Catalog gross profit uses rows whose `cost_usd_snapshot` and `fx_rate_snapshot` are both positive: `amount_toman − round_half_up(cost × fx)`. `discount_toman` is not subtracted again.
+         *     Market GMV excludes cart_pending, awaiting_payment, payment_verifying, canceled, expired, refunded, refunding.
+         *     Confirmed market revenue sums `fee_snapshot.platform_revenue_amount` for settling/settled only; reserve is not revenue.
+         *     Platform revenue = catalog gross profit (costed rows) + confirmed market revenue. Physical is not included. Reserve is not revenue.
+         *     `monthly` is two Shamsi years (current and previous), 12 catalog-collected values and 12 confirmed-market values each. `gauge` is current Shamsi year platform revenue vs previous year, percent capped at 100 with one decimal. `series` is catalog collected for the filter range plus the previous window at the same auto grain (hour ≤2 days, day ≤62, week ≤180, else Shamsi month; max 36 points).
+         *     `roles` is five mutually exclusive lifetime bars until the range end (catalog_only, market_buyer, seller, both, no_purchase). Admin users are excluded.
+         *     Shop admin without market_admin/finance still gets HTTP 200; market money series/totals are omitted (`marketPlatformRevenue` null, empty market bars) and `marketMoneyMessage` is set. Gauge then uses catalog gross profit only and `caption` says the market share is not in this role.
+         *     Does not replace `GET /admin/dashboard/summary`. No supplier HTTP calls.
+         */
+        get: operations["adminAnalyticsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics time series
+         * @description `AdminAnalyticsController::series`. Allowed `metric` values: `catalog_collected`, `catalog_gross_profit`, `catalog_orders`, `catalog_discount`, `catalog_completed`, `catalog_failed`, `catalog_refunded`, `market_gmv`, `market_platform_revenue`, `market_seller_payout`, `market_reserve`, `market_refunded`, `market_orders`, `users_created`, `payments_created`, `payments_verified`, `payments_failed`, `blog_published`, `tickets_created`, `physical_collected`, `physical_profit`. Unknown metric → 422. Physical metrics 404 `مسیر پیدا نشد.` when `physical.enabled` is false (same flag as `GET /admin/physical/health`).
+         *     Query dates `YYYY-MM-DD` Asia/Tehran, inclusive both ends. Range longer than 400 inclusive days → 422.
+         *     `grain=auto|hour|day|week|month`. Auto: hour ≤2 days, day ≤62, week ≤180, else Shamsi month. Grain is coarsened on the server if the series would exceed 36 points.
+         *     Shamsi month points include `jalali: { y, m }`. `t` is ISO-8601 UTC of the bucket start.
+         *     Catalog and confirmed-market formulas are the same as overview. Without market_admin/finance, market money metrics return HTTP 200 with empty `points` and `marketMoneyMessage`.
+         */
+        get: operations["adminAnalyticsSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics users page (new members, roles, repeat buyers, first purchase, OTP, favorites)
+         * @description `AdminAnalyticsController::users`. Same range query as overview (`YYYY-MM-DD` Asia/Tehran, max 400 inclusive days).
+         *     New members = `users.created_at` in range and `role` is not `admin`. Cumulative series is non-admin members until each bucket end.
+         *     Roles are lifetime until the range end, five mutually exclusive bars; `role=admin` is in none of them.
+         *     Repeat catalog buyers: among user ids with catalog collected in range, percent who also had collected before `from`. Denominator 0 → `repeatCatalog.label` / card `deltaLabel` is `در این بازه خریدی نیست` (not `بازهٔ قبل صفر`).
+         *     First purchase: users whose first catalog collected `paid_at` is in range; median/mean days from `users.created_at` to that `paid_at`.
+         *     Purchase distribution is lifetime catalog collected until range end, buckets 0 / 1 / 2 / 3–5 / 6+.
+         *     OTP counts `otp_challenges.created_at` in range only. The model has no success status column (verify deletes the row). Response never includes phone, code, or `code_hash`. `otpNote` explains the created-only count.
+         *     Favorites are the top 10 products by `user_favorites` rows, labeled with `products.title`, `href` `/catalog/products/{id}`.
+         */
+        get: operations["adminAnalyticsUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics catalog sales (area series, family, product, group, funnel, coupons, low-profit SKUs)
+         * @description `AdminAnalyticsController::catalog`. Same range query as overview (`YYYY-MM-DD` Asia/Tehran, max 400 inclusive days).
+         *     Collected = `orders` with `paid_at` in range and status paid/submitting/submitted/processing/completed/needs_review.
+         *     Gross profit = `amount_toman − round_half_up(cost_usd_snapshot × fx_rate_snapshot)` only when both cost fields are positive. `discount_toman` is not subtracted again.
+         *     Area series uses auto grain (hour ≤2 days, day ≤62, week ≤180, else Shamsi month; max 36 points) for `catalog_collected` and `catalog_gross_profit` — same numbers as `GET /admin/analytics/series`.
+         *     Family bars use `orders.fulfillment_type`: topup/giftcard/gamekey/steam-topup/steam-gift; any other value is `سایر`.
+         *     Product bars are top 10 by collected `amount_toman` plus `other`. Group bars use Eloquent `Order::product()` then `Product::catalogGroup()`.
+         *     Funnel counts orders with `created_at` in range, then those with a `payments` row, then collected (`paid_at` in range), then `status=completed`.
+         *     Average basket = collected amount / collected order count; denominator 0 → value 0 and `در این بازه سفارشی نیست`.
+         *     Completion rate = completed collected / collected count.
+         *     Coupon stats follow `Coupon::usedQuery` (cancelled/expired excluded): sum `discount_toman` on collected rows with `coupon_id`, order count, top 10 codes.
+         *     Low-profit SKU table: SKUs with at least 3 costed collected orders in range, lowest gross profit first (negative allowed). Empty table uses `در این بازه رکوردی نیست`.
+         *     JSON never includes phone, requirements, or payment `raw`.
+         */
+        get: operations["adminAnalyticsCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics payments and delivery (verify rate, provider bars, medians, refunds, alerts)
+         * @description `AdminAnalyticsController::payments`. Same range query as overview (`YYYY-MM-DD` Asia/Tehran, max 400 inclusive days).
+         *     Payments created/verified/failed count `payments.created_at` in range. Verify rate = verified / (verified + failed). `created` and `redirected` are not in the denominator. Denominator 0 → card value 0 and `پرداخت بسته‌شده‌ای نیست`.
+         *     Provider bars are top 10 `payments.provider` plus `other`.
+         *     Minutes to pay: median minutes `orders.created_at` → `paid_at` for catalog collected in range (status paid/submitting/submitted/processing/completed/needs_review). Minutes to complete: median `paid_at` → `completed_at` for `status=completed` with `completed_at` in range.
+         *     Failed delivery: `orders.status=failed` with `failed_at` in range. Unknown attempts: `fulfillment_attempts.status` = `FulfillmentAttempt::STATUS_UNKNOWN` (`unknown`) with `created_at` in range. Does not change the dashboard open unknown queue.
+         *     Needs-review arrivals count `order_transitions.to=needs_review` with `created_at` in range (`OrderStateMachine`). `needsReviewSource` is `order_transitions`. `orders.updated_at` is not used.
+         *     Completed refunds sum `refunds.amount_toman` where `status=completed`, `decided_at` in range, methods `wallet` and `manual_gateway`. Label is بازگشت وجه‌های تکمیل‌شده; this is not catalog collected and not wallet top-up sales.
+         *     Open alerts count `admin_alerts` with `resolved_at` null, independent of range. `href` is null (no alerts page in the admin panel).
+         *     JSON never includes payment `raw`, `authority`, delivery codes, or order `requirements`. No live FazerCards/Shop2 calls and no supplier-wallet refresh.
+         */
+        get: operations["adminAnalyticsPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics market (GMV, confirmed revenue, funnel, reviews, KYC, ledger balance)
+         * @description `AdminAnalyticsController::market`. Same range query as overview (`YYYY-MM-DD` Asia/Tehran, max 400 inclusive days).
+         *     Money uses locked `fee_snapshot`, never live FeeService percents. GMV = `buyer_paid_amount` with `paid_at` in range excluding cart_pending/awaiting_payment/payment_verifying/canceled/expired/refunded/refunding.
+         *     Confirmed revenue = `fee_snapshot.platform_revenue_amount` for settling/settled. Committed revenue is the same field for paid orders that are not settling/settled/refunded/refunding/canceled/expired (and not unpaid).
+         *     Seller payout and reserve sum those fields on confirmed rows; reserve is not added to revenue.
+         *     Refunds sum `buyer_paid_amount` for `status=refunded` with `closed_at` in range (`MarketRefundService` fills `closed_at` on the refunded transition).
+         *     Role check reuses `AnalyticsOverviewService::canSeeMarketMoney` (market_admin, finance, super_admin). Shop admin still gets HTTP 200; money cards/series are omitted and `marketMoneyMessage` is set. Does not 403 the page.
+         *     Ledger `balanced` is the same debit=credit check as `GET /admin/market/dashboard`. Unbalanced card `href` is `/market/escrow`. Does not re-sum journals into a custom balance.
+         *     JSON never includes phone, chat `body`, review body, or delivery payload. Does not call payment gateways or suppliers. Does not replace `/admin/market/dashboard` or `/admin/market/reports`.
+         */
+        get: operations["adminAnalyticsMarket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics content and support (blog, comments, tickets, search inventory)
+         * @description `AdminAnalyticsController::content`. Same range query as overview (`YYYY-MM-DD` Asia/Tehran, max 400 inclusive days).
+         *     Published posts = `blog_posts.status=published` with `published_at` in range.
+         *     Top viewed / liked lists use lifetime `views_count` / `likes_count` (not filtered by range). `lifetimeCaption` is `شمارنده تجمعی است`.
+         *     Blog and product comments count `created_at` in range split by model statuses pending/approved/hidden. JSON never includes comment `body` or phone.
+         *     Buy guides count `status=published`. Banners count `visible=true`. Both independent of range.
+         *     Tickets: created in range; `open` independent of range; `answered`/`closed` by `updated_at` in range (no closed_at column). Category bars use `Ticket::CATEGORIES` only.
+         *     First-reply median is omitted: `ticket_messages` has `sender` but no author user id. `firstReplyNote` explains that staff cannot be distinguished from the ticket owner in data.
+         *     Search inventory counts active `search_synonyms` and `search_tags` (`is_active`). No popular-query chart (queries are not stored). Market order chat is not on this page.
+         */
+        get: operations["adminAnalyticsContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/physical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics physical catalog (paid orders, stock, category, city)
+         * @description `AdminAnalyticsController::physical`. Same range query as overview (`YYYY-MM-DD` Asia/Tehran, max 400 inclusive days).
+         *     Hidden when `physical.enabled` is false (same flag as `GET /admin/physical/health` and the admin physical nav): 404 `مسیر پیدا نشد.`.
+         *     Paid orders are `physical_orders.payment_status = 1` as written by `PhysicalCheckoutService::complete` on success. Checkout create and failed verify write `0`. There is no `paid_at` column; the range filter is `updated_at` (complete() updates the order at payment).
+         *     Cards: paid order count; sums of `paying_amount`, `total_amount_profit`, `delivery_amount`, `coupon_amount`; count of variations whose active `physical_stock_entries.remaining_quantity` sum is 0 (`href` `/physical/warehouse`).
+         *     Category bars use item `subtotal` (top 10 + other). City bars use structured `physical_addresses.city_id` → `physical_cities.name`, labeled `شهر ارسال سفارش فیزیکی`. Free-text `city_name` is not used. No Iran map.
+         *     These amounts are not added to overview `platform_revenue`.
+         */
+        get: operations["adminAnalyticsPhysical"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics CSV export
+         * @description `AdminAnalyticsController::export`. Query `report`, `from`, `to`, `format=csv`.
+         *     Allowed `report`: `catalog_collected`, `catalog_refunds`, `payments`, `users_created`, `market_gmv`, `market_platform_revenue`. Unknown report → 422. Range longer than 400 inclusive days → 422. `format` must be `csv`.
+         *     Streams `text/csv; charset=UTF-8` like `ReportController`: header row even when empty; filename `analytics-{report}-{Ymd-His}.csv`.
+         *     CSV columns never include name, phone, email, requirements, delivery codes, payment `raw`, ticket body, or chat body. Amounts are not written to the application log.
+         *     `market_*` reports require `market_admin` or `finance` via `AnalyticsOverviewService::canSeeMarketMoney`. Others get 403 with the same Persian market-money message. Successful market downloads write `MarketAuditService::record` action `report.exported`, subject_type `analytics_report`, subject_id null (`market_audit_log.subject_id` is unsigned bigint), payload `{type, from, to}` (no amounts). The report name is `payload.type`.
+         *     Shop reports (`catalog_collected`, `catalog_refunds`, `payments`, `users_created`) return 501 `خروجی این گزارش تا آماده شدن حسابرسی غیرفعال است` because no existing non-market audit table has actor + report type + time without inventing a new audit pattern (`catalog_change_audits` requires `product_id` and bigint `actor_id`; `fazercards_audits` is the FazerCards HTTP log).
+         *     Catalog collected uses paid_at in range and `CATALOG_COLLECTED` statuses (awaiting_payment and refunded are out). Market GMV uses locked `fee_snapshot`; reserve is its own column, not added to revenue. `market_platform_revenue` rows are settling/settled only.
+         */
+        get: operations["adminAnalyticsExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site analytics breakdown
+         * @description `AdminAnalyticsController::breakdown`. Allowed `dimension`: `user_role`, `fulfillment_family`, `catalog_product`, `coupon_code`, `payment_provider`, `offer_type`, `market_game`, `market_seller`, `review_rating`, `review_tag`, `ticket_category`, `blog_category`, `physical_category`. Unknown dimension → 422 `بُعد ناشناس است.`.
+         *     Allowed `metric`: `users_created`, `catalog_orders`, `catalog_collected`, `catalog_gross_profit`, `catalog_discount`, `catalog_completed`, `payments_created`, `payments_verified`, `payments_failed`, `market_gmv`, `market_platform_revenue`, `market_seller_payout`, `market_reserve`, `market_refunded`, `market_orders`, `blog_published`, `tickets_created`, `physical_collected`, `physical_profit`. Unknown metric → 422. `physical_category` 404 when `physical.enabled` is false.
+         *     `limit` max 10. `user_role` rows are the five role bars (`other` null). Catalog dimensions return top rows plus `other` when remainder exists.
+         */
+        get: operations["adminAnalyticsBreakdown"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2401,6 +2670,64 @@ export interface paths {
          * @description `PaymentCallbackController::verifyZarinpal` (routes/api.php:206). GET/POST. throttle:30,1.
          */
         post: operations["verifyZarinpal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emalls/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Emalls product-list JSON (pagination)
+         * @description `EmallsProductController::list`. Public crawler feed for Emalls, **not** `SuccessEnvelope`.
+         *     Same catalog visibility as the storefront (`CatalogService::storefrontListableQuery`).
+         *     Independent of Torob JWT / Steam-cut / rejected-handles. Prices are integer Toman.
+         *     Query: `page` (default 1), `item_per_page` (default 50, max 100). Limiter `emalls` 60/min per IP.
+         *     Storefront V2 exposes the same JSON at `GET|POST /list`.
+         */
+        get: operations["emallsListGet"];
+        put?: never;
+        /**
+         * Emalls product-list JSON (POST, same fields as GET)
+         * @description Same payload as `GET /emalls/list`. `page` and `item_per_page` may be query or JSON/form body.
+         */
+        post: operations["emallsListPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emalls/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Emalls official plugin product JSON (v1.4.0)
+         * @description `EmallsProductController::products`. Mirrors WooCommerce plugin `emalls-extraction-api-official` 1.4.0.
+         *     Not `SuccessEnvelope`. One row per live storefront SKU (not per brand page). Prices are integer Toman.
+         *     Token is POSTed to emalls.ir (`token`, `shop_domain`, `version`); valid tokens are cached ~1h.
+         *     If Emalls is unreachable the token is accepted. Invalid token → 401 plugin error object.
+         *     Query: `token`, `page` (>=1), `limit` (max 100), `variation`. Limiter `emalls` 300/min per IP.
+         *     Production clients should POST `token` in the body so it is not written to access logs.
+         *     Storefront V2 exposes the same JSON at `GET|POST /wp-json/emalls_ext/v1/products`.
+         */
+        get: operations["emallsPluginProductsGet"];
+        put?: never;
+        /**
+         * Emalls official plugin product JSON (POST, same fields as GET)
+         * @description Same payload as `GET /emalls/products`. `token`, `page`, `limit`, `variation` may be query or JSON/form body.
+         */
+        post: operations["emallsPluginProductsPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6160,6 +6487,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/physical/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * فهرست physical_orders همان user_id
+         * @description JWT. Rows from `physical_orders` only (`user_id` = JWT sub). Does not include digital `orders` or `market_orders`.
+         *     `PhysicalOrder::toPayload` with `address`, `items`, and `payments` loaded. Flag off → 404 «مسیر پیدا نشد.».
+         */
+        get: operations["physicalOrderIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/physical/orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * جزئیات سفارش فیزیکی خریدار
+         * @description Same payload as the list. Other users' rows → 404 «مسیر پیدا نشد.».
+         */
+        get: operations["physicalOrderShow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/physical/payments/zibal/callback": {
         parameters: {
             query?: never;
@@ -6251,7 +6619,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        get: operations["physicalCategoryShow"];
+        get: operations["adminPhysicalCategoryShow"];
         put: operations["physicalCategoryUpdate"];
         post?: never;
         delete: operations["physicalCategoryDestroy"];
@@ -6412,9 +6780,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * ساخت یک‌بارهٔ محصول (multipart)
+         * ساخت یک‌بارهٔ محصول (JSON یا multipart)
          * @description `PhysicalProductService::create` inside one DB transaction (reference ProductController::store).
          *     Always writes `delivery_amount=0` and `delivery_amount_per_product=0`.
+         *     JSON body uses `primary_image_path` / `guide_image_path` / `image_paths` from `POST /admin/physical/uploads` instead of multipart files.
          *     Missing variation attribute on the category → 500 `خطا در ایجاد محصول: ویژگی متغییر برای دسته‌بندی انتخاب شده یافت نشد. لطفا دسته‌بندی را بررسی کنید.` and rollback.
          *     Route key of later product URLs is `slug`.
          */
@@ -6600,10 +6969,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/physical/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * فهرست همه physical_orders
+         * @description `jwt` + `admin`. Same `PhysicalOrder::toPayload` (address, items, payments). Does not change order status.
+         *     Does not include digital `orders` or `market_orders`. Flag off → 404 «مسیر پیدا نشد.».
+         */
+        get: operations["adminPhysicalOrderIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/physical/orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** جزئیات سفارش فیزیکی (فقط خواندنی) */
+        get: operations["adminPhysicalOrderShow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/physical/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * فهرست physical_coupons
+         * @description Table `physical_coupons` only. Does not call `AdminCouponController` or digital `coupons`.
+         */
+        get: operations["adminPhysicalCouponIndex"];
+        put?: never;
+        post: operations["adminPhysicalCouponStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/physical/coupons/{coupon}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon: number;
+            };
+            cookie?: never;
+        };
+        get: operations["adminPhysicalCouponShow"];
+        put: operations["adminPhysicalCouponUpdate"];
+        post?: never;
+        /** @description Soft-deletes the `physical_coupons` row. */
+        delete: operations["adminPhysicalCouponDestroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EmallsProduct: {
+            /** @description Catalog `products.id` as string */
+            id: string;
+            title: string;
+            /** @description Sell Toman of the cheapest listed SKU */
+            price: number;
+            /** @description List Toman when the SKU has an active credible sale */
+            old_price?: number;
+            category: string;
+            /** Format: uri */
+            image: string;
+            color?: string;
+            guarantee?: string;
+            is_available: boolean;
+            /**
+             * Format: uri
+             * @description Live storefront URL of the cheapest listed SKU (`StorefrontHref::sku`). Same path family as the plugin `page_url` and the Torob feed.
+             */
+            url: string;
+        };
+        EmallsListResponse: {
+            success: boolean;
+            products: components["schemas"]["EmallsProduct"][];
+            total_items: number;
+            pages_count: number;
+            item_per_page: number;
+            page_num: number;
+        };
+        EmallsPluginProduct: {
+            /** @description Clean Persian name including brand */
+            title: string;
+            /** @description English name */
+            subtitle?: string;
+            /** @description Stable SKU id */
+            page_unique: string;
+            /** @description Catalog product id */
+            parent_id: number;
+            /** @description Sell Toman */
+            current_price: number;
+            /** @description List Toman */
+            old_price: number;
+            /** @enum {string} */
+            availability: "instock" | "outofstock";
+            category_name?: string;
+            image_link?: string;
+            image_links?: string[];
+            /**
+             * Format: uri
+             * @description Live storefront URL for this SKU (`StorefrontHref::sku`). Offer identity is `{shop}/{variant}` (`/gift-card/{slug}/{variant}`, `/shop/top-ups/{slug}/{variant}`, `/catalog/{handle}/{variant}`, `/playstation-plus/{variant}`, `/xbox-game-pass/{variant}`). Query `?sku=` is not identity.
+             */
+            page_url: string;
+            short_desc?: string;
+            spec?: {
+                [key: string]: string;
+            }[];
+            /** Format: date-time */
+            date_added?: string;
+            /** Format: date-time */
+            date_updated?: string;
+            /** @constant */
+            product_type: "simple";
+            registry?: string;
+            guarantee?: string;
+        };
+        EmallsPluginListResponse: {
+            count: number;
+            max_pages: number;
+            products: components["schemas"]["EmallsPluginProduct"][];
+            /** @example 1.4.0 */
+            Version: string;
+            NeedSession: boolean;
+            TokenSendByEmalls: string;
+            metadata: {
+                plugin_version?: string;
+                shop_domain?: string;
+            };
+        };
+        EmallsPluginTokenError: {
+            /** @example Invalid token */
+            Error: string;
+            /** @example charjino.ir */
+            shop_domain: string;
+            /** @example 1.4.0 */
+            plugin_version: string;
+        };
         SuccessEnvelope: {
             /** @constant */
             success: true;
@@ -7021,6 +7552,16 @@ export interface components {
             filters?: {
                 [key: string]: string;
             };
+            /**
+             * @description Relative storefront path for this SKU (`StorefrontHref::sku`). Shop and feeds reuse this; they do not invent slugs.
+             * @example /gift-card/telegram-stars/50-stars
+             */
+            path?: string;
+            /**
+             * @description Last path segment of `path` when the shop uses variant pages. Empty when the SKU has no variant path.
+             * @example 50-stars
+             */
+            variantSlug?: string;
             /** @description Present when this pack is fulfilled from the Auto Via Login catalog (unique login packs, or a shared pack that is cheaper via login). Same shape as the product buyer form. Omitted on Player ID packs. */
             inputFields?: components["schemas"]["BuyerInputField"][];
         };
@@ -7598,6 +8139,336 @@ export interface components {
             accountError?: string | null;
             accountErrorCode?: string | null;
         };
+        AdminAnalyticsDateRange: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @constant */
+            timezone: "Asia/Tehran";
+        };
+        AdminAnalyticsCard: {
+            /** @enum {string} */
+            key: "users_created" | "active_buyers" | "catalog_orders" | "catalog_collected" | "catalog_gross_profit" | "market_gmv" | "market_platform_revenue" | "platform_revenue" | "repeat_catalog" | "first_purchase_median" | "first_purchase_mean" | "otp_challenges_created" | "catalog_aov" | "catalog_completion_rate" | "catalog_discount" | "catalog_coupon_orders" | "payments_created" | "payments_verified" | "payments_failed" | "payments_verify_rate" | "minutes_to_pay" | "minutes_to_complete" | "catalog_failed" | "fulfillment_unknown" | "needs_review" | "refunds_completed" | "admin_alerts_open" | "market_committed" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_dispute_rate" | "listings_active" | "listings_pending_review" | "kyc_pending" | "market_messages" | "active_sellers" | "minutes_to_deliver" | "seller_concentration" | "ledger_balanced" | "blog_published" | "tickets_created" | "tickets_open" | "tickets_answered" | "tickets_closed" | "buy_guides_active" | "banners_active" | "search_synonyms_active" | "search_tags_active";
+            label: string;
+            value: number;
+            /** @enum {string} */
+            unit: "count" | "toman" | "percent";
+            deltaPercent: number | null;
+            deltaLabel: string | null;
+            href: string | null;
+        };
+        AdminAnalyticsQueue: {
+            /** @enum {string} */
+            key: "catalog_needs_review" | "catalog_refund_pending" | "catalog_unknown" | "catalog_hold" | "market_listings_pending" | "market_kyc_pending" | "market_disputes_open" | "tickets_open";
+            label: string;
+            value: number;
+            href: string | null;
+        };
+        AdminAnalyticsActivity: {
+            /** @enum {string} */
+            type: "catalog_order" | "user" | "listing" | "refund" | "dispute";
+            /** @description No phone, buyer name, dispute text, delivery code, OTP, or requirements. */
+            title: string;
+            /** Format: date-time */
+            occurredAt: string;
+            href: string | null;
+        };
+        AdminAnalyticsSeriesPoint: {
+            /**
+             * Format: date-time
+             * @description ISO-8601 UTC of bucket start
+             */
+            t: string;
+            value: number;
+            /** @description Present when grain is Shamsi month. */
+            jalali?: {
+                y: number;
+                m: number;
+            };
+        };
+        AdminAnalyticsMonthlyYear: {
+            jalaliYear: number;
+            catalogCollected: number[];
+            /** @description Null when the caller cannot see market money. */
+            marketPlatformRevenue: number[] | null;
+        };
+        AdminAnalyticsMonthly: {
+            currentJalaliYear: number;
+            previousJalaliYear: number;
+            monthLabels: string[];
+            years: components["schemas"]["AdminAnalyticsMonthlyYear"][];
+        };
+        AdminAnalyticsGaugeFooter: {
+            /** @enum {string} */
+            key: "active_sellers" | "verified_payments_today" | "year_platform_revenue";
+            label: string;
+            value: number;
+            /** @enum {string} */
+            unit: "count" | "toman";
+        };
+        AdminAnalyticsGauge: {
+            /** @description Current Shamsi year / previous year, capped at 100, one decimal */
+            percent: number;
+            /** @description `سال قبل صفر` when previous year is 0 */
+            label: string | null;
+            changeLabel: string;
+            description: string;
+            /** @description Set when market money is hidden for this role */
+            caption: string | null;
+            currentYearAmount: number;
+            footer: components["schemas"]["AdminAnalyticsGaugeFooter"][];
+        };
+        AdminAnalyticsOverviewSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            /** @constant */
+            metric: "catalog_collected";
+            current: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            previous: components["schemas"]["AdminAnalyticsSeriesPoint"][] | null;
+        };
+        AdminAnalyticsSeries: {
+            /** @enum {string} */
+            metric: "catalog_collected" | "catalog_gross_profit" | "catalog_orders" | "catalog_discount" | "catalog_completed" | "catalog_failed" | "catalog_refunded" | "market_gmv" | "market_platform_revenue" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_orders" | "users_created" | "payments_created" | "payments_verified" | "payments_failed" | "blog_published" | "tickets_created" | "physical_collected" | "physical_profit";
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            points: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            marketMoneyMessage: string | null;
+        };
+        AdminAnalyticsOverview: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            queues: components["schemas"]["AdminAnalyticsQueue"][];
+            activity: components["schemas"]["AdminAnalyticsActivity"][];
+            monthly: components["schemas"]["AdminAnalyticsMonthly"];
+            gauge: components["schemas"]["AdminAnalyticsGauge"];
+            series: components["schemas"]["AdminAnalyticsOverviewSeries"];
+            roles: components["schemas"]["AdminAnalyticsRole"][];
+            costUnknownCount: number;
+            paidWithoutTimestampCount: number;
+            marketMoneyMessage: string | null;
+        };
+        AdminAnalyticsRole: {
+            /** @enum {string} */
+            key: "catalog_only" | "market_buyer" | "seller" | "both" | "no_purchase";
+            label: string;
+            value: number;
+            href: string | null;
+        };
+        AdminAnalyticsPurchaseBucket: {
+            /** @enum {string} */
+            key: "0" | "1" | "2" | "3_5" | "6_plus";
+            label: string;
+            value: number;
+        };
+        AdminAnalyticsFavorite: {
+            /** @description Product id */
+            key: string;
+            /** @description Persian product title */
+            label: string;
+            value: number;
+            href: string | null;
+        };
+        AdminAnalyticsCreatedSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            /** @constant */
+            metric: "users_created";
+            current: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            cumulative: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+        };
+        AdminAnalyticsRepeatCatalog: {
+            percent: number | null;
+            repeaters: number;
+            buyers: number;
+            /** @description `در این بازه خریدی نیست` when buyers is 0 */
+            label: string | null;
+        };
+        AdminAnalyticsFirstPurchase: {
+            medianDays: number | null;
+            meanDays: number | null;
+            sampleSize: number;
+        };
+        AdminAnalyticsUsers: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            roles: components["schemas"]["AdminAnalyticsRole"][];
+            createdSeries: components["schemas"]["AdminAnalyticsCreatedSeries"];
+            purchaseDistribution: components["schemas"]["AdminAnalyticsPurchaseBucket"][];
+            favorites: components["schemas"]["AdminAnalyticsFavorite"][];
+            repeatCatalog: components["schemas"]["AdminAnalyticsRepeatCatalog"];
+            firstPurchase: components["schemas"]["AdminAnalyticsFirstPurchase"];
+            otpNote: string;
+        };
+        AdminAnalyticsBreakdownRow: {
+            key: string;
+            label: string;
+            value: number;
+            href: string | null;
+        };
+        AdminAnalyticsBreakdown: {
+            /** @enum {string} */
+            metric: "users_created" | "catalog_orders" | "catalog_collected" | "catalog_gross_profit" | "catalog_discount" | "catalog_completed" | "payments_created" | "payments_verified" | "payments_failed" | "market_gmv" | "market_platform_revenue" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_orders" | "blog_published" | "tickets_created" | "physical_collected" | "physical_profit";
+            /** @enum {string} */
+            dimension: "user_role" | "fulfillment_family" | "catalog_product" | "coupon_code" | "payment_provider" | "offer_type" | "market_game" | "market_seller" | "review_rating" | "review_tag" | "ticket_category" | "blog_category" | "physical_category";
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            rows: components["schemas"]["AdminAnalyticsBreakdownRow"][];
+            other: components["schemas"]["AdminAnalyticsBreakdownRow"] | null;
+        };
+        AdminAnalyticsFunnelStep: {
+            /** @enum {string} */
+            key: "created" | "gateway" | "collected" | "completed" | "active" | "paid" | "settled";
+            label: string;
+            value: number;
+            rate: number | null;
+        };
+        AdminAnalyticsLowProfitSku: {
+            /** @description SKU id */
+            key: string;
+            skuCode: string;
+            /** @description Persian product title */
+            label: string;
+            /** @description Gross profit toman; negative allowed */
+            value: number;
+            orders: number;
+            href: string | null;
+        };
+        AdminAnalyticsCatalogSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            collected: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            grossProfit: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+        };
+        AdminAnalyticsCatalogCoupons: {
+            discountToman: number;
+            orderCount: number;
+            codes: components["schemas"]["AdminAnalyticsBreakdownRow"][];
+            other: components["schemas"]["AdminAnalyticsBreakdownRow"] | null;
+        };
+        AdminAnalyticsCatalogBars: {
+            rows: components["schemas"]["AdminAnalyticsBreakdownRow"][];
+            other: components["schemas"]["AdminAnalyticsBreakdownRow"] | null;
+        };
+        AdminAnalyticsCatalog: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            series: components["schemas"]["AdminAnalyticsCatalogSeries"];
+            families: components["schemas"]["AdminAnalyticsCatalogBars"];
+            products: components["schemas"]["AdminAnalyticsCatalogBars"];
+            groups: components["schemas"]["AdminAnalyticsCatalogBars"];
+            funnel: {
+                steps: components["schemas"]["AdminAnalyticsFunnelStep"][];
+            };
+            coupons: components["schemas"]["AdminAnalyticsCatalogCoupons"];
+            lowProfitSkus: components["schemas"]["AdminAnalyticsLowProfitSku"][];
+        };
+        AdminAnalyticsPaymentsSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            created: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            verified: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            failed: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+        };
+        AdminAnalyticsPaymentsRefunds: {
+            /** @description Sum of completed wallet + manual_gateway refunds in range; not revenue */
+            total: number;
+            methods: components["schemas"]["AdminAnalyticsCatalogBars"];
+        };
+        AdminAnalyticsPayments: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            series: components["schemas"]["AdminAnalyticsPaymentsSeries"];
+            providers: components["schemas"]["AdminAnalyticsCatalogBars"];
+            refunds: components["schemas"]["AdminAnalyticsPaymentsRefunds"];
+            /** @constant */
+            needsReviewSource: "order_transitions";
+            /** @description Set only if arrivals used orders.updated_at. Current implementation uses order_transitions, so this is null. */
+            needsReviewNote: string | null;
+        };
+        AdminAnalyticsMarketSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            gmv: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            platformRevenue: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+        };
+        AdminAnalyticsMarketLedger: {
+            balanced: boolean;
+            href: string | null;
+        };
+        AdminAnalyticsMarket: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            marketMoneyMessage: string | null;
+            /** @constant */
+            refundAt: "closed_at";
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            series: components["schemas"]["AdminAnalyticsMarketSeries"];
+            offers: components["schemas"]["AdminAnalyticsCatalogBars"];
+            games: components["schemas"]["AdminAnalyticsCatalogBars"];
+            sellers: components["schemas"]["AdminAnalyticsCatalogBars"];
+            funnel: {
+                steps: components["schemas"]["AdminAnalyticsFunnelStep"][];
+            };
+            ratings: components["schemas"]["AdminAnalyticsCatalogBars"];
+            tags: components["schemas"]["AdminAnalyticsCatalogBars"];
+            kyc: {
+                levels: components["schemas"]["AdminAnalyticsCatalogBars"];
+                pending: number;
+            };
+            ledger: components["schemas"]["AdminAnalyticsMarketLedger"] | null;
+            messages: {
+                count: number;
+            };
+            reports: components["schemas"]["AdminAnalyticsBreakdownRow"][];
+            links: {
+                dashboard: string;
+                reports: string;
+                listings: string;
+                escrow: string;
+            };
+        };
+        AdminAnalyticsContentSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            published: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+            tickets: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+        };
+        AdminAnalyticsContent: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            series: components["schemas"]["AdminAnalyticsContentSeries"];
+            topViewed: components["schemas"]["AdminAnalyticsCatalogBars"];
+            topLiked: components["schemas"]["AdminAnalyticsCatalogBars"];
+            /** @constant */
+            lifetimeCaption: "شمارنده تجمعی است";
+            blogComments: components["schemas"]["AdminAnalyticsCatalogBars"];
+            blogCategories: components["schemas"]["AdminAnalyticsCatalogBars"];
+            productComments: components["schemas"]["AdminAnalyticsCatalogBars"];
+            ticketCategories: components["schemas"]["AdminAnalyticsCatalogBars"];
+            firstReplyNote: string;
+        };
+        AdminAnalyticsPhysicalSeries: {
+            /** @enum {string} */
+            grain: "hour" | "day" | "week" | "month";
+            collected: components["schemas"]["AdminAnalyticsSeriesPoint"][];
+        };
+        AdminAnalyticsPhysical: {
+            range: components["schemas"]["AdminAnalyticsDateRange"];
+            compareRange: components["schemas"]["AdminAnalyticsDateRange"] | null;
+            cards: components["schemas"]["AdminAnalyticsCard"][];
+            series: components["schemas"]["AdminAnalyticsPhysicalSeries"];
+            categories: components["schemas"]["AdminAnalyticsCatalogBars"];
+            products: components["schemas"]["AdminAnalyticsCatalogBars"];
+            cities: components["schemas"]["AdminAnalyticsCatalogBars"];
+            /** @constant */
+            cityChartLabel: "شهر ارسال سفارش فیزیکی";
+        };
         PhysicalHealth: {
             /** @constant */
             ok: true;
@@ -7809,6 +8680,48 @@ export interface components {
             order_status?: number;
             description?: string | null;
             items?: components["schemas"]["PhysicalOrderItem"][];
+            address?: components["schemas"]["PhysicalAddress"] | null;
+            payments?: components["schemas"]["PhysicalPayment"][];
+        };
+        /** @description `App\Physical\Models\Coupon::toPayload` — columns of `physical_coupons` (migration `2026_11_28_230000`) */
+        PhysicalCoupon: {
+            id?: number;
+            name?: string;
+            code?: string;
+            /** @enum {string} */
+            type?: "amount" | "percentage";
+            amount?: number | null;
+            percentage?: string | number | null;
+            max_percentage_amount?: number | null;
+            min_order_amount?: number;
+            /** Format: date-time */
+            expired_at?: string;
+            description?: string | null;
+            usage_limit?: number | null;
+            max_uses?: number | null;
+            is_active?: boolean;
+            /** Format: date-time */
+            created_at?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: date-time */
+            deleted_at?: string | null;
+        };
+        PhysicalCouponWrite: {
+            name: string;
+            code: string;
+            /** @enum {string} */
+            type: "amount" | "percentage";
+            amount?: number;
+            percentage?: number;
+            max_percentage_amount?: number;
+            min_order_amount?: number;
+            /** Format: date-time */
+            expired_at: string;
+            description?: string;
+            usage_limit?: number;
+            max_uses?: number;
+            is_active?: boolean;
         };
         /** @description `PhysicalPayment::toPayload` */
         PhysicalPayment: {
@@ -7911,7 +8824,7 @@ export interface components {
             categories: components["schemas"]["PhysicalCategory"][];
             brands: components["schemas"]["PhysicalBrand"][];
             tags: components["schemas"]["PhysicalTag"][];
-            /** @description Categories with parent_id != 0 (reference key spelling). */
+            /** @description Sellable categories: parent_id != 0, or a root with no children. Reference key spelling. */
             categoriesCreatProduct: components["schemas"]["PhysicalCategory"][];
         };
         PhysicalUpload: {
@@ -8056,9 +8969,15 @@ export interface components {
             primary_image?: string;
             /** Format: binary */
             guide_image?: string;
+            /** @description Storage path from POST /admin/physical/uploads (`physical/...`). JSON create uses this instead of a multipart file. */
+            primary_image_path?: string;
+            /** @description Storage path from POST /admin/physical/uploads (`physical/...`). */
+            guide_image_path?: string;
+            /** @description Gallery storage paths from POST /admin/physical/uploads. */
+            image_paths?: string[];
             guide_description?: string;
             images?: string[];
-            /** @description `variation_values[value][]`, `[price][]`, `[purchase_price][]`, `[quantity][]`, `[sku][]`, `[color][]`, `[primary_image][]`, `[image][index][]` */
+            /** @description `variation_values[value][]`, `[price][]`, `[purchase_price][]`, `[quantity][]`, `[sku][]`, `[color][]`, `[sale_price][]` (null = no discount; integer Toman sale price from a percent or fixed discount), `[primary_image][]`, `[image][index][]` */
             variation_values: {
                 [key: string]: unknown;
             };
@@ -8254,6 +9173,23 @@ export interface components {
                  *       "statusCode": 422,
                  *       "message": "شماره همراه معتبر نیست.",
                  *       "timestamp": "2026-09-25T16:00:00+03:30"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description `خروجی این گزارش تا آماده شدن حسابرسی غیرفعال است` when a shop analytics CSV has no suitable existing audit table. */
+        NotImplemented: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "success": false,
+                 *       "statusCode": 501,
+                 *       "message": "خروجی این گزارش تا آماده شدن حسابرسی غیرفعال است",
+                 *       "timestamp": "2026-11-29T20:00:00+03:30"
                  *     }
                  */
                 "application/json": components["schemas"]["ErrorResponse"];
@@ -11385,6 +12321,306 @@ export interface operations {
             };
         };
     };
+    adminAnalyticsOverview: {
+        parameters: {
+            query?: {
+                /** @description Inclusive start date (Asia/Tehran, `YYYY-MM-DD`). With `to` omitted, defaults to last 30 days. */
+                from?: string;
+                /** @description Inclusive end date (Asia/Tehran, `YYYY-MM-DD`). */
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsOverview"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsSeries: {
+        parameters: {
+            query: {
+                metric: "catalog_collected" | "catalog_gross_profit" | "catalog_orders" | "catalog_discount" | "catalog_completed" | "catalog_failed" | "catalog_refunded" | "market_gmv" | "market_platform_revenue" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_orders" | "users_created" | "payments_created" | "payments_verified" | "payments_failed" | "blog_published" | "tickets_created" | "physical_collected" | "physical_profit";
+                from?: string;
+                to?: string;
+                grain?: "auto" | "hour" | "day" | "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsSeries"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsUsers: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Users analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsUsers"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsCatalog: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalog analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsCatalog"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsPayments: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payments analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsPayments"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsMarket: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Market analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsMarket"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsContent: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsContent"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsPhysical: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                compare?: "previous" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Physical analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsPhysical"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminAnalyticsExport: {
+        parameters: {
+            query: {
+                report: "catalog_collected" | "catalog_refunds" | "payments" | "users_created" | "market_gmv" | "market_platform_revenue";
+                from?: string;
+                to?: string;
+                format: "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV stream */
+            200: {
+                headers: {
+                    /** @description attachment; filename=analytics-{report}-{Ymd-His}.csv */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationError"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    adminAnalyticsBreakdown: {
+        parameters: {
+            query: {
+                metric: "users_created" | "catalog_orders" | "catalog_collected" | "catalog_gross_profit" | "catalog_discount" | "catalog_completed" | "payments_created" | "payments_verified" | "payments_failed" | "market_gmv" | "market_platform_revenue" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_orders" | "blog_published" | "tickets_created" | "physical_collected" | "physical_profit";
+                dimension: "user_role" | "fulfillment_family" | "catalog_product" | "coupon_code" | "payment_provider" | "offer_type" | "market_game" | "market_seller" | "review_rating" | "review_tag" | "ticket_category" | "blog_category" | "physical_category";
+                from?: string;
+                to?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Breakdown */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["AdminAnalyticsBreakdown"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
     getStorageFile: {
         parameters: {
             query?: never;
@@ -12491,6 +13727,148 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    emallsListGet: {
+        parameters: {
+            query?: {
+                page?: number;
+                item_per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Emalls list JSON (UTF-8) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmallsListResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    emallsListPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default 1 */
+                    page?: number;
+                    /** @default 50 */
+                    item_per_page?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Emalls list JSON (UTF-8) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmallsListResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    emallsPluginProductsGet: {
+        parameters: {
+            query?: {
+                token?: string;
+                page?: number;
+                limit?: number;
+                variation?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Emalls plugin JSON (UTF-8) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmallsPluginListResponse"];
+                };
+            };
+            /** @description Invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmallsPluginTokenError"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    emallsPluginProductsPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    token?: string;
+                    /** @default 1 */
+                    page?: number;
+                    /** @default 100 */
+                    limit?: number;
+                    variation?: boolean;
+                };
+                "application/x-www-form-urlencoded": {
+                    token?: string;
+                    /** @default 1 */
+                    page?: number;
+                    /** @default 100 */
+                    limit?: number;
+                    variation?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Emalls plugin JSON (UTF-8) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmallsPluginListResponse"];
+                };
+            };
+            /** @description Invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmallsPluginTokenError"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["ServerError"];
         };
@@ -16697,6 +18075,58 @@ export interface operations {
             422: components["responses"]["ValidationError"];
         };
     };
+    physicalOrderIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: {
+                            orders: components["schemas"]["PhysicalOrder"][];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    physicalOrderShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalOrder"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     physicalZibalCallbackGet: {
         parameters: {
             query?: never;
@@ -16856,7 +18286,7 @@ export interface operations {
             500: components["responses"]["ServerError"];
         };
     };
-    physicalCategoryShow: {
+    adminPhysicalCategoryShow: {
         parameters: {
             query?: never;
             header?: never;
@@ -17473,6 +18903,7 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["PhysicalProductCreateForm"];
                 "multipart/form-data": components["schemas"]["PhysicalProductCreateForm"];
             };
         };
@@ -17884,6 +19315,211 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationError"];
             500: components["responses"]["ServerError"];
+        };
+    };
+    adminPhysicalOrderIndex: {
+        parameters: {
+            query?: {
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: {
+                            orders: components["schemas"]["PhysicalOrder"][];
+                            meta: components["schemas"]["PhysicalPageMeta"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminPhysicalOrderShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalOrder"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminPhysicalCouponIndex: {
+        parameters: {
+            query?: {
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: {
+                            coupons: components["schemas"]["PhysicalCoupon"][];
+                            meta: components["schemas"]["PhysicalPageMeta"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminPhysicalCouponStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhysicalCouponWrite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        /** @constant */
+                        statusCode?: 201;
+                        data?: components["schemas"]["PhysicalCoupon"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminPhysicalCouponShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalCoupon"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminPhysicalCouponUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhysicalCouponWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalCoupon"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminPhysicalCouponDestroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalCoupon"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

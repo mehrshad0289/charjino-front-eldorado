@@ -1,11 +1,12 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import GameKeyShopPage from "../../../components/eldorado/GameKeyShopPage";
 import { serverFetch, ApiError } from "../../../lib/server-fetcher";
 import { apiPaths } from "../../../lib/api-paths";
 import { productHref } from "../../../lib/format-toman";
 import { storefrontProductHref } from "../../../lib/gift-card-shop";
 import { catalogKeyShopFromProduct, isCatalogKeyProduct } from "../../../lib/game-key-shop";
-import { hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
+import { amountForSku, hrefWithSku, skuIdFromQuery } from "../../../lib/sku-query";
+import { canonicalOfferPath, catalogLifecycleRedirect } from "../../../lib/sku-variant";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel } from "../../../lib/public-label";
 import { selectedOffer, productMetadataFields } from "../../../lib/selected-offer";
@@ -38,14 +39,17 @@ export async function generateMetadata({ params, searchParams }) {
   try {
     product = await serverFetch(apiPaths.catalogProduct(handle));
   } catch (error) {
-    if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 301 || error.statusCode === 308)) {
-      notFound();
-    }
+    const to = catalogLifecycleRedirect(error);
+    if (to) permanentRedirect(to);
+    if (error instanceof ApiError && error.statusCode === 404) notFound();
     throw error;
   }
   if (!product?.title) notFound();
-  const shop = isCatalogKeyProduct(product) ? catalogKeyShopFromProduct(product) : null;
+  const mapped = catalogKeyShopFromProduct(product);
+  const shop = isCatalogKeyProduct(product) ? mapped : null;
   if (shop && !shop.amounts.length && !shop.temporarilyUnavailable) notFound();
+  const dest = canonicalOfferPath(amountForSku(mapped.amounts, query.sku));
+  if (dest) permanentRedirect(dest);
   const shopHref = storefrontProductHref(product);
   const path = shopHref || productHref(handle);
   const offer = shop
@@ -71,12 +75,15 @@ export default async function CatalogProductPage({ params, searchParams }) {
   try {
     product = await serverFetch(apiPaths.catalogProduct(handle));
   } catch (error) {
-    if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 301 || error.statusCode === 308)) {
-      notFound();
-    }
+    const to = catalogLifecycleRedirect(error);
+    if (to) permanentRedirect(to);
+    if (error instanceof ApiError && error.statusCode === 404) notFound();
     throw error;
   }
   if (!product?.title) notFound();
+  const mapped = catalogKeyShopFromProduct(product);
+  const dest = canonicalOfferPath(amountForSku(mapped.amounts, query.sku));
+  if (dest) permanentRedirect(dest);
   const shopHref = storefrontProductHref(product);
   if (shopHref && shopHref !== productHref(handle)) {
     redirect(hrefWithSku(shopHref, query.sku));

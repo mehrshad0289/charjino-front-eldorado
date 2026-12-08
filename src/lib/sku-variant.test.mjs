@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  canonicalOfferPath,
+  catalogLifecycleRedirect,
   findAmountByVariantSlug,
+  normalizeVariantSlug,
   packageVariantBase,
   shopSupportsVariantPages,
   skuVariantDocumentTitle,
@@ -34,6 +37,50 @@ test("same package value shares one slug on a shop", () => {
   assert.equal(findAmountByVariantSlug(rows, "100-usd").skuId, 33);
   assert.equal(shopSupportsVariantPages("/playstation-plus"), true);
   assert.equal(shopSupportsVariantPages("/xbox-game-pass"), true);
+  assert.equal(shopSupportsVariantPages("/catalog/gamekey-hades"), true);
+});
+
+test("API path is the storefront URL, not a second slug engine", () => {
+  const rows = withVariantPaths(
+    [
+      { skuId: 11, nameEn: "50 USD", path: "/gift-card/steam-wallet-tr/50-usd", variantSlug: "50-usd" },
+      { skuId: 99, nameEn: "ignored", path: "/catalog/gamekey-hades/hades", variantSlug: "hades" },
+    ],
+    "/gift-card/wrong-shop",
+  );
+  assert.equal(rows[0].href, "/gift-card/steam-wallet-tr/50-usd");
+  assert.equal(rows[0].variantSlug, "50-usd");
+  assert.equal(rows[1].href, "/catalog/gamekey-hades/hades");
+  assert.equal(rows[1].variantSlug, "hades");
+});
+
+test("legacy ?sku= href is not a canonical offer path", () => {
+  assert.equal(canonicalOfferPath({ href: "/gift-card/telegram-stars?sku=12" }), "");
+  assert.equal(canonicalOfferPath({ href: "/gift-card/telegram-stars" }), "");
+  assert.equal(canonicalOfferPath({ href: "/gift-card/telegram-stars/50-stars" }), "/gift-card/telegram-stars/50-stars");
+  assert.equal(canonicalOfferPath({ path: "/shop/top-ups/pubg-mobile/60-uc" }), "/shop/top-ups/pubg-mobile/60-uc");
+  assert.equal(canonicalOfferPath({ path: "/catalog/gamekey-hades/hades" }), "/catalog/gamekey-hades/hades");
+  assert.equal(canonicalOfferPath({ href: "/xbox-game-pass/ultimate-1-months" }), "/xbox-game-pass/ultimate-1-months");
+  assert.equal(canonicalOfferPath({ href: "/shop/accounts/efootball/some-ad" }), "");
+});
+
+test("unknown concatenated slugs are rejected", () => {
+  assert.equal(normalizeVariantSlug("telegram-stars50"), "telegram-stars50");
+  assert.equal(normalizeVariantSlug("50--stars"), "");
+  assert.equal(normalizeVariantSlug(""), "");
+  assert.equal(findAmountByVariantSlug([{ variantSlug: "50-stars", skuId: 1 }], "missing"), null);
+  assert.equal(findAmountByVariantSlug([{ variantSlug: "50-stars", skuId: 1 }], "50-stars").skuId, 1);
+});
+
+test("catalog variant keeps its slug across a catalog-to-catalog 301", () => {
+  const error = { statusCode: 301, data: { to: "/catalog/gamekey-hades-steam" } };
+  assert.equal(catalogLifecycleRedirect(error, "hades"), "/catalog/gamekey-hades-steam/hades");
+  assert.equal(catalogLifecycleRedirect(error), "/catalog/gamekey-hades-steam");
+  assert.equal(
+    catalogLifecycleRedirect({ statusCode: 301, data: { to: "/shop/gift-cards" } }, "hades"),
+    "/shop/gift-cards",
+  );
+  assert.equal(catalogLifecycleRedirect({ statusCode: 404, data: { to: "/catalog/x" } }, "hades"), "");
 });
 
 test("variant title is package-specific", () => {
