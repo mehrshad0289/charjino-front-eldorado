@@ -1,7 +1,7 @@
 export default function CrawlerLinkList({ items, label }) {
   const rows = (Array.isArray(items) ? items : [])
     .filter((row) => row?.href && row?.title)
-    .slice(0, 20);
+    .slice(0, 80);
   if (!rows.length) return null;
   return (
     <nav className="sr-only" aria-label={label || "پیوندها"}>

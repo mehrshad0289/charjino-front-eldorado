@@ -20,7 +20,7 @@ import {
 import RecordRecentView from "./RecordRecentView";
 import JsonLd from "../seo/json-ld";
 import CrawlerLinkList from "../seo/crawler-link-list";
-import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, shopHubItemListJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
+import { collectionPageJsonLd, faqFromShopItems, faqPageJsonLd, howToJsonLd, shopHubItemListJsonLd, shopHubProductJsonLd, shopVariantProductJsonLd } from "../../lib/json-ld";
 import {
   activeHubTabKey,
   bannerTabsFromHub,
@@ -44,8 +44,15 @@ import { SHOP_GIFT_CARDS_HREF } from "./data/faCopy";
 import { PS_PLUS_BANNER } from "./data/shopSubscriptionData";
 import ProductMeta from "../seo/product-meta";
 import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
+import {
+  amountsForVariantGrid,
+  findAmountByVariantSlug,
+  skuVariantDocumentTitle,
+  skuVariantHeading,
+  variantCrawlerLinks,
+} from "../../lib/sku-variant";
 
-export default async function GiftCardShopPage({ platform, initialSkuId = null }) {
+export default async function GiftCardShopPage({ platform, initialSkuId = null, variantSlug = null }) {
   const id = normalizeGiftPlatform(platform || "");
   if (!id) notFound();
   if (isPlayStationPlusPlatform(id)) permanentRedirect("/gift-card/playstation");
@@ -53,8 +60,12 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   const family = giftShopFamilyKey(id) || id;
   const catalog = await loadGiftCardShop(id);
   const telegramHref = telegramShopHref(id);
-  if (telegramHref) permanentRedirect(telegramHref);
-  if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
+  if (variantSlug) {
+    if (telegramHref) permanentRedirect(`${telegramHref}/${variantSlug}`);
+  } else {
+    if (telegramHref) permanentRedirect(telegramHref);
+    if (catalog.redirectTo) permanentRedirect(catalog.redirectTo);
+  }
   const plus = id === "playstation" ? await loadGiftCardShop("playstation-plus") : null;
   if (!catalog.gameName && !plus?.gameName) notFound();
   if (!(catalog.amounts?.length) && !(plus?.amounts?.length)) {
@@ -82,6 +93,11 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
     loadProductHub(giftHubPlatform(id) || family || id),
   ]);
   const href = `/gift-card/${id}`;
+  const routedAmounts = Array.isArray(catalog.allAmounts) && catalog.allAmounts.length
+    ? catalog.allAmounts
+    : catalog.amounts;
+  const variantAmount = variantSlug ? findAmountByVariantSlug(routedAmounts, variantSlug) : null;
+  if (variantSlug && !variantAmount) notFound();
   let name = catalog.bannerName || catalog.gameName || plus?.bannerName || plus?.gameName;
   if (id === "playstation" && (!catalog.gameName || /plus|پلاس/i.test(name))) {
     name = PS_PLUS_BANNER.gameName;
@@ -91,61 +107,88 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
   const productSeo = catalogProductSeoBlocks(catalog.heroProduct, catalog.seoTitle || `خرید ${name}`);
   const brandSeo = giftBrandPageSeo(brandPage, `خرید ${name}`);
   const fallbackSeo = brandSeo || (telegram ? telegramShopSeo(name, catalog.heroProduct?.description) : giftShopSeo(name));
+  const variantHeading = variantAmount ? skuVariantHeading(name, variantAmount) : "";
   const seo = {
-    title:
-      headingFromSeoTitle(catalog.seoTitle) ||
-      headingFromSeoTitle(productSeo?.title) ||
-      fallbackSeo?.title ||
-      `خرید ${name}`,
+    title: variantHeading
+      || headingFromSeoTitle(catalog.seoTitle)
+      || headingFromSeoTitle(productSeo?.title)
+      || fallbackSeo?.title
+      || `خرید ${name}`,
     blocks: productSeo?.blocks?.length ? productSeo.blocks : fallbackSeo?.blocks || [],
   };
   const faqItems = telegram ? telegramShopFaq() : giftShopFaq(name);
   const tabs = await withRegionGiftCardTabs(bannerTabsFromHub(hub));
   const activeTab = activeHubTabKey(tabs, href);
+  const gridAmounts = variantAmount
+    ? amountsForVariantGrid(catalog.amounts, variantAmount)
+    : catalog.amounts;
   const offer = selectedOffer(
-    catalog.amounts,
-    initialSkuId,
-    catalog.initialRegion,
-    !catalog.temporarilyUnavailable,
+    gridAmounts,
+    variantAmount?.skuId || initialSkuId,
+    variantAmount?.region || catalog.initialRegion,
+    variantAmount ? variantAmount.orderable !== false : !catalog.temporarilyUnavailable,
   );
-  const skuId = offer.skuId || initialSkuId;
+  const skuId = offer.skuId || variantAmount?.skuId || initialSkuId;
   const selectedRegion = offer.amount?.region || catalog.initialRegion;
-  const productPath = productPathWithSku(href, skuId);
-  const skuOffers = (Array.isArray(catalog.amounts) ? catalog.amounts : [])
+  const productPath = variantAmount?.href || productPathWithSku(href, skuId);
+  const skuOffers = (Array.isArray(gridAmounts) ? gridAmounts : [])
     .filter((row) => row?.href && (row.label || row.name))
     .map((row) => ({ href: row.href, title: row.label || row.name }));
+  const crawlerItems = variantAmount
+    ? variantCrawlerLinks({
+        hubHref: href,
+        hubTitle: name,
+        amounts: routedAmounts,
+        currentSlug: variantAmount.variantSlug,
+      })
+    : skuOffers;
   const itemList = shopHubItemListJsonLd({
     name: `مبالغ گیفت کارت ${name}`,
-    path: href,
+    path: variantAmount?.href || href,
     offers: skuOffers,
   });
 
   return (
     <>
       <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
+      {variantAmount ? null : (
+        <JsonLd
+          data={collectionPageJsonLd({
+            name: `گیفت کارت ${name}`,
+            path: href,
+            itemList,
+          })}
+        />
+      )}
       <JsonLd
-        data={collectionPageJsonLd({
-          name: `گیفت کارت ${name}`,
-          path: href,
-          itemList,
-        })}
+        data={
+          variantAmount
+            ? shopVariantProductJsonLd({
+                name: skuVariantDocumentTitle(name, variantAmount),
+                path: variantAmount.href,
+                description: catalog.seoDescription || catalog.description || catalog.subtitle,
+                image: catalog.bannerIcon || plus?.bannerIcon,
+                platform: catalog.familyId || id,
+                family: "giftcard",
+                amount: variantAmount,
+                product: catalog.heroProduct,
+              })
+            : shopHubProductJsonLd({
+                name,
+                path: href,
+                description: catalog.seoDescription || catalog.description || catalog.subtitle,
+                image: catalog.bannerIcon || plus?.bannerIcon,
+                platform: catalog.familyId || id,
+                family: "giftcard",
+                amounts: catalog.amounts,
+                product: catalog.heroProduct,
+                selectedSkuId: skuId,
+                selectedAmount: offer.amount,
+              })
+        }
       />
-      <JsonLd
-        data={shopHubProductJsonLd({
-          name,
-          path: href,
-          description: catalog.seoDescription || catalog.description || catalog.subtitle,
-          image: catalog.bannerIcon || plus?.bannerIcon,
-          platform: catalog.familyId || id,
-          family: "giftcard",
-          amounts: catalog.amounts,
-          product: catalog.heroProduct,
-          selectedSkuId: skuId,
-          selectedAmount: offer.amount,
-        })}
-      />
-      <JsonLd data={itemList} />
-      <CrawlerLinkList items={skuOffers} label={`مبالغ گیفت کارت ${name}`} />
+      {variantAmount ? null : <JsonLd data={itemList} />}
+      <CrawlerLinkList items={crawlerItems} label={`مبالغ گیفت کارت ${name}`} />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
       <JsonLd data={howToJsonLd({ name: GIFT_SHOP_CHROME.processTitle, steps: GIFT_SHOP_CHROME.processSteps })} />
       <CategoryNav activeCategory="Gift cards" />
@@ -181,10 +224,17 @@ export default async function GiftCardShopPage({ platform, initialSkuId = null }
           />
           <div className="pt-6 lg:pt-8">
             <div className="mx-auto w-full max-w-[1208px] px-4 lg:px-6">
+              {variantAmount ? (
+                <p className="mb-4 text-[14px] leading-[21px]">
+                  <Link href={href} className="font-bold text-linkblue">
+                    {`همه بسته‌های ${name}`}
+                  </Link>
+                </p>
+              ) : null}
               <GiftCardBuyFlow
-                key={catalog.heroProduct?.handle || id}
+                key={variantAmount?.skuId || catalog.heroProduct?.handle || id}
                 regions={catalog.regions}
-                amounts={catalog.amounts}
+                amounts={gridAmounts}
                 productIcon={catalog.bannerIcon || plus?.bannerIcon || ""}
                 buyerFieldsByHandle={catalog?.buyerFieldsByHandle || {}}
                 initialSkuId={skuId}

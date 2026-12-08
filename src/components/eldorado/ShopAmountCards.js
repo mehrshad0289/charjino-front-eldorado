@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
 /* Amount variant cards for the top-up shop pages (session 24; prime +
    codpoints captures, same card anatomy in both): 40px image, 14px label
@@ -43,16 +44,11 @@ function variantKey(variant) {
 }
 
 function Card({ variant, selected, onSelect, popularLabel }) {
-  return (
-    <button
-      type="button"
-      aria-label={`Select ${variant.ariaLabel ?? variant.label}${variant.sub ? " " + variant.sub : ""}`}
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={`relative flex h-full w-full flex-col rounded-lg border border-cardborder min-h-40 text-start transition-colors ${
-        selected ? "bg-brand/[0.16] outline-2 outline-offset-[-2px] outline-brand" : "bg-white hover:bg-badgebg"
-      }`}
-    >
+  const className = `relative flex h-full w-full flex-col rounded-lg border border-cardborder min-h-40 text-start transition-colors ${
+    selected ? "bg-brand/[0.16] outline-2 outline-offset-[-2px] outline-brand" : "bg-white hover:bg-badgebg"
+  }`;
+  const label = `Select ${variant.ariaLabel ?? variant.label}${variant.sub ? " " + variant.sub : ""}`;
+  const inner = (
       <div className={`flex grow flex-col items-start gap-[10px] p-3 ${selected && variant.popular ? "pt-0" : ""}`}>
         {selected && variant.popular ? <PopularChip label={popularLabel} /> : null}
         <div className="flex w-full grow flex-col items-start gap-[10px]">
@@ -94,6 +90,17 @@ function Card({ variant, selected, onSelect, popularLabel }) {
           </div>
         </div>
       </div>
+  );
+  if (variant.href) {
+    return (
+      <Link href={variant.href} aria-label={label} aria-current={selected ? "page" : undefined} onClick={onSelect} className={className}>
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" aria-label={label} aria-pressed={selected} onClick={onSelect} className={className}>
+      {inner}
     </button>
   );
 }

@@ -25,7 +25,8 @@ import {
   SITEMAP_REVALIDATE_DEBOUNCE_MS,
 } from "./config";
 import { markStale, readChunk, writeChunk } from "./file-cache";
-import { catalogFileIds, listingFileIds, parseSitemapFileId, sitemapFileId } from "./ids";
+import { catalogFileIds, listingFileIds, parseSitemapFileId, sitemapFileId, variantFileIds } from "./ids";
+import { shopSupportsVariantPages, withVariantPaths } from "../sku-variant";
 import { chunkPublicUrl, isSitemapIndexablePath, sitemapIndexXml, sitemapLastmod, urlsetXml } from "./xml";
 import { isRetiredSitemapPath } from "../legacy-redirects.mjs";
 import { boostingShelfEmpty, gamesPlatformShelfEmpty } from "../empty-shelf";
@@ -608,6 +609,99 @@ async function collectListings() {
   return { locs, lastmods, excluded, total: locs.length, lastError: errors[0] || null };
 }
 
+async function fetchIndexableCatalogPageWithSkus(page) {
+  try {
+    return await serverFetch(
+      apiPaths.catalogProducts({
+        page,
+        perPage: CATALOG_PER_PAGE,
+        indexable: 1,
+        withSkus: 1,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof ApiError) return { items: [], meta: null, failed: true };
+    throw error;
+  }
+}
+
+let variantRowsMemo = null;
+
+async function collectVariants() {
+  if (variantRowsMemo && variantRowsMemo.ok && Date.now() - variantRowsMemo.generatedAt < SITEMAP_FRESH_MS) {
+    return variantRowsMemo;
+  }
+  const first = await fetchIndexableCatalogPageWithSkus(1);
+  if (first?.failed) return { locs: [], lastmods: [], excluded: 0, total: 0, ok: false };
+  const rows = [...listingRows(first)];
+  const total = Number(first?.meta?.total);
+  const reportedPages = Number(first?.meta?.totalPages);
+  const totalPages =
+    Number.isFinite(reportedPages) && reportedPages > 0
+      ? reportedPages
+      : Math.max(1, Math.ceil((Number.isFinite(total) ? total : rows.length) / CATALOG_PER_PAGE));
+  for (let page = 2; page <= totalPages; page += 1) {
+    const payload = await fetchIndexableCatalogPageWithSkus(page);
+    const items = listingRows(payload);
+    rows.push(...items);
+    if (payload?.failed || !items.length) break;
+  }
+  const seen = new Set();
+  const locs = [];
+  const lastmods = [];
+  let excluded = 0;
+  for (const row of rows) {
+    const rec = row && typeof row === "object" ? row : {};
+    if (!catalogSellable(rec)) {
+      excluded += 1;
+      continue;
+    }
+    const href = catalogPathFromHref(storefrontProductHref(rec));
+    if (!shopSupportsVariantPages(href)) {
+      excluded += 1;
+      continue;
+    }
+    const skus = Array.isArray(rec.skus) ? rec.skus : [];
+    const packages = skus
+      .filter((sku) => Number(sku?.price) > 0)
+      .map((sku) => ({
+        skuId: sku.id,
+        name: sku.name,
+        nameEn: sku.nameEn || sku.name_en,
+        code: sku.code,
+        face: sku.face,
+        label: sku.face?.label || sku.name,
+      }));
+    const assigned = withVariantPaths(packages, href);
+    const stamp = sitemapLastmod(rec.updatedAt || rec.updated_at || rec.createdAt || rec.created_at) || null;
+    for (const amount of assigned) {
+      const path = String(amount.href || "").split("?")[0];
+      if (!path || !allowInSitemap(path) || seen.has(path)) {
+        excluded += 1;
+        continue;
+      }
+      seen.add(path);
+      locs.push(absoluteUrl(path));
+      lastmods.push(stamp);
+    }
+  }
+  variantRowsMemo = { locs, lastmods, excluded, total: locs.length, generatedAt: Date.now(), ok: true };
+  return variantRowsMemo;
+}
+
+async function buildVariantsChunk(chunk) {
+  const all = await collectVariants();
+  const start = (chunk - 1) * SITEMAP_CHUNK_SIZE;
+  return {
+    generatedAt: Date.now(),
+    locs: all.locs.slice(start, start + SITEMAP_CHUNK_SIZE),
+    lastmods: all.lastmods.slice(start, start + SITEMAP_CHUNK_SIZE),
+    excluded: all.excluded,
+    lastError: null,
+    meta: { variantsTotal: all.total },
+  };
+}
+
 async function buildListingsChunk(chunk) {
   const all = await collectListings();
   const start = (chunk - 1) * SITEMAP_CHUNK_SIZE;
@@ -632,6 +726,7 @@ async function buildChunk(id) {
   if (parsed.kind === "hubs") return buildHubsChunk();
   if (parsed.kind === "blog") return buildBlogChunk();
   if (parsed.kind === "catalog") return buildCatalogChunk(parsed.chunk);
+  if (parsed.kind === "variants") return buildVariantsChunk(parsed.chunk);
   return buildListingsChunk(parsed.chunk);
 }
 
@@ -687,9 +782,16 @@ export async function listSitemapIds() {
   } catch {
     catalogTotal = 0;
   }
+  let variantTotal = 0;
+  try {
+    variantTotal = (await collectVariants()).total || 0;
+  } catch {
+    variantTotal = 0;
+  }
   const ids = [sitemapFileId("pages"), sitemapFileId("hubs"), sitemapFileId("blog")];
   if (catalogTotal > 0) ids.push(...catalogFileIds(catalogTotal, SITEMAP_CHUNK_SIZE));
   if (listingTotal > 0) ids.push(...listingFileIds(listingTotal, SITEMAP_CHUNK_SIZE));
+  if (variantTotal > 0) ids.push(...variantFileIds(variantTotal, SITEMAP_CHUNK_SIZE));
   return ids;
 }
 
@@ -711,6 +813,7 @@ export function fallbackSitemapIndexXml() {
     { loc: chunkPublicUrl("blog") },
     { loc: chunkPublicUrl("catalog") },
     { loc: chunkPublicUrl("listings") },
+    { loc: chunkPublicUrl("variants") },
   ]);
 }
 
@@ -732,9 +835,11 @@ export function requestSitemapRevalidate() {
     markStale(chunkKey("blog"));
     markStale(chunkKey("catalog"));
     markStale(chunkKey("listings"));
+    markStale(chunkKey("variants"));
     for (let i = 2; i <= 20; i += 1) {
       markStale(chunkKey(`catalog-${i}`));
       markStale(chunkKey(`listings-${i}`));
+      markStale(chunkKey(`variants-${i}`));
     }
   }, SITEMAP_REVALIDATE_DEBOUNCE_MS);
 }

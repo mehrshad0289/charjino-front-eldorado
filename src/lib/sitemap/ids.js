@@ -1,4 +1,4 @@
-export const SITEMAP_KINDS = ["pages", "hubs", "blog", "catalog", "listings"];
+export const SITEMAP_KINDS = ["pages", "hubs", "blog", "catalog", "listings", "variants"];
 
 export function sitemapFileId(kind, chunk = 1) {
   if (kind === "pages" || kind === "hubs" || kind === "blog") return kind;
@@ -13,7 +13,7 @@ export function parseSitemapFileId(id) {
   if (raw === "pages" || raw === "hubs" || raw === "blog") {
     return { kind: raw, chunk: 1 };
   }
-  const match = /^(listings|catalog)(?:-(\d+))?$/.exec(raw);
+  const match = /^(listings|catalog|variants)(?:-(\d+))?$/.exec(raw);
   if (!match) return null;
   const chunk = match[2] ? Number.parseInt(match[2], 10) : 1;
   if (!Number.isFinite(chunk) || chunk < 1) return null;
@@ -31,4 +31,8 @@ export function listingFileIds(total, chunkSize) {
 
 export function catalogFileIds(total, chunkSize) {
   return chunkFileIds("catalog", total, chunkSize);
+}
+
+export function variantFileIds(total, chunkSize) {
+  return chunkFileIds("variants", total, chunkSize);
 }

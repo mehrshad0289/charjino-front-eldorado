@@ -1,3 +1,4 @@
+import Link from "next/link";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
 import TopupBuyFlow from "./TopupBuyFlow";
@@ -11,11 +12,20 @@ import RecordRecentView from "./RecordRecentView";
 import { TOPUP_SHOP_CHROME, topupShopFaq, topupShopSeo } from "./data/giftShopCopy";
 import { SHOP_SUBSCRIPTION_IMAGES } from "./data/shopSubscriptionData";
 import JsonLd from "../seo/json-ld";
-import { faqFromShopItems, faqPageJsonLd, shopHubProductJsonLd } from "../../lib/json-ld";
+import CrawlerLinkList from "../seo/crawler-link-list";
+import { faqFromShopItems, faqPageJsonLd, shopHubProductJsonLd, shopVariantProductJsonLd } from "../../lib/json-ld";
 import { preferFaTitle } from "../../lib/catalog-region";
 import { headingFromSeoTitle } from "../../lib/shop-seo";
 import ProductMeta from "../seo/product-meta";
 import { selectedOffer, productPathWithSku } from "../../lib/selected-offer";
+import {
+  amountsForVariantGrid,
+  findAmountByVariantSlug,
+  skuVariantDocumentTitle,
+  skuVariantHeading,
+  variantCrawlerLinks,
+} from "../../lib/sku-variant";
+import { notFound } from "next/navigation";
 
 function hubFaq(shop, name) {
   const rows = Array.isArray(shop?.faq) ? shop.faq : [];
@@ -44,34 +54,78 @@ function hubSeo(shop, name, product) {
   return { title, blocks: blocks.length ? blocks : [{ p: text }] };
 }
 
-export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up", href, initialSkuId = null }) {
+export default function TopupShopPage({
+  catalog,
+  tabs = [],
+  activeTab = "top-up",
+  href,
+  initialSkuId = null,
+  variantSlug = null,
+}) {
   const name = catalog?.bannerName || catalog?.gameName || "";
   const icon = catalog?.bannerIcon || "";
+  const path = href || "/shop/top-ups";
+  const routedAmounts = Array.isArray(catalog?.allAmounts) && catalog.allAmounts.length
+    ? catalog.allAmounts
+    : catalog?.amounts;
+  const variantAmount = variantSlug ? findAmountByVariantSlug(routedAmounts, variantSlug) : null;
+  if (variantSlug && !variantAmount) notFound();
+  const variantHeading = variantAmount ? skuVariantHeading(name, variantAmount) : "";
   const seo = hubSeo(catalog?.shop, name, catalog?.heroProduct);
   const faqItems = hubFaq(catalog?.shop, name);
-
-  const path = href || "/shop/top-ups";
-  const offer = selectedOffer(catalog?.amounts, initialSkuId, catalog?.initialRegion);
-  const skuId = offer.skuId || initialSkuId;
-  const productPath = productPathWithSku(String(path).startsWith("/shop/") ? path : "/shop/top-ups", skuId);
+  const gridAmounts = variantAmount
+    ? amountsForVariantGrid(catalog?.amounts, variantAmount)
+    : catalog?.amounts;
+  const offer = selectedOffer(
+    gridAmounts,
+    variantAmount?.skuId || initialSkuId,
+    variantAmount?.region || catalog?.initialRegion,
+  );
+  const skuId = offer.skuId || variantAmount?.skuId || initialSkuId;
+  const productPath = variantAmount?.href || productPathWithSku(String(path).startsWith("/shop/") ? path : "/shop/top-ups", skuId);
+  const skuOffers = (Array.isArray(gridAmounts) ? gridAmounts : [])
+    .filter((row) => row?.href && (row.label || row.name || row.sub))
+    .map((row) => ({ href: row.href, title: [row.label, row.sub].filter(Boolean).join(" ") || row.name }));
+  const crawlerItems = variantAmount
+    ? variantCrawlerLinks({
+        hubHref: path,
+        hubTitle: name,
+        amounts: routedAmounts,
+        currentSlug: variantAmount.variantSlug,
+      })
+    : skuOffers;
   return (
     <>
       <ProductMeta amountIrr={offer.amountIrr} availability={offer.availability} />
       <JsonLd
-        data={shopHubProductJsonLd({
-          name,
-          path,
-          description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
-          image: icon,
-          platform: catalog?.platform,
-          family: "topup",
-          amounts: catalog?.amounts,
-          product: catalog?.heroProduct,
-          selectedSkuId: skuId,
-          selectedAmount: offer.amount,
-        })}
+        data={
+          variantAmount
+            ? shopVariantProductJsonLd({
+                name: skuVariantDocumentTitle(name, variantAmount),
+                path: variantAmount.href,
+                description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
+                image: icon,
+                platform: catalog?.platform,
+                family: "topup",
+                amount: variantAmount,
+                product: catalog?.heroProduct,
+              })
+            : shopHubProductJsonLd({
+                name,
+                path,
+                description: catalog?.seoDescription || catalog?.heroProduct?.description || catalog?.shop?.description,
+                image: icon,
+                platform: catalog?.platform,
+                family: "topup",
+                amounts: catalog?.amounts,
+                product: catalog?.heroProduct,
+                selectedSkuId: skuId,
+                selectedAmount: offer.amount,
+              })
+        }
       />
       <JsonLd data={faqPageJsonLd(faqFromShopItems(faqItems))} />
+      <CrawlerLinkList items={crawlerItems} label={`بسته‌های ${name}`} />
       <CategoryNav activeCategory="Top ups" />
       <RecordRecentView
         product={{
@@ -103,9 +157,16 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
           <GiftCardBanner active={activeTab} iconAlt={name} gameName={name} gameIcon={icon} tabs={tabs} />
           <div className="mt-6 lg:mt-8">
             <div className="mx-auto w-full max-w-[1208px] px-4 lg:px-6">
+              {variantAmount ? (
+                <p className="mb-4 text-[14px] leading-[21px]">
+                  <Link href={path} className="font-bold text-linkblue">
+                    {`همه بسته‌های ${name}`}
+                  </Link>
+                </p>
+              ) : null}
               <TopupBuyFlow
                 regions={catalog?.regions || []}
-                amounts={catalog?.amounts || []}
+                amounts={gridAmounts || []}
                 productIcon={icon}
                 buyerFieldsByHandle={catalog?.buyerFieldsByHandle || {}}
                 shop={catalog?.shop || null}
@@ -123,7 +184,7 @@ export default function TopupShopPage({ catalog, tabs = [], activeTab = "top-up"
                 rows={TOPUP_SHOP_CHROME.trustRows}
               />
             </div>
-            <GiftCardSeoText title={seo.title} blocks={seo.blocks} />
+            <GiftCardSeoText title={variantHeading || seo.title} blocks={seo.blocks} />
           </div>
         </div>
       </main>

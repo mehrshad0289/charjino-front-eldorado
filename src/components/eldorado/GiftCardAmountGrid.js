@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { GIFT_CARD_AMOUNTS, GIFT_CARD_MOBILE_PREVIEW_COUNT } from "./data/giftCardData";
 import { GIFT_SHOP_CHROME } from "./data/giftShopCopy";
 
@@ -14,22 +15,15 @@ import { GIFT_SHOP_CHROME } from "./data/giftShopCopy";
    "View more" toggle). Clicking a card selects it. */
 
 function Row({ amount, selected, onSelect, horizontal, valueLabel, fromLabel, imgAlt }) {
-  return (
-    <button
-      type="button"
-      aria-label="gift-card-amount"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={
-        horizontal
-          ? `flex w-full items-center gap-3 rounded-lg p-2.5 text-start transition-colors ${
-              selected ? "bg-white ring-2 ring-ink" : "bg-badgebg"
-            }`
-          : `relative flex h-full w-full flex-col items-start rounded-lg border p-[10px] text-start transition-colors ${
-              selected ? "border-ink ring-1 ring-ink" : "border-cardborder bg-white"
-            }`
-      }
-    >
+  const className = horizontal
+    ? `flex w-full items-center gap-3 rounded-lg p-2.5 text-start transition-colors ${
+        selected ? "bg-white ring-2 ring-ink" : "bg-badgebg"
+      }`
+    : `relative flex h-full w-full flex-col items-start rounded-lg border p-[10px] text-start transition-colors ${
+        selected ? "border-ink ring-1 ring-ink" : "border-cardborder bg-white"
+      }`;
+  const inner = (
+    <>
       <div className="h-9 shrink-0 overflow-hidden">
         {amount.img ? (
           <img
@@ -58,6 +52,24 @@ function Row({ amount, selected, onSelect, horizontal, valueLabel, fromLabel, im
         <span>{fromLabel}</span>
         <span> {amount.from}</span>
       </div>
+    </>
+  );
+  if (amount.href) {
+    return (
+      <Link
+        href={amount.href}
+        aria-label="gift-card-amount"
+        aria-current={selected ? "page" : undefined}
+        onClick={onSelect}
+        className={className}
+      >
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" aria-label="gift-card-amount" aria-pressed={selected} onClick={onSelect} className={className}>
+      {inner}
     </button>
   );
 }

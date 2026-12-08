@@ -162,6 +162,7 @@ export default function TopupBuyFlow({
     popular: Boolean(row.popular),
     img: row.img || productIcon,
     imgAlt: row.name || row.label,
+    href: row.href || "",
   }));
   const selected = visibleAmounts.find((row) => row.key === selectedKey) || null;
   const coupon = useCheckoutCoupon(selected?.skuId);

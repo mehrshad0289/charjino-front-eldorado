@@ -90,6 +90,8 @@ const nextConfig = {
     return {
       beforeFiles: [
         { source: "/blog/sitemap.xml", destination: "/sitemaps/blog" },
+        { source: "/sitemap-variants.xml", destination: "/sitemaps/variants" },
+        { source: "/sitemap-variants-:chunk.xml", destination: "/sitemaps/variants-:chunk" },
         { source: "/sitemap/:id.xml", destination: "/sitemaps/:id" },
         { source: "/blog/share/:file", destination: "/icons/blog/:file" },
         { source: "/blog/icon-faq-open-close.svg", destination: "/icons/blog/icon-faq-open-close.svg" },

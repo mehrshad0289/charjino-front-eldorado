@@ -8,6 +8,7 @@ import { consoleShopKey } from "./console-games";
 import { canonicalTopupHrefKey, hubRegionCode, joinTopupSearchText, pickTopupDisplayName, topupHubKey, topupHubKeyFromProduct, topupShopHref } from "./topup-hub";
 import { SHOP_GAMES_HREF, SHOP_GIFT_CARDS_HREF, SHOP_TOPUPS_HREF } from "../components/eldorado/data/faCopy";
 import { hrefWithSku } from "./sku-query";
+import { withVariantPaths } from "./sku-variant";
 
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
@@ -1072,6 +1073,11 @@ export async function loadGiftCardShop(platform, options = {}) {
   });
   products.sort((left, right) => Number(isTelegramDirectProduct(right)) - Number(isTelegramDirectProduct(left)));
   if (products.length === 0) return emptyShop(id);
+  const requestedHref = giftShopHref(id);
+  if (family !== id && !isGiftBrandHubRequest(id)) {
+    const scoped = products.filter((item) => giftShopHrefFromProduct(item) === requestedHref);
+    if (scoped.length) products = scoped;
+  }
 
   let buyerFieldsByHandle = {};
   if (products.some(isTelegramDirectProduct)) {
@@ -1139,8 +1145,10 @@ export async function loadGiftCardShop(platform, options = {}) {
         label: faceLabel || skuLabel(gameName, name),
         faceLabel,
         usdLabel,
+        faceAmount: face?.amount,
         faceCurrency: asString(face?.currency),
         faceApproximate: face?.approximate === true,
+        face,
         from: formatTomanPrice(price),
         img: thumbnail,
         region: amountRegion,
@@ -1148,17 +1156,20 @@ export async function loadGiftCardShop(platform, options = {}) {
         handle,
         sort: denominationSort(name),
         name,
+        nameEn: asString(sku.nameEn || sku.name_en),
+        code: asString(sku.code),
         instantUse: rec.instantUse === true || asString(rec.giftDelivery) === "instant_use",
       });
     }
   }
 
   regions.sort((a, b) => a.localeCompare(b, "fa"));
-  if (isTelegramShopId(id)) amounts = dedupeTelegramShopAmounts(amounts);
+  amounts = withVariantPaths(amounts, giftShopHref(id));
   amounts.sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label, "fa"));
+  const allAmounts = amounts;
+  if (isTelegramShopId(id)) amounts = dedupeTelegramShopAmounts(amounts);
 
   const canonicalHref = giftShopHrefFromProduct(heroProduct);
-  const requestedHref = giftShopHref(id);
   const childLinks = brandHubChildLinks(products, id);
   let brandPage = null;
   if (isGiftBrandHubRequest(id)) {
@@ -1169,15 +1180,14 @@ export async function loadGiftCardShop(platform, options = {}) {
     products.length > 0 && products.every((item) => asRecord(item).temporarilyUnavailable === true);
   const regionShopHref = pickGiftRegionShopHref(products, id);
   const isBrandHub = false;
-  const redirectTo = isDedicatedGiftShop(id)
+  const familyRoot = family === id || isGiftBrandHubRequest(id);
+  const redirectTo = isDedicatedGiftShop(id) || !familyRoot
     ? ""
     : regionShopHref && regionShopHref !== requestedHref
       ? regionShopHref
-      : family !== id
-        ? ""
-        : canonicalHref && canonicalHref !== requestedHref
-          ? canonicalHref
-          : "";
+      : canonicalHref && canonicalHref !== requestedHref
+        ? canonicalHref
+        : "";
 
   return {
     platform: id,
@@ -1187,6 +1197,7 @@ export async function loadGiftCardShop(platform, options = {}) {
     bannerName: giftShopBannerName(gameName, id),
     regions,
     amounts,
+    allAmounts,
     bannerIcon,
     buyerFieldsByHandle,
     heroProduct,
@@ -1439,13 +1450,16 @@ const loadTopupShopCached = cache(async function loadTopupShopCached(id) {
         handle,
         sort: denominationSort(name),
         name: title,
+        code: asString(sku.code),
+        face: sku.face && typeof sku.face === "object" ? sku.face : null,
         instantUse: false,
         popular: false,
       });
     }
   }
 
-  const uniqueAmounts = dedupeTopupAmounts(amounts).sort((a, b) => {
+  const routedAmounts = withVariantPaths(amounts, shopHref);
+  const uniqueAmounts = dedupeTopupAmounts(routedAmounts).sort((a, b) => {
     const aPack = a.sub ? 0 : 1;
     const bPack = b.sub ? 0 : 1;
     return aPack - bPack || a.sort - b.sort || a.label.localeCompare(b.label, "fa");
@@ -1473,6 +1487,7 @@ const loadTopupShopCached = cache(async function loadTopupShopCached(id) {
     bannerName: fcFamilyBannerName(id, giftShopBannerName(gameName, id)),
     regions: pickerRegions,
     amounts: uniqueAmounts,
+    allAmounts: routedAmounts,
     bannerIcon,
     buyerFieldsByHandle,
     shop,

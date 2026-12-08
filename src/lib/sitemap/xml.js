@@ -87,5 +87,9 @@ export function sitemapIndexXml(entries) {
 }
 
 export function chunkPublicUrl(id) {
-  return absoluteUrl(`/sitemap/${id}.xml`);
+  const raw = String(id || "");
+  if (raw === "variants" || raw.startsWith("variants-")) {
+    return absoluteUrl(`/sitemap-${raw}.xml`);
+  }
+  return absoluteUrl(`/sitemap/${raw}.xml`);
 }

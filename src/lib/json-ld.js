@@ -223,8 +223,10 @@ function putSelectedFirst(rows, selectedSkuId) {
 }
 
 function offerUrlForSku(basePath, skuId, href) {
-  if (skuId > 0) return hrefWithSku(basePath, skuId);
   const extra = asString(href);
+  const hub = pathWithoutSku(basePath);
+  if (extra && extra !== hub && !/[?&]sku=/.test(extra)) return extra;
+  if (skuId > 0) return hrefWithSku(basePath, skuId);
   return extra || basePath;
 }
 
@@ -622,7 +624,7 @@ export function shopHubItemListJsonLd({ name, path, offers } = {}) {
   const title = asString(name);
   const rows = (Array.isArray(offers) ? offers : [])
     .filter((row) => asString(row?.href) && asString(row?.title))
-    .slice(0, 20);
+    .slice(0, 80);
   if (!title || !path || !rows.length) return null;
   return {
     "@context": "https://schema.org",
@@ -682,6 +684,44 @@ export function shopHubProductJsonLd({
   );
   if (!offers) return null;
   data.offers = offers;
+  return withRequiredProductSnippet(data);
+}
+
+export function shopVariantProductJsonLd({
+  name,
+  path,
+  description,
+  image,
+  brand,
+  platform,
+  family,
+  amount,
+  product,
+} = {}) {
+  const title = asString(name);
+  const offerPath = asString(path);
+  const data = productJsonLdBase({
+    name: title,
+    description: productDescriptionText(product, description),
+    path: offerPath,
+    image: image || product?.thumbnail || product?.image,
+    brand: brandNameFromHub({ brand, platform, product, name: title }),
+    family: asString(family) || fulfillmentFamily(product),
+    sku: jsonLdSku(amount?.code, charjinoSku(amount?.skuId), product?.code, product?.handle),
+    keywords: product?.searchTags,
+  });
+  if (!data) return null;
+  const toman = tomanPrice(amount?.priceToman ?? amount?.priceValue ?? amount?.price);
+  const rial = irrFromToman(toman);
+  if (rial <= 0) return null;
+  const inStock = amount?.orderable !== false && isCatalogOrderable(product);
+  data.offers = withMerchantOffer({
+    "@type": "Offer",
+    url: absoluteUrl(offerPath),
+    price: String(rial),
+    availability: inStock ? IN_STOCK : OUT_OF_STOCK,
+    seller: { "@type": "Organization", name: APP_NAME },
+  }, { condition: NEW_CONDITION });
   return withRequiredProductSnippet(data);
 }
 
