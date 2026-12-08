@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:sku-variant": "node --experimental-default-type=module --test src/lib/sku-variant.test.mjs src/lib/dedicated-subscription-shop.test.mjs",
+    "test:gift-card-shop": "node --experimental-default-type=module --test src/lib/gift-card-shop.test.mjs",
     "api:types": "npx --yes openapi-typescript ../Backend-charjino/docs/openapi.yaml -o src/types/api.gen.ts"
   },
   "dependencies": {
