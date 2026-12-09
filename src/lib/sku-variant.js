@@ -1,10 +1,10 @@
 /**
  * Fallback slug for a shop package when the API has not yet sent `path`.
- * Live URLs come from PublicSku.path (`StorefrontHref::sku` in Laravel).
+ * Live URLs come from PublicSku.path (`StorefrontHref::sku` / OfferIdentity).
  *
- * Identity is the package value (qty + unit, plus leftover plan words), never
- * price, sort order, or a brand-specific rule. Duplicate SKU rows of the same
- * value share one slug so language twins are one page, not `-{skuId}` URLs.
+ * Same algorithm as Backend-charjino/app/Modules/Catalog/OfferIdentity.php:
+ * unique package bases stay; region / delivery / plan are appended only when
+ * that base is shared on the shop; leftover ties get `-sku-{id}`.
  */
 
 const UNIT_ALIASES = {
@@ -253,9 +253,111 @@ export function canonicalOfferPath(amount) {
   return parts.length >= 3 ? path : "";
 }
 
+export function offerIdentityToken(raw) {
+  return asString(raw)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function offerDeliveryToken(handle, fulfillment, code) {
+  const blob = `${handle} ${fulfillment} ${code}`.toLowerCase();
+  for (const token of ["reserve", "manual", "auto"]) {
+    if (blob.includes(token)) return token;
+  }
+  return "";
+}
+
+export function offerPlanToken(name, nameEn, code) {
+  const blob = `${name} ${nameEn} ${code}`.toLowerCase();
+  for (const token of ["ultimate", "essential", "premium", "core"]) {
+    if (new RegExp(`(?:^|[^a-z0-9])${token}(?:[^a-z0-9]|$)`).test(blob)) return token;
+  }
+  return "";
+}
+
+export function offerFulfillmentToken(fulfillment) {
+  const token = offerIdentityToken(fulfillment);
+  if (["auto", "manual", "reserve", "topup", "giftcard"].includes(token)) return "";
+  return token;
+}
+
+/**
+ * @param {Array<{id: number, base: string, region?: string, delivery?: string, plan?: string, fulfillment?: string}>} entries
+ * @returns {Record<number, string>}
+ */
+export function disambiguateShopSlugs(entries) {
+  const groups = {};
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const id = Number(entry?.id);
+    if (!Number.isInteger(id) || id < 1) continue;
+    let base = asString(entry.base);
+    if (!base) base = `sku-${id}`;
+    if (!groups[base]) groups[base] = [];
+    groups[base].push({
+      id,
+      base,
+      region: offerIdentityToken(entry.region),
+      delivery: offerIdentityToken(entry.delivery),
+      plan: offerIdentityToken(entry.plan),
+      fulfillment: offerIdentityToken(entry.fulfillment),
+    });
+  }
+  const out = {};
+  for (const [base, group] of Object.entries(groups)) {
+    if (group.length === 1) {
+      out[group[0].id] = base;
+      continue;
+    }
+    Object.assign(out, disambiguateOfferGroup(base, group));
+  }
+  return out;
+}
+
+function disambiguateOfferGroup(base, group) {
+  const keys = ["region", "delivery", "plan", "fulfillment"];
+  const out = {};
+  for (const entry of group) {
+    const parts = [base];
+    for (const key of keys) {
+      if (!offerKeyVaries(group, key)) continue;
+      if (entry[key]) parts.push(entry[key]);
+    }
+    out[entry.id] = parts.join("-");
+  }
+  const seen = {};
+  for (const [id, slug] of Object.entries(out)) {
+    if (!seen[slug]) seen[slug] = [];
+    seen[slug].push(Number(id));
+  }
+  for (const [slug, ids] of Object.entries(seen)) {
+    if (ids.length < 2) continue;
+    for (const id of ids) {
+      out[id] = `${slug}-sku-${id}`;
+    }
+  }
+  return out;
+}
+
+function offerKeyVaries(group, key) {
+  const values = new Set(group.map((entry) => String(entry[key] || "")));
+  return values.size > 1;
+}
+
 export function withVariantPaths(amounts, shopHref) {
   const rows = Array.isArray(amounts) ? amounts : [];
   const href = asString(shopHref).split("?")[0];
+  const fallback = disambiguateShopSlugs(rows.map((row) => {
+    const skuId = Number(row?.skuId || row?.id);
+    return {
+      id: skuId,
+      base: packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku"),
+      region: row?.region,
+      delivery: offerDeliveryToken(row?.handle || href, row?.fulfillment || row?.fulfillment_type || "", row?.code || ""),
+      plan: offerPlanToken(row?.name || "", row?.nameEn || row?.name_en || "", row?.code || ""),
+      fulfillment: offerFulfillmentToken(row?.fulfillment || row?.fulfillment_type || ""),
+    };
+  }));
   return rows.map((row) => {
     const apiPath = asString(row?.path).split("?")[0];
     const apiSlug = asString(row?.variantSlug);
@@ -268,7 +370,7 @@ export function withVariantPaths(amounts, shopHref) {
     }
     if (!shopSupportsVariantPages(href)) return row;
     const skuId = Number(row?.skuId || row?.id);
-    const variantSlug = apiSlug || packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku");
+    const variantSlug = apiSlug || fallback[skuId] || packageVariantBase(row) || (skuId > 0 ? `sku-${skuId}` : "sku");
     return {
       ...row,
       variantSlug,

@@ -13,5 +13,6 @@ alwaysApply: true
 واژهٔ فارسی را از فرانت قدیم بردار؛ اگر نبود از مالک بخواه.
 
 ممنوع: طرح/کد/عکس/endpoint اختراعی؛ حدس؛ سفارش زندهٔ تأمین‌کننده؛ اعلام ترب؛ VPN؛ کش‌اوت؛ جعبه شانس خریدنی.
+هویت `{شاپ}/{بسته}` و فید ترب/ایمالز قفل است: `docs-charjino/v2-store/identity-crawler-red-lines.md`.
 اگر کپچر یا فیلد API نبود، توقف کن و از مالک بخواه.
 API فقط طبق `Backend-charjino/docs/openapi.yaml` با الگوی `serverFetch` فرانت قدیم.

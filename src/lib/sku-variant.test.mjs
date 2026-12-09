@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   canonicalOfferPath,
   catalogLifecycleRedirect,
+  disambiguateShopSlugs,
   findAmountByVariantSlug,
   normalizeVariantSlug,
   packageVariantBase,
@@ -11,6 +15,10 @@ import {
   skuVariantHeading,
   withVariantPaths,
 } from "./sku-variant.js";
+
+const identityCases = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "offer-identity-cases.json"), "utf8"),
+);
 
 test("package slugs come from face or name, never price", () => {
   assert.equal(packageVariantBase({ nameEn: "50 Stars", name: "۵۰ استارز" }), "50-stars");
@@ -23,7 +31,7 @@ test("package slugs come from face or name, never price", () => {
   assert.equal(packageVariantBase({ nameEn: "Extra 1 Month" }), "extra-1-months");
 });
 
-test("same package value shares one slug on a shop", () => {
+test("colliding package values on a shop get unique slugs", () => {
   const rows = withVariantPaths(
     [
       { skuId: 11, nameEn: "50 USD", priceToman: 1 },
@@ -32,12 +40,21 @@ test("same package value shares one slug on a shop", () => {
     ],
     "/gift-card/steam-wallet-tr",
   );
-  assert.deepEqual(rows.map((row) => row.variantSlug), ["50-usd", "50-usd", "100-usd"]);
-  assert.equal(rows[0].href, "/gift-card/steam-wallet-tr/50-usd");
+  assert.deepEqual(rows.map((row) => row.variantSlug), ["50-usd-sku-11", "50-usd-sku-22", "100-usd"]);
+  assert.equal(rows[0].href, "/gift-card/steam-wallet-tr/50-usd-sku-11");
   assert.equal(findAmountByVariantSlug(rows, "100-usd").skuId, 33);
   assert.equal(shopSupportsVariantPages("/playstation-plus"), true);
   assert.equal(shopSupportsVariantPages("/xbox-game-pass"), true);
   assert.equal(shopSupportsVariantPages("/catalog/gamekey-hades"), true);
+});
+
+test("PHP and JS disambiguateShopSlugs match the shared fixture", () => {
+  for (const item of identityCases.cases) {
+    const got = disambiguateShopSlugs(item.entries);
+    for (const [id, slug] of Object.entries(item.expected)) {
+      assert.equal(got[Number(id)], slug, `${item.name}:${id}`);
+    }
+  }
 });
 
 test("API path is the storefront URL, not a second slug engine", () => {

@@ -15,12 +15,10 @@ import { gameCoverUrl, hubCardsFromCategory, loadStoreCategory } from "./store-e
 import { EFOOTBALL_ACCOUNTS_HUB, isEfootballMarketName } from "./shop-hub-slug";
 import {
   canonicalTopupHrefKey,
-  cleanTopupGameTitle,
   hubRegionCode,
   humanizeTopupHub,
   joinTopupSearchText,
   pickTopupDisplayName,
-  topupHubKey,
   topupHubKeyFromProduct,
   topupShopHref,
 } from "./topup-hub";
@@ -126,26 +124,6 @@ function catalogHref(product, verticalKey) {
   if (verticalKey === "Gift cards") return giftShopHrefFromProduct(rec);
   if (verticalKey === "Top ups") return shopTopupHrefFromProduct(rec) || topupShopHref(asString(rec.platform) || asString(rec.handle));
   return storefrontProductHref(rec);
-}
-
-function topupCatalogExtras(products) {
-  const extras = new Map();
-  for (const item of Array.isArray(products) ? products : []) {
-    const rec = asRecord(item);
-    const hub = canonicalTopupHrefKey(topupHubKeyFromProduct(rec));
-    if (!hub) continue;
-    const img = asString(rec.thumbnail) || asString(rec.image) || asString(rec.imageUrl);
-    const nameEn = cleanTopupGameTitle(asString(rec.titleEn) || asString(rec.title_en) || asString(rec.nameEn));
-    const faTitle = cleanTopupGameTitle(preferFaTitle(rec) || asString(rec.title));
-    const current = extras.get(hub) || { img: "", popular: false, nameEn: "", faTitle: "" };
-    extras.set(hub, {
-      img: current.img || img,
-      popular: current.popular || Boolean(rec.isPopular),
-      nameEn: current.nameEn || nameEn,
-      faTitle: current.faTitle || (faTitle && faTitle.toLowerCase() !== hub ? faTitle : ""),
-    });
-  }
-  return extras;
 }
 
 function toTopupMegaRow(hubKey, hubTitle, extra = {}) {
@@ -259,29 +237,20 @@ async function mapTopupMega() {
   const cards = hubCardsFromCategory(category);
   if (cards.length === 0) return { popular: [], all: [] };
 
-  let extras = new Map();
-  try {
-    extras = topupCatalogExtras(await fetchCatalogPages("game-topup"));
-  } catch {
-    extras = new Map();
-  }
-
   const seen = new Set();
   const rows = [];
   for (const card of cards) {
     const key = canonicalTopupHrefKey(card.key) || asString(card.key);
     if (!key || seen.has(key)) continue;
-    const catalog = extras.get(key) || extras.get(topupHubKey(card.key)) || {};
     const extra = {
-      ...catalog,
-      gameTitleFa: asString(card.gameTitleFa) || asString(catalog.faTitle),
-      gameTitle: asString(card.gameTitle) || asString(catalog.nameEn),
-      faTitle: asString(card.gameTitleFa) || asString(catalog.faTitle),
-      nameEn: asString(card.gameTitle) || asString(catalog.nameEn),
+      gameTitleFa: asString(card.gameTitleFa),
+      gameTitle: asString(card.gameTitle),
+      faTitle: asString(card.gameTitleFa),
+      nameEn: asString(card.gameTitle) || asString(card.nameEn),
       tag: asString(card.tag),
       hubTitle: asString(card.hubTitle),
-      searchText: asString(card.nameEn),
-      img: asString(catalog.img) || asString(card.img),
+      searchText: asString(card.nameEn) || asString(card.gameTitle),
+      img: asString(card.img),
     };
     const row = toTopupMegaRow(key, card.name, extra);
     if (!row) continue;
