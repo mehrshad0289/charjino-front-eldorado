@@ -6,6 +6,7 @@ import { formatTomanInWords } from "../../lib/price";
 import { toFaDigits } from "../../lib/fa-digits";
 import { CURRENCY_LISTING_COPY } from "./data/listingData";
 import LoadingSpinner from "./LoadingSpinner";
+import { useUnlockPayButtonOnReturn } from "./useUnlockPayButtonOnReturn";
 import { hotjarSuppress } from "@/lib/hotjar";
 import { commerceItem, trackBeginCheckout } from "../../lib/ga-events";
 
@@ -30,6 +31,7 @@ export default function AccountCheckoutForm({
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  useUnlockPayButtonOnReturn(setLoading);
   const startQty = clampQty(initialQuantity, minQty, maxQty);
   const [quantity, setQuantity] = useState(startQty);
   const [fields, setFields] = useState({});

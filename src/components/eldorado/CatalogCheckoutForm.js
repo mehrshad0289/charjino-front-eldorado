@@ -17,6 +17,7 @@ import { formatTomanInWords } from "../../lib/price";
 import { formatTomanPrice } from "../../lib/format-toman";
 import { TOPUP_SHOP_CHROME } from "./data/giftShopCopy";
 import { useCheckoutCoupon } from "./useCheckoutCoupon";
+import { useUnlockPayButtonOnReturn } from "./useUnlockPayButtonOnReturn";
 import CatalogBuyerFields from "./CatalogBuyerFields";
 import CheckoutCouponField from "./CheckoutCouponField";
 import LoadingSpinner from "./LoadingSpinner";
@@ -40,6 +41,7 @@ export default function CatalogCheckoutForm({
   const [draftFields, setDraftFields] = useState({});
   const payKeyRef = useRef("");
   const coupon = useCheckoutCoupon(skuId);
+  useUnlockPayButtonOnReturn(setLoading);
   const buyerFields = useMemo(
     () => catalogVisibleInputFields(inputFields, draftFields),
     [inputFields, draftFields],
