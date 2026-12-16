@@ -64,17 +64,19 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Fixed shop chrome: mobile header (burger + search row) ~114px;
+/* Fixed shop chrome: promo strip + mobile header (burger + search row);
    desktop header 60px + category strip 40px. Sidebar/sticky panels
    pin below --shop-header-h. */
 :root {
-  --shop-header-bar: 114px;
-  --shop-header-h: 114px;
+  --shop-header-promo: 32px;
+  --shop-header-bar: 146px;
+  --shop-header-h: 146px;
 }
 @media (min-width: 1024px) {
   :root {
-    --shop-header-bar: 60px;
-    --shop-header-h: 100px;
+    --shop-header-promo: 32px;
+    --shop-header-bar: 92px;
+    --shop-header-h: 132px;
   }
 }
 

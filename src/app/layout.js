@@ -32,8 +32,8 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen bg-page font-sans text-ink antialiased" suppressHydrationWarning>
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
+        <ShopChrome />
         <Suspense fallback={null}>
-          <ShopChrome />
           <NavProgress />
         </Suspense>
         {children}

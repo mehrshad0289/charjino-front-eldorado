@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { doneNavProgress } from "@/lib/nav-progress";
 
@@ -10,13 +10,8 @@ import { doneNavProgress } from "@/lib/nav-progress";
 export default function NavProgress() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  const skip = useRef(true);
 
   useEffect(() => {
-    if (skip.current) {
-      skip.current = false;
-      return;
-    }
     doneNavProgress();
   }, [pathname, query]);
 

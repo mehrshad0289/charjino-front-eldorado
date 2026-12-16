@@ -15,6 +15,40 @@ import HeaderSettingsMenu from "./HeaderSettingsMenu";
 import DashboardIcon from "./DashboardIcons";
 import { FA } from "./data/faCopy";
 
+function HeaderPromoCheck() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-brand">
+      <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M4.6 8.2 6.9 10.4 11.4 5.7"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function HeaderPromoStrip() {
+  return (
+    <div className="flex h-(--shop-header-promo) items-center justify-center overflow-hidden bg-black px-4 text-white pt-1">
+      <p className="flex items-center gap-2 whitespace-nowrap">
+        <HeaderPromoCheck />
+        <span className="text-sm font-bold">
+          {FA.headerPromoLead}{" "}
+          <span className="text-brand">{FA.headerPromoFresh}</span>{" "}
+          {FA.headerPromoAre}
+        </span>
+        <span className="font-medium text-white/40" aria-hidden="true">
+          |
+        </span>
+        <span className="text-xs font-bold">{FA.headerPromoShop}</span>
+      </p>
+    </div>
+  );
+}
+
 function SearchIcon({ className = "", stroke = "#ffffff", size = 24 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
@@ -133,6 +167,7 @@ export default function HeaderBar({
   return (
     <>
     <header className="fixed inset-x-0 top-0 z-50 bg-headerdark">
+      <HeaderPromoStrip />
       <div className="flex items-center px-4 pt-2.5 lg:grid lg:h-[60px] lg:min-h-[60px] lg:grid-cols-[minmax(auto,362px)_minmax(0,1fr)_minmax(max-content,362px)] lg:px-0 lg:pt-0">
         <button
           type="button"
@@ -227,7 +262,7 @@ export default function HeaderBar({
       {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
       {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
     </header>
-    <div className="h-[var(--shop-header-bar)]" aria-hidden="true" />
+    <div className="h-(--shop-header-bar)" aria-hidden="true" />
     </>
   );
 }
