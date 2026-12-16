@@ -2,11 +2,17 @@ import { serverFetch, ApiError } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
 import { catalogRegionLabel, preferFaTitle } from "./catalog-region";
 import { safeNextPath } from "./safe-path";
+import {
+  catalogCheckoutInputFields,
+  catalogInputFields,
+  catalogVisibleInputFields,
+} from "./catalog-checkout-fields";
+
+export { catalogCheckoutInputFields, catalogInputFields, catalogVisibleInputFields };
 
 const STORAGE_PREFIX = "charjino.catalogCheckout.";
 const SKIP_REQUIREMENT = new Set(["instantuseack", "instant_use_ack", "id_ack", "idack"]);
 const SECRET_REQUIREMENT = new Set(["account_password", "backup_code", "password", "otp", "pin"]);
-const DEVICE_FIELD = new Set(["gamedevice", "game_device"]);
 
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
@@ -103,25 +109,6 @@ export function catalogRegionNote(product) {
   return String(schema.regionNote || product?.regionNote || "").trim();
 }
 
-export function catalogInputFields(product) {
-  return catalogVisibleInputFields(product?.inputFields, {});
-}
-
-export function catalogVisibleInputFields(fields, values) {
-  const device = String(asRecord(values).gameDevice || asRecord(values).game_device || "").trim();
-  return (Array.isArray(fields) ? fields : [])
-    .map((raw) => asRecord(raw))
-    .filter((field) => {
-      const name = String(field.name || field.key || "")
-        .trim()
-        .toLowerCase();
-      if (!name || DEVICE_FIELD.has(name)) return false;
-      const forDevices = Array.isArray(field.forDevices) ? field.forDevices : [];
-      if (forDevices.length === 0) return true;
-      return device !== "" && forDevices.includes(device);
-    });
-}
-
 export function missingRequiredCatalogField(fields, values) {
   const rec = asRecord(values);
   for (const raw of Array.isArray(fields) ? fields : []) {
@@ -178,7 +165,7 @@ export async function loadCatalogCheckout(skuId, handle) {
       regionNote: catalogRegionNote(product),
       fulfillmentType: String(product?.fulfillmentType || "").trim().toLowerCase(),
       needsIdAck: catalogNeedsIdAck(product),
-      inputFields: catalogInputFields(product),
+      inputFields: catalogCheckoutInputFields(sku, product),
     };
   } catch (error) {
     if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 422)) return emptyCheckout(id);
