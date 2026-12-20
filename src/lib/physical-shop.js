@@ -7,9 +7,16 @@ export {
   decodePhysicalSlug,
   encodePhysicalSlug,
   physicalBestOffer,
+  physicalCardVariation,
   physicalCategoryPath,
+  physicalMediaSrc,
+  physicalCategoryIntro,
   physicalPlainText,
+  physicalProductHeading,
   physicalProductPath,
+  physicalRequestedVariationId,
+  physicalSeoDescription,
+  physicalVariationOffers,
   variationPay,
 } from "./physical-path";
 
@@ -30,6 +37,7 @@ function mapNode(node) {
     id: node?.id ?? null,
     name,
     slug,
+    description: asString(node?.description),
     children,
   };
 }
@@ -103,9 +111,16 @@ export const loadPhysicalShelf = cache(async function loadPhysicalShelf(slug) {
     id: current?.id,
     name: current?.name,
     slug: current?.slug,
+    description: current?.description,
     children: rootPage?.category?.children,
   });
   if (!tree) return null;
+
+  const activeCurrent = mapNode(activePage?.category?.current);
+  const activeNode = findPhysicalNode(tree, key);
+  if (activeNode && activeCurrent?.description && !activeNode.description) {
+    activeNode.description = activeCurrent.description;
+  }
 
   if (!findPhysicalNode(tree, key)) {
     const extra = mapNode(activePage?.category?.current);

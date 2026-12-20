@@ -2686,7 +2686,7 @@ export interface paths {
         /**
          * Emalls product-list JSON (pagination)
          * @description `EmallsProductController::list`. Public crawler feed for Emalls, **not** `SuccessEnvelope`.
-         *     Same catalog visibility as the storefront (`CatalogService::storefrontListableQuery`).
+         *     One row per sellable SKU (`CatalogService::storefrontFeedListableQuery`).
          *     Independent of Torob JWT / Steam-cut / rejected-handles. Prices are integer Toman.
          *     Query: `page` (default 1), `item_per_page` (default 50, max 100). Limiter `emalls` 60/min per IP.
          *     Storefront V2 exposes the same JSON at `GET|POST /list`.
@@ -2714,7 +2714,7 @@ export interface paths {
         /**
          * Emalls official plugin product JSON (v1.4.0)
          * @description `EmallsProductController::products`. Mirrors WooCommerce plugin `emalls-extraction-api-official` 1.4.0.
-         *     Not `SuccessEnvelope`. One row per live storefront SKU (not per brand page). Prices are integer Toman.
+         *     Not `SuccessEnvelope`. One row per sellable storefront SKU (not per brand page), including out-of-stock as `outofstock`. Prices are integer Toman.
          *     Token is POSTed to emalls.ir (`token`, `shop_domain`, `version`); valid tokens are cached ~1h.
          *     If Emalls is unreachable the token is accepted. Invalid token → 401 plugin error object.
          *     Query: `token`, `page` (>=1), `limit` (max 100), `variation`. Limiter `emalls` 300/min per IP.
@@ -6535,12 +6535,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** کال‌بک زیبال فیزیکی (ریدایرکت مرورگر) */
+        /**
+         * کال‌بک زیبال فیزیکی (ریدایرکت مرورگر)
+         * @description Browser GET (`Accept` without JSON) verifies then 302 to V2 shop `/physical/checkout/result` with the same query.
+         *     `Accept: application/json` (shop `serverFetch`) still returns the JSON envelope. Failed payment restores checkout stock.
+         */
         get: operations["physicalZibalCallbackGet"];
         put?: never;
         /**
          * کال‌بک زیبال فیزیکی
          * @description Flag off → 404 before any Zibal HTTP. No JWT. Does not use PaymentCallbackController.
+         *     Failed or cancelled payment restores stock reduced at checkout (idempotent).
          */
         post: operations["physicalZibalCallback"];
         delete?: never;
@@ -6804,7 +6809,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * محصول ادمین با اسلاگ
+         * @description `PhysicalProductService::show`. Loads images, attributes, variations.images, variations.stockEntries, tags, category, brand. Missing or soft-deleted → 404.
+         */
+        get: operations["physicalProductAdminShow"];
         /** @description `PhysicalProductService::update`. Existing variation keys are ids; prefix `new_` creates a variation. */
         put: operations["physicalProductUpdate"];
         post?: never;
@@ -7051,10 +7060,10 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         EmallsProduct: {
-            /** @description Catalog `products.id` as string */
+            /** @description Catalog `skus.id` as string */
             id: string;
             title: string;
-            /** @description Sell Toman of the cheapest listed SKU */
+            /** @description Sell Toman of this SKU */
             price: number;
             /** @description List Toman when the SKU has an active credible sale */
             old_price?: number;
@@ -7066,7 +7075,7 @@ export interface components {
             is_available: boolean;
             /**
              * Format: uri
-             * @description Live storefront URL of the cheapest listed SKU (`StorefrontHref::sku`). Same path family as the plugin `page_url` and the Torob feed.
+             * @description Live storefront URL of this SKU (`StorefrontHref::sku`). Same path family as the plugin `page_url` and the Torob feed.
              */
             url: string;
         };
@@ -8592,6 +8601,8 @@ export interface components {
                     id?: number;
                     name?: string;
                     slug?: string;
+                    icon?: string | null;
+                    description?: string | null;
                 };
             };
         };
@@ -8655,6 +8666,9 @@ export interface components {
             order_id?: number;
             product_id?: number;
             product_variation_id?: number;
+            product_name?: string | null;
+            variation_value?: string | null;
+            sku?: string | null;
             price?: number;
             quantity?: number;
             subtotal?: number;
@@ -18136,8 +18150,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description JSON when the client asks for JSON */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Redirect browser to `/physical/checkout/result` */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18926,6 +18947,34 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationError"];
             500: components["responses"]["ServerError"];
+        };
+    };
+    physicalProductAdminShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product slug (`Product::getRouteKeyName`) */
+                product: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalProduct"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     physicalProductUpdate: {

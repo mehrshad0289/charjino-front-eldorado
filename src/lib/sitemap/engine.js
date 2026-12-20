@@ -25,9 +25,18 @@ import {
   SITEMAP_REVALIDATE_DEBOUNCE_MS,
 } from "./config";
 import { markStale, readChunk, writeChunk } from "./file-cache";
-import { catalogFileIds, listingFileIds, parseSitemapFileId, sitemapFileId, variantFileIds } from "./ids";
+import { catalogFileIds, listingFileIds, parseSitemapFileId, physicalFileIds, sitemapFileId, variantFileIds } from "./ids";
 import { shopSupportsVariantPages, withVariantPaths } from "../sku-variant";
-import { chunkPublicUrl, isSitemapIndexablePath, sitemapIndexXml, sitemapLastmod, urlsetXml } from "./xml";
+import {
+  chunkPublicUrl,
+  isPhysicalVariationSitemapPath,
+  isSitemapIndexablePath,
+  sitemapIndexXml,
+  sitemapLastmod,
+  sitemapPathKey,
+  urlsetXml,
+} from "./xml";
+import { physicalCategoryPath, physicalProductPath, variationPay } from "../physical-path";
 import { isRetiredSitemapPath } from "../legacy-redirects.mjs";
 import { boostingShelfEmpty, gamesPlatformShelfEmpty } from "../empty-shelf";
 
@@ -59,8 +68,13 @@ function isFresh(chunk) {
 }
 
 function allowInSitemap(path) {
-  const raw = String(path || "").split("?")[0].trim();
-  if (!raw || !isSitemapIndexablePath(raw) || isRetiredSitemapPath(raw)) return false;
+  const raw = sitemapPathKey(path);
+  if (!raw) return false;
+  const pathname = raw.split("?")[0];
+  if (isPhysicalVariationSitemapPath(raw)) {
+    return isSitemapIndexablePath(pathname) && !isRetiredSitemapPath(pathname);
+  }
+  if (!isSitemapIndexablePath(pathname) || isRetiredSitemapPath(pathname)) return false;
   return true;
 }
 
@@ -68,7 +82,7 @@ function uniqueLocs(paths) {
   const seen = new Set();
   const locs = [];
   for (const path of paths) {
-    const raw = String(path || "").split("?")[0].trim();
+    const raw = sitemapPathKey(path);
     if (!allowInSitemap(raw) || seen.has(raw)) continue;
     seen.add(raw);
     locs.push(absoluteUrl(raw));
@@ -79,7 +93,7 @@ function uniqueLocs(paths) {
 function uniqueLocsFromEntries(entries) {
   const seen = new Map();
   for (const entry of entries) {
-    const raw = String(entry?.path || "").split("?")[0].trim();
+    const raw = sitemapPathKey(entry?.path);
     if (!allowInSitemap(raw)) continue;
     const loc = absoluteUrl(raw);
     const lastmod = sitemapLastmod(entry?.lastmod) || null;
@@ -719,6 +733,109 @@ async function buildListingsChunk(chunk) {
   };
 }
 
+let physicalMemo = null;
+
+async function collectPhysical() {
+  if (physicalMemo && physicalMemo.ok && Date.now() - physicalMemo.generatedAt < SITEMAP_FRESH_MS) {
+    return physicalMemo;
+  }
+  const entries = [];
+  let excluded = 0;
+  try {
+    const payload = await serverFetch(apiPaths.physicalCategories);
+    const roots = Array.isArray(payload?.categories) ? payload.categories : [];
+    entries.push({ path: "/physical" });
+    const seen = new Set();
+    const addCategory = async (slug) => {
+      const key = String(slug || "").trim();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      entries.push({ path: physicalCategoryPath(key) });
+      let page;
+      try {
+        page = await serverFetch(apiPaths.physicalCategory(key, "per_page=1"));
+      } catch (error) {
+        if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 400)) return;
+        throw error;
+      }
+      const children = Array.isArray(page?.category?.children) ? page.category.children : [];
+      for (const child of children) {
+        await addCategory(child?.slug);
+        for (const grandchild of Array.isArray(child?.children) ? child.children : []) {
+          await addCategory(grandchild?.slug);
+        }
+      }
+    };
+    for (const root of roots) await addCategory(root?.slug);
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 404) {
+      physicalMemo = { locs: [], lastmods: [], excluded: 0, total: 0, generatedAt: Date.now(), ok: true };
+      return physicalMemo;
+    }
+    throw error;
+  }
+
+  const products = [];
+  let page = 1;
+  let last = 1;
+  do {
+    let data;
+    try {
+      data = await serverFetch(apiPaths.physicalProducts(`per_page=100&page=${page}`));
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 404) break;
+      throw error;
+    }
+    if (Array.isArray(data?.products)) products.push(...data.products);
+    last = Number(data?.meta?.last_page) || 1;
+    page += 1;
+  } while (page <= last && page <= 50);
+
+  for (const product of products) {
+    const slug = String(product?.slug || "").trim();
+    const stamp = product?.updated_at || product?.created_at;
+    const variations = Array.isArray(product?.variations) ? product.variations : [];
+    if (!slug) {
+      excluded += 1;
+      continue;
+    }
+    let added = 0;
+    for (const variation of variations) {
+      if (!variation?.id || variationPay(variation).pay <= 0) {
+        excluded += 1;
+        continue;
+      }
+      entries.push({ path: physicalProductPath(slug, variation.id), lastmod: stamp });
+      added += 1;
+    }
+    if (!added) excluded += 1;
+  }
+
+  const { locs, lastmods } = uniqueLocsFromEntries(entries);
+  physicalMemo = {
+    locs,
+    lastmods,
+    excluded,
+    total: locs.length,
+    generatedAt: Date.now(),
+    ok: true,
+  };
+  return physicalMemo;
+}
+
+async function buildPhysicalChunk(chunk) {
+  const all = await collectPhysical();
+  const start = (chunk - 1) * SITEMAP_CHUNK_SIZE;
+  return {
+    generatedAt: Date.now(),
+    locs: all.locs.slice(start, start + SITEMAP_CHUNK_SIZE),
+    lastmods: all.lastmods.slice(start, start + SITEMAP_CHUNK_SIZE),
+    excluded: all.excluded,
+    lastError: null,
+    meta: { physicalTotal: all.total },
+  };
+}
+
 async function buildChunk(id) {
   const parsed = parseSitemapFileId(id);
   if (!parsed) {
@@ -729,7 +846,9 @@ async function buildChunk(id) {
   if (parsed.kind === "blog") return buildBlogChunk();
   if (parsed.kind === "catalog") return buildCatalogChunk(parsed.chunk);
   if (parsed.kind === "variants") return buildVariantsChunk(parsed.chunk);
-  return buildListingsChunk(parsed.chunk);
+  if (parsed.kind === "physical") return buildPhysicalChunk(parsed.chunk);
+  if (parsed.kind === "listings") return buildListingsChunk(parsed.chunk);
+  return { generatedAt: Date.now(), locs: [], lastmods: [], excluded: 0, lastError: "unknown-id" };
 }
 
 async function loadChunk(id) {
@@ -794,6 +913,13 @@ export async function listSitemapIds() {
   if (catalogTotal > 0) ids.push(...catalogFileIds(catalogTotal, SITEMAP_CHUNK_SIZE));
   if (listingTotal > 0) ids.push(...listingFileIds(listingTotal, SITEMAP_CHUNK_SIZE));
   if (variantTotal > 0) ids.push(...variantFileIds(variantTotal, SITEMAP_CHUNK_SIZE));
+  let physicalTotal = 0;
+  try {
+    physicalTotal = (await collectPhysical()).total || 0;
+  } catch {
+    physicalTotal = 0;
+  }
+  if (physicalTotal > 0) ids.push(...physicalFileIds(physicalTotal, SITEMAP_CHUNK_SIZE));
   return ids;
 }
 
@@ -816,6 +942,7 @@ export function fallbackSitemapIndexXml() {
     { loc: chunkPublicUrl("catalog") },
     { loc: chunkPublicUrl("listings") },
     { loc: chunkPublicUrl("variants") },
+    { loc: chunkPublicUrl("physical") },
   ]);
 }
 
@@ -838,10 +965,12 @@ export function requestSitemapRevalidate() {
     markStale(chunkKey("catalog"));
     markStale(chunkKey("listings"));
     markStale(chunkKey("variants"));
+    markStale(chunkKey("physical"));
     for (let i = 2; i <= 20; i += 1) {
       markStale(chunkKey(`catalog-${i}`));
       markStale(chunkKey(`listings-${i}`));
       markStale(chunkKey(`variants-${i}`));
+      markStale(chunkKey(`physical-${i}`));
     }
   }, SITEMAP_REVALIDATE_DEBOUNCE_MS);
 }

@@ -16,6 +16,42 @@ export function sitemapLastmod(value) {
   return date.toISOString().slice(0, 10);
 }
 
+/** Physical identity is `/physical/p/{slug}?v={id}` — never `?sku=`. */
+export function isPhysicalVariationSitemapPath(href) {
+  const raw = String(href || "").trim();
+  if (!raw) return false;
+  try {
+    const url = /^https?:\/\//i.test(raw) ? new URL(raw) : new URL(raw, "https://charjino.ir");
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const parts = path.split("/").filter(Boolean);
+    if (parts.length !== 3 || parts[0] !== "physical" || parts[1] !== "p") return false;
+    const slug = parts[2];
+    if (!slug || /^\d+$/.test(slug)) return false;
+    const keys = [...url.searchParams.keys()];
+    if (keys.length !== 1 || keys[0] !== "v") return false;
+    if (url.searchParams.has("sku")) return false;
+    const id = Number(url.searchParams.get("v"));
+    return Number.isInteger(id) && id > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function sitemapPathKey(href) {
+  const raw = String(href || "").trim();
+  if (!raw) return "";
+  if (isPhysicalVariationSitemapPath(raw)) {
+    try {
+      const url = /^https?:\/\//i.test(raw) ? new URL(raw) : new URL(raw, "https://charjino.ir");
+      const path = url.pathname.replace(/\/+$/, "") || "/";
+      return `${path}?v=${encodeURIComponent(String(url.searchParams.get("v")))}`;
+    } catch {
+      return "";
+    }
+  }
+  return raw.split("?")[0].trim();
+}
+
 export function isSitemapIndexablePath(pathname) {
   const path = String(pathname || "").split("?")[0].trim();
   if (!path.startsWith("/")) return false;
@@ -46,7 +82,9 @@ export function isSitemapIndexablePath(pathname) {
     decoded.startsWith("/verify") ||
     decoded.startsWith("/api/") ||
     decoded.startsWith("/pagelist") ||
-    decoded.startsWith("/sell")
+    decoded.startsWith("/sell") ||
+    decoded.startsWith("/physical/cart") ||
+    decoded.startsWith("/physical/checkout")
   ) {
     return false;
   }
@@ -56,7 +94,7 @@ export function isSitemapIndexablePath(pathname) {
 function isSitemapIndexableLoc(loc) {
   try {
     const url = new URL(loc);
-    if (url.search) return false;
+    if (url.search) return isPhysicalVariationSitemapPath(`${url.pathname}${url.search}`);
     return isSitemapIndexablePath(url.pathname.replace(/\/+$/, "") || "/");
   } catch {
     return false;

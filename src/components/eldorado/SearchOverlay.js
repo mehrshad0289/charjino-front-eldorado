@@ -74,6 +74,7 @@ const SEARCH_LABELS = {
   items: FA.items,
   boosting: FA.boosting,
   games: FA.games,
+  physicalProducts: FA.physicalProducts,
 };
 
 const MEGA_LABELS = {
@@ -102,6 +103,8 @@ export default function SearchOverlay({ onClose }) {
   const [apiHits, setApiHits] = useState([]);
   const [apiFor, setApiFor] = useState("");
   const [apiPending, setApiPending] = useState(false);
+  const [physicalHits, setPhysicalHits] = useState([]);
+  const [physicalFor, setPhysicalFor] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -141,22 +144,32 @@ export default function SearchOverlay({ onClose }) {
       setApiHits([]);
       setApiFor("");
       setApiPending(false);
+      setPhysicalHits([]);
+      setPhysicalFor("");
       return undefined;
     }
     let cancelled = false;
     setApiPending(true);
     const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(q)}&mode=products&per_page=30`)
-        .then((res) => res.json())
-        .then((payload) => {
+      Promise.all([
+        fetch(`/api/search?q=${encodeURIComponent(q)}&mode=products&per_page=30`).then((res) => res.json()),
+        fetch(`/api/physical-search?q=${encodeURIComponent(q)}&per_page=12`)
+          .then((res) => res.json())
+          .catch(() => ({ data: { items: [] } })),
+      ])
+        .then(([payload, physicalPayload]) => {
           if (cancelled) return;
           setApiHits(mapSmartSearchItems(payload?.data?.items, SEARCH_LABELS, q));
           setApiFor(q);
+          setPhysicalHits(Array.isArray(physicalPayload?.data?.items) ? physicalPayload.data.items : []);
+          setPhysicalFor(q);
         })
         .catch(() => {
           if (!cancelled) {
             setApiHits([]);
             setApiFor(q);
+            setPhysicalHits([]);
+            setPhysicalFor(q);
           }
         })
         .finally(() => {
@@ -172,8 +185,9 @@ export default function SearchOverlay({ onClose }) {
   const merged = useMemo(() => {
     if (!searching) return [];
     const remote = apiFor === q ? apiHits : [];
-    return toOverlayRows(rankMegaHits(uniqueMegaGames([...localHits, ...remote]), q));
-  }, [searching, localHits, apiHits, apiFor, q]);
+    const physical = physicalFor === q ? physicalHits : [];
+    return toOverlayRows(rankMegaHits(uniqueMegaGames([...physical, ...localHits, ...remote]), q));
+  }, [searching, localHits, apiHits, apiFor, physicalHits, physicalFor, q]);
 
   const list = searching ? merged : idleItems;
   const waitingForApi = searching && (apiPending || apiFor !== q);

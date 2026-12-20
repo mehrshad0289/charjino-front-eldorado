@@ -450,7 +450,7 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
         {rows.length === 0 ? (
           <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
         ) : (
-          <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
             {rows.map((product) => (
               <PhysicalProductCard key={product.slug || product.id} product={product} />
             ))}

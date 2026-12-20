@@ -31,6 +31,19 @@ function revalidatePhysical(slug) {
   if (encoded) revalidatePath(`/physical/p/${encoded}`);
 }
 
+export async function loadPhysicalCart() {
+  const accessToken = await ensureAccessToken();
+  if (!accessToken) return { ok: false, unauthorized: true, message: "برای دیدن سبد وارد شوید", data: null };
+  try {
+    const data = await serverFetch(apiPaths.physicalCart, {
+      headers: bearerHeaders(accessToken),
+    });
+    return { ok: true, data };
+  } catch (error) {
+    return fromAuthError(error, "برای دیدن سبد وارد شوید");
+  }
+}
+
 export async function addPhysicalCart({ productId, variationId, quantity }) {
   const accessToken = await ensureAccessToken();
   if (!accessToken) return { ok: false, unauthorized: true, message: "برای افزودن به سبد وارد شوید" };
@@ -45,7 +58,7 @@ export async function addPhysicalCart({ productId, variationId, quantity }) {
       }),
     });
     revalidatePhysical();
-    return { ok: true, data };
+    return { ok: true, data, message: data?.message || "محصول مورد نظر به سبد خرید شما اضافه شد" };
   } catch (error) {
     return fromAuthError(error, "برای افزودن به سبد وارد شوید");
   }
@@ -94,6 +107,83 @@ export async function clearPhysicalCart() {
     return { ok: true, data };
   } catch (error) {
     return fromAuthError(error, "برای خالی کردن سبد وارد شوید");
+  }
+}
+
+function serializePreview(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  const coupon = payload.coupon && typeof payload.coupon === "object" ? payload.coupon : null;
+  return {
+    subtotal: Number(payload.subtotal) || 0,
+    tax: Number(payload.tax) || 0,
+    delivery_amount: Number(payload.delivery_amount) || 0,
+    discount_amount: Number(payload.discount_amount) || 0,
+    paying_amount: Number(payload.paying_amount ?? payload.total) || 0,
+    coupon: coupon?.code
+      ? {
+          code: String(coupon.code),
+          discount_amount: Number(coupon.discount_amount) || Number(payload.discount_amount) || 0,
+        }
+      : null,
+  };
+}
+
+export async function loadPhysicalCheckoutPreview() {
+  const accessToken = await ensureAccessToken();
+  if (!accessToken) return { ok: false, unauthorized: true, message: "برای تسویه وارد شوید", data: null };
+  try {
+    const data = await serverFetch(apiPaths.physicalCartCheckout, {
+      headers: bearerHeaders(accessToken),
+    });
+    return { ok: true, data: serializePreview(data), cart: data };
+  } catch (error) {
+    return fromAuthError(error, "برای تسویه وارد شوید");
+  }
+}
+
+export async function syncPhysicalLocalCart(items, couponCode = "") {
+  const accessToken = await ensureAccessToken();
+  if (!accessToken) return { ok: false, unauthorized: true, message: "برای تسویه وارد شوید" };
+  const rows = Array.isArray(items) ? items.filter((row) => Number(row?.productId) > 0 && Number(row?.variationId) > 0) : [];
+  try {
+    await serverFetch(apiPaths.physicalCart, {
+      method: "DELETE",
+      headers: bearerHeaders(accessToken),
+    });
+    for (const row of rows) {
+      await serverFetch(apiPaths.physicalCart, {
+        method: "POST",
+        headers: bearerHeaders(accessToken),
+        body: JSON.stringify({
+          product_id: Number(row.productId),
+          qtybutton: Math.max(1, Number(row.quantity) || 1),
+          variation_id: Number(row.variationId),
+        }),
+      });
+    }
+    const code = String(couponCode || "").trim();
+    if (code && rows.length > 0) {
+      try {
+        await serverFetch(apiPaths.physicalCartCoupon, {
+          method: "POST",
+          headers: bearerHeaders(accessToken),
+          body: JSON.stringify({ code }),
+        });
+      } catch {
+        // Keep the synced cart even if the saved coupon is no longer valid.
+      }
+    }
+    if (rows.length === 0) {
+      revalidatePhysical();
+      return { ok: true, data: null, cart: { cart: [] } };
+    }
+    const preview = await serverFetch(apiPaths.physicalCartCheckout, {
+      headers: bearerHeaders(accessToken),
+    });
+    revalidatePhysical();
+    return { ok: true, data: serializePreview(preview), cart: preview };
+  } catch (error) {
+    return fromAuthError(error, "برای تسویه وارد شوید");
   }
 }
 

@@ -1,7 +1,7 @@
 import OfferPrice from "./OfferPrice";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
-import { physicalPaymentStatusLabel } from "../../lib/physical-orders";
+import { physicalOrderItemTitle, physicalOrderStatusLabel, physicalPaymentStatusLabel } from "../../lib/physical-orders";
 
 function addressLines(address) {
   if (!address || typeof address !== "object") return [];
@@ -29,6 +29,10 @@ export default function PhysicalOrderPanel({ order }) {
         <div>
           <dt className="text-graytext">وضعیت پرداخت</dt>
           <dd className="mt-1 font-bold">{physicalPaymentStatusLabel(order)}</dd>
+        </div>
+        <div>
+          <dt className="text-graytext">وضعیت سفارش</dt>
+          <dd className="mt-1 font-bold">{physicalOrderStatusLabel(order)}</dd>
         </div>
         <div>
           <dt className="text-graytext">{FA.payable}</dt>
@@ -59,7 +63,11 @@ export default function PhysicalOrderPanel({ order }) {
           <ul className="mt-2 space-y-2">
             {items.map((item) => (
               <li key={String(item.id)} className="flex items-center justify-between gap-3 text-[14px]">
-                <span>تعداد {toFaDigits(Number(item.quantity) || 0)}</span>
+                <span>
+                  {physicalOrderItemTitle(item)}
+                  {" · "}
+                  تعداد {toFaDigits(Number(item.quantity) || 0)}
+                </span>
                 <OfferPrice amount={Number(item.subtotal ?? item.price) || 0} className="text-[14px] font-bold" />
               </li>
             ))}

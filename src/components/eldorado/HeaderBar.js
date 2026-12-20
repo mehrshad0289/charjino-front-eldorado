@@ -13,6 +13,7 @@ import MobileMenu from "./MobileMenu";
 import UserAccountDropdown from "./UserAccountDropdown";
 import HeaderSettingsMenu from "./HeaderSettingsMenu";
 import DashboardIcon from "./DashboardIcons";
+import PhysicalHeaderCart from "./PhysicalHeaderCart";
 import { FA } from "./data/faCopy";
 
 function HeaderPromoCheck() {
@@ -203,6 +204,7 @@ export default function HeaderBar({
         </div>
 
         <div className="ms-auto flex shrink-0 items-center gap-1 lg:ms-0 lg:h-[60px] lg:justify-end lg:gap-2.5 lg:pe-6">
+          <PhysicalHeaderCart />
           {isLoggedIn ? (
             <Link
               href="/sell"

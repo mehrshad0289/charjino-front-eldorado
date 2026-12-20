@@ -349,7 +349,15 @@ function storefrontSearchHref(row) {
   const type = asString(rec.result_type) || "product";
   const current = asString(rec.href);
   if (type === "product") {
-    if (current.startsWith("/gift-card/") || current.startsWith("/shop/") || current.startsWith("/catalog/")) {
+    if (
+      current.startsWith("/gift-card/") ||
+      current.startsWith("/shop/") ||
+      current.startsWith("/catalog/") ||
+      current.startsWith("/physical/")
+    ) {
+      return current;
+    }
+    if (asString(rec.product_type) === "physical") {
       return current;
     }
     return storefrontProductHref(rec) || current;

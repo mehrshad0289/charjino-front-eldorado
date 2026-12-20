@@ -7,6 +7,7 @@ import { FA } from "../../components/eldorado/data/faCopy";
 import { rewriteGiftSearchItems } from "../../lib/gift-card-shop";
 import { mapSmartSearchItems, rankMegaHits, uniqueMegaGames } from "../../lib/mega-gift-search";
 import { loadGlobalSearchHubHits } from "../../lib/shop-search-hubs";
+import { loadPhysicalSearchHits } from "../../lib/physical-search";
 import { apiPaths } from "../../lib/api-paths";
 import { serverFetch, ApiError } from "../../lib/server-fetcher";
 import { buildMetadata } from "@/lib/seo";
@@ -22,6 +23,7 @@ const SEARCH_LABELS = {
   items: FA.items,
   boosting: FA.boosting,
   games: FA.games,
+  physicalProducts: FA.physicalProducts,
 };
 
 const MEGA_LABELS = {
@@ -42,7 +44,7 @@ export async function generateMetadata({ searchParams }) {
   const q = searchQuery((await searchParams)?.q);
   return buildMetadata({
     title: q ? `جستجو: ${q} | شارژینو` : "جستجو | شارژینو",
-    description: q ? `نتایج جستجوی «${q}» در شارژینو.` : "جستجوی گیفت کارت، شارژ بازی و اکانت در شارژینو.",
+    description: q ? `نتایج جستجوی «${q}» در شارژینو.` : "جستجوی گیفت کارت، شارژ بازی، کنسول بازی و اکانت در شارژینو.",
     path: q ? `/search?q=${encodeURIComponent(q)}` : "/search",
     noIndex: true,
     follow: true,
@@ -55,22 +57,31 @@ export default async function SearchPage({ searchParams }) {
   let failed = false;
   if (q.length >= 1) {
     const hubPromise = loadGlobalSearchHubHits(q, MEGA_LABELS);
+    const physicalPromise = loadPhysicalSearchHits(q, 12).catch((error) => {
+      if (error instanceof ApiError && error.statusCode === 404) return [];
+      return [];
+    });
     try {
-      const [data, hubHits] = await Promise.all([
+      const [data, hubHits, physicalHits] = await Promise.all([
         serverFetch(apiPaths.smartSearch({ q, mode: "products", perPage: 30 })),
         hubPromise,
+        physicalPromise,
       ]);
       const apiHits = mapSmartSearchItems(rewriteGiftSearchItems(data?.items), SEARCH_LABELS, q);
-      items = rankMegaHits(uniqueMegaGames([...hubHits, ...apiHits]), q);
+      items = rankMegaHits(uniqueMegaGames([...physicalHits, ...hubHits, ...apiHits]), q);
     } catch (error) {
       failed = !(error instanceof ApiError && error.statusCode === 404);
+      const physicalHits = await physicalPromise;
       if (failed) {
         try {
-          items = await hubPromise;
+          items = rankMegaHits(uniqueMegaGames([...physicalHits, ...(await hubPromise)]), q);
           failed = items.length === 0;
         } catch {
-          items = [];
+          items = physicalHits;
+          failed = items.length === 0;
         }
+      } else {
+        items = physicalHits;
       }
     }
   }

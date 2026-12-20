@@ -72,7 +72,8 @@ export const FA = {
   items: "آیتم",
   boosting: "بوستینگ",
   games: "بازی",
-  physicalProducts: "محصولات فیزیکی",
+  physicalProducts: "کنسول بازی",
+  buyGuide: "راهنمای خرید",
   physicalMenuCategories: "دسته‌ها",
   physicalMenuAll: "همهٔ دسته‌ها",
   physicalMenuSearch: "جستجوی دسته",
@@ -121,6 +122,14 @@ export const FA = {
   couponApplied: "کد تخفیف اعمال شد.",
   discount: "تخفیف",
   payable: "قابل پرداخت",
+  cart: "سبد خرید",
+  cartYours: "سبد خرید شما",
+  cartEmpty: "سبد خرید شما در حال حاضر خالی است",
+  cartEmptyHint: "به نظر می‌رسد که هنوز چیزی به سبد خرید خود اضافه نکرده‌اید. برای شروع خرید، به محصولات ما نگاهی بیندازید!",
+  cartTotal: "قیمت کل:",
+  continuePayment: "ادامه پرداخت",
+  continueShopping: "ادامه خرید",
+  backToCart: "بازگشت به سبد خرید",
 };
 
 export const SHOP_ACCOUNTS_HREF = "/shop/accounts";

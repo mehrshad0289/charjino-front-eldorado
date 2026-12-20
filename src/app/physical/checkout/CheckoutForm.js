@@ -1,23 +1,31 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import OfferPrice from "../../../components/eldorado/OfferPrice";
+import EldSelect from "../../../components/eldorado/EldSelect";
 import { FA } from "../../../components/eldorado/data/faCopy";
 import { toFaDigits } from "../../../lib/fa-digits";
 import { hotjarSuppress } from "@/lib/hotjar";
 import { commerceItem, trackBeginCheckout } from "../../../lib/ga-events";
+import { physicalMediaSrc, physicalProductPath } from "../../../lib/physical-path";
 import {
+  openPhysicalCartModal,
+  readPhysicalLocalCart,
+  readPhysicalLocalCoupon,
+  writePhysicalLocalCoupon,
+} from "../../../lib/physical-cart-local";
+import {
+  applyPhysicalCoupon,
   createPhysicalAddress,
   deletePhysicalAddress,
   loadPhysicalCities,
   placePhysicalCheckout,
+  syncPhysicalLocalCart,
   updatePhysicalAddress,
 } from "../../../actions/physical.actions";
 
 const LOGIN = "/login?next=/physical/checkout";
-const CARD =
-  "rounded-lg bg-white p-[14px] text-[14px] leading-[21px] shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px]";
+const CARD = "rounded-lg bg-white p-6 shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px]";
 const BRAND_BTN =
   "inline-flex min-h-[42px] items-center justify-center rounded-lg bg-brand px-5 text-[14px] font-bold text-ink disabled:opacity-60";
 const GHOST_BTN =
@@ -89,8 +97,12 @@ function Label({ children, htmlFor }) {
   );
 }
 
-export default function CheckoutForm({ rows, preview, addresses, provinces }) {
-  const router = useRouter();
+function addressLabel(row) {
+  const place = [row.city_name, row.province_name].filter(Boolean).join("، ");
+  return [row.name, place || row.address].filter(Boolean).join(" — ");
+}
+
+export default function CheckoutForm({ rows, preview, addresses, provinces, signedIn = false, onPreview }) {
   const items = Array.isArray(rows) ? rows.filter((row) => row?.id) : [];
   const provinceOptions = Array.isArray(provinces) ? provinces.filter((row) => row?.id && row?.name) : [];
   const useSelect = provinceOptions.length > 0;
@@ -102,11 +114,16 @@ export default function CheckoutForm({ rows, preview, addresses, provinces }) {
   const [list, setList] = useState(initialList);
   const [selectedId, setSelectedId] = useState(initialList[0]?.id || 0);
   const [editingId, setEditingId] = useState(0);
-  const [formOpen, setFormOpen] = useState(initialList.length === 0);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [cities, setCities] = useState([]);
   const [busyKey, setBusyKey] = useState("");
   const [message, setMessage] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const [couponNotice, setCouponNotice] = useState("");
+  const selected = list.find((row) => row.id === selectedId) || null;
 
   useEffect(() => {
     setList(initialList);
@@ -177,6 +194,13 @@ export default function CheckoutForm({ rows, preview, addresses, provinces }) {
     setMessage("");
   }
 
+  function closeForm() {
+    setFormOpen(false);
+    setEditingId(0);
+    setForm(EMPTY_FORM);
+    setMessage("");
+  }
+
   function afterAuth(result) {
     if (result?.unauthorized) {
       goLogin();
@@ -204,19 +228,13 @@ export default function CheckoutForm({ rows, preview, addresses, provinces }) {
     setBusyKey("");
     if (!afterAuth(result)) return;
     const saved = serializeAddress(result.data);
-    if (!saved) {
-      router.refresh();
-      return;
-    }
+    if (!saved) return;
     setList((current) => {
       const without = current.filter((row) => row.id !== saved.id);
       return [saved, ...without];
     });
     setSelectedId(saved.id);
-    setEditingId(0);
-    setFormOpen(false);
-    setForm(EMPTY_FORM);
-    router.refresh();
+    closeForm();
   }
 
   async function removeAddress(row) {
@@ -228,25 +246,77 @@ export default function CheckoutForm({ rows, preview, addresses, provinces }) {
     const next = list.filter((item) => item.id !== row.id);
     setList(next);
     if (selectedId === row.id) setSelectedId(next[0]?.id || 0);
-    if (editingId === row.id) {
-      setEditingId(0);
-      setFormOpen(next.length === 0);
-      setForm(EMPTY_FORM);
+    if (editingId === row.id) closeForm();
+  }
+
+  async function applyCoupon() {
+    if (!signedIn) {
+      goLogin();
+      return;
     }
-    router.refresh();
+    const code = couponInput.trim();
+    if (busyKey) return;
+    if (!code) {
+      setCouponError(FA.couponPlaceholder);
+      setCouponNotice("");
+      return;
+    }
+    setBusyKey("coupon");
+    setCouponError("");
+    setCouponNotice("");
+    const local = readPhysicalLocalCart();
+    const synced = await syncPhysicalLocalCart(local, "");
+    if (synced?.unauthorized) {
+      goLogin();
+      return;
+    }
+    if (!synced?.ok) {
+      setCouponError(synced?.message || "درخواست انجام نشد");
+      setBusyKey("");
+      return;
+    }
+    const result = await applyPhysicalCoupon(code);
+    if (result?.unauthorized) {
+      goLogin();
+      return;
+    }
+    if (!result?.ok) {
+      setCouponError(result?.message || "درخواست انجام نشد");
+      setBusyKey("");
+      return;
+    }
+    writePhysicalLocalCoupon(code);
+    setCouponNotice(result?.data?.message || FA.couponApplied);
+    setCouponInput("");
+    const previewResult = await syncPhysicalLocalCart(local, code);
+    if (previewResult?.ok) onPreview?.(previewResult.data);
+    setBusyKey("");
   }
 
   async function pay() {
     if (busyKey) return;
+    if (!signedIn) {
+      goLogin();
+      return;
+    }
     if (!selectedId) {
       setMessage("انتخاب آدرس تحویل سفارش الزامی می باشد");
       return;
     }
+    if (!accepted) {
+      setMessage("برای ادامه، شرایط خرید را بپذیر.");
+      return;
+    }
     setBusyKey("pay");
+    const local = readPhysicalLocalCart();
+    const synced = await syncPhysicalLocalCart(local, readPhysicalLocalCoupon());
+    if (!afterAuth(synced)) {
+      setBusyKey("");
+      return;
+    }
     const result = await placePhysicalCheckout({ address_id: selectedId });
     if (!afterAuth(result)) {
       setBusyKey("");
-      router.refresh();
       return;
     }
     if (goRedirect(result.data?.redirectUrl)) return;
@@ -255,294 +325,367 @@ export default function CheckoutForm({ rows, preview, addresses, provinces }) {
   }
 
   return (
-    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-      <div className="flex min-w-0 flex-col gap-4">
-        <ul className="flex flex-col gap-3">
-          {items.map((row) => (
-            <li key={row.id} className={CARD}>
-              <a href={row.href} className="block truncate text-start text-[16px] font-bold leading-6">
-                {row.name}
-              </a>
-              {row.variation ? <p className="mt-1 text-start text-graytext">{row.variation}</p> : null}
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm text-nav">تعداد {toFaDigits(row.quantity)}</span>
-                <OfferPrice amount={row.price} className="text-[14px] font-bold" />
-              </div>
-            </li>
-          ))}
-        </ul>
-
+    <>
+      <main className="mx-auto grid w-full max-w-[1100px] gap-6 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_420px]">
         <section className={CARD}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-start text-[16px] font-bold">دفترچه آدرس</h2>
-            <button type="button" disabled={Boolean(busyKey)} onClick={openCreate} className={GHOST_BTN}>
-              آدرس جدید
-            </button>
-          </div>
-          {list.length === 0 ? (
-            <p className="text-start text-graytext">آدرسی ذخیره نشده است.</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {list.map((row) => {
-                const selected = selectedId === row.id;
-                const place = [row.province_name, row.city_name].filter(Boolean).join("، ");
-                return (
-                  <li key={row.id}>
-                    <article
-                      className={`rounded-lg border-2 p-3 ${selected ? "border-brand bg-white" : "border-cardborder"}`}
-                    >
-                      <label className="flex cursor-pointer items-start gap-3 text-start">
-                        <input
-                          type="radio"
-                          name="checkout-address"
-                          checked={selected}
-                          disabled={Boolean(busyKey)}
-                          onChange={() => setSelectedId(row.id)}
-                          className="mt-1"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-bold">{row.name}</span>
-                          <span className="mt-1 block text-graytext" dir="auto">
-                            {row.cellphone}
-                          </span>
-                          {place ? <span className="mt-1 block text-graytext">{place}</span> : null}
-                          <span className="mt-1 block">{row.address}</span>
-                          {row.postal_code ? (
-                            <span className="mt-1 block text-graytext" dir="auto">
-                              {row.postal_code}
-                            </span>
-                          ) : null}
-                        </span>
-                      </label>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" disabled={Boolean(busyKey)} onClick={() => openEdit(row)} className={GHOST_BTN}>
-                          ویرایش
-                        </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(busyKey)}
-                          onClick={() => void removeAddress(row)}
-                          className={GHOST_BTN}
-                        >
-                          حذف
-                        </button>
-                      </div>
-                    </article>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+          <h1 className="text-[24px] font-bold">تسویه امن</h1>
+          <ul className="mt-6 flex flex-col gap-4">
+            {items.map((row) => {
+              const img = physicalMediaSrc(row.image);
+              const href = row.slug ? physicalProductPath(row.slug, row.variationId) : "/physical";
+              return (
+                <li key={row.id} className="flex items-start gap-4">
+                  {img ? (
+                    <img alt="" src={img} className="h-[72px] w-[72px] rounded-lg object-contain" />
+                  ) : (
+                    <span className="h-[72px] w-[72px] rounded-lg bg-badgebg" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <a href={href} className="block text-[18px] font-bold">
+                      {row.name}
+                    </a>
+                    {row.variation ? <p className="mt-1 text-[14px] text-graytext">{row.variation}</p> : null}
+                    <p className="mt-1 text-[14px] text-graytext">تعداد {toFaDigits(row.quantity)}</p>
+                    <div className="mt-2">
+                      <OfferPrice amount={row.price} />
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
 
-        {formOpen ? (
-          <form className={`${CARD} flex flex-col gap-3`} onSubmit={(event) => void saveAddress(event)}>
-            <h3 className="text-start text-[16px] font-bold">{editingId ? "ویرایش آدرس" : "آدرس جدید"}</h3>
-            <Label htmlFor="physical-address-name">
-              <span className="mb-1 block font-bold text-nav">نام</span>
-              <input
-                id="physical-address-name"
-                required
-                disabled={Boolean(busyKey)}
-                value={form.name}
-                onChange={(event) => setField("name", event.target.value)}
-                className={FIELD}
-                {...hotjarSuppress}
-              />
-            </Label>
-            <Label htmlFor="physical-address-phone">
-              <span className="mb-1 block font-bold text-nav">موبایل</span>
-              <input
-                id="physical-address-phone"
-                required
-                dir="auto"
-                disabled={Boolean(busyKey)}
-                value={form.cellphone}
-                onChange={(event) => setField("cellphone", event.target.value)}
-                className={FIELD}
-                {...hotjarSuppress}
-              />
-            </Label>
-            {useSelect ? (
-              <>
-                <Label htmlFor="physical-address-province">
-                  <span className="mb-1 block font-bold text-nav">استان</span>
-                  <select
-                    id="physical-address-province"
-                    required
-                    disabled={Boolean(busyKey)}
-                    value={form.province_id || ""}
-                    onChange={(event) => {
-                      const id = Number(event.target.value) || 0;
-                      const name = provinceOptions.find((row) => row.id === id)?.name || "";
-                      setForm((current) => ({
-                        ...current,
-                        province_id: id,
-                        province: name,
-                        city_id: 0,
-                        city: "",
-                      }));
-                      setMessage("");
-                    }}
-                    className={FIELD}
-                  >
-                    <option value="">انتخاب کن</option>
-                    {provinceOptions.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name}
-                      </option>
-                    ))}
-                  </select>
-                </Label>
-                <Label htmlFor="physical-address-city">
-                  <span className="mb-1 block font-bold text-nav">شهر</span>
-                  <select
-                    id="physical-address-city"
-                    required
-                    disabled={Boolean(busyKey) || !form.province_id}
-                    value={form.city_id || ""}
-                    onChange={(event) => {
-                      const id = Number(event.target.value) || 0;
-                      const name = cities.find((row) => Number(row.id) === id)?.name || "";
-                      setForm((current) => ({
-                        ...current,
-                        city_id: id,
-                        city: name,
-                      }));
-                      setMessage("");
-                    }}
-                    className={FIELD}
-                  >
-                    <option value="">انتخاب کن</option>
-                    {cities.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name}
-                      </option>
-                    ))}
-                  </select>
-                </Label>
-              </>
-            ) : (
-              <>
-                <Label htmlFor="physical-address-province-text">
-                  <span className="mb-1 block font-bold text-nav">استان</span>
-                  <input
-                    id="physical-address-province-text"
-                    required
-                    disabled={Boolean(busyKey)}
-                    value={form.province}
-                    onChange={(event) => setField("province", event.target.value)}
-                    className={FIELD}
-                  />
-                </Label>
-                <Label htmlFor="physical-address-city-text">
-                  <span className="mb-1 block font-bold text-nav">شهر</span>
-                  <input
-                    id="physical-address-city-text"
-                    required
-                    disabled={Boolean(busyKey)}
-                    value={form.city}
-                    onChange={(event) => setField("city", event.target.value)}
-                    className={FIELD}
-                  />
-                </Label>
-              </>
-            )}
-            <Label htmlFor="physical-address-street">
-              <span className="mb-1 block font-bold text-nav">آدرس</span>
-              <textarea
-                id="physical-address-street"
-                required
-                disabled={Boolean(busyKey)}
-                value={form.address}
-                onChange={(event) => setField("address", event.target.value)}
-                className={AREA}
-                {...hotjarSuppress}
-              />
-            </Label>
-            <Label htmlFor="physical-address-postal">
-              <span className="mb-1 block font-bold text-nav">کدپستی</span>
-              <input
-                id="physical-address-postal"
-                required
-                dir="auto"
-                disabled={Boolean(busyKey)}
-                value={form.postal_code}
-                onChange={(event) => setField("postal_code", event.target.value)}
-                className={FIELD}
-                {...hotjarSuppress}
-              />
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={Boolean(busyKey)} className={BRAND_BTN}>
-                ذخیره آدرس
-              </button>
-              {list.length > 0 ? (
-                <button
-                  type="button"
-                  disabled={Boolean(busyKey)}
-                  onClick={() => {
-                    setFormOpen(false);
-                    setEditingId(0);
-                    setForm(EMPTY_FORM);
-                    setMessage("");
-                  }}
-                  className={GHOST_BTN}
-                >
-                  انصراف
+          <div className="mt-8">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-start text-[16px] font-bold">آدرس تحویل سفارش</h2>
+              {signedIn ? (
+                <button type="button" disabled={Boolean(busyKey)} onClick={openCreate} className={GHOST_BTN}>
+                  آدرس جدید
                 </button>
               ) : null}
             </div>
-          </form>
-        ) : null}
+            {!signedIn ? (
+              <p className="text-start text-[14px] text-graytext">
+                برای ثبت آدرس و پرداخت وارد شوید.{" "}
+                <a href={LOGIN} className="font-bold text-linkblue">
+                  ورود
+                </a>
+              </p>
+            ) : null}
+            {signedIn ? (
+              <>
+                {list.length === 0 ? (
+                  <p className="text-start text-[14px] text-graytext">هنوز آدرسی ثبت نشده است.</p>
+                ) : (
+                  <EldSelect
+                    options={list.map((row) => ({ value: row.id, label: addressLabel(row) }))}
+                    value={selectedId || ""}
+                    onChange={(next) => setSelectedId(Number(next) || 0)}
+                    ariaLabel="انتخاب آدرس"
+                    placeholder="آدرس را انتخاب کنید"
+                    disabled={Boolean(busyKey)}
+                  />
+                )}
+                {selected ? (
+                  <div className="mt-4 space-y-1 text-start text-[14px] leading-[22px]">
+                    <p className="font-bold">{selected.name}</p>
+                    <p className="text-graytext" dir="auto">
+                      {selected.cellphone}
+                    </p>
+                    <p>
+                      {[selected.province_name, selected.city_name].filter(Boolean).join("، ")}
+                    </p>
+                    <p>{selected.address}</p>
+                    {selected.postal_code ? (
+                      <p className="text-graytext" dir="auto">
+                        {selected.postal_code}
+                      </p>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" disabled={Boolean(busyKey)} onClick={() => openEdit(selected)} className={GHOST_BTN}>
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(busyKey)}
+                        onClick={() => void removeAddress(selected)}
+                        className={GHOST_BTN}
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          {message ? <p className="mt-4 text-start text-[14px] text-red-600">{message}</p> : null}
+          <button
+            type="button"
+            onClick={() => openPhysicalCartModal()}
+            className="mt-4 inline-flex text-[14px] font-bold text-linkblue"
+          >
+            {FA.backToCart}
+          </button>
+        </section>
 
-        {message ? <p className="text-start text-[14px] text-red-600">{message}</p> : null}
-      </div>
+        <form
+          className={CARD}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void pay();
+          }}
+        >
+          <div className="mb-3 flex flex-col gap-2">
+            <span className="block text-sm font-bold text-nav">{FA.coupon}</span>
+            {preview?.coupon?.code ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-cardborder bg-page px-3 py-2.5">
+                <p className="min-w-0 text-sm text-nav">
+                  <span className="font-bold" dir="auto">
+                    {preview.coupon.code}
+                  </span>
+                  {preview.coupon.discount_amount > 0 ? (
+                    <span className="text-graytext">
+                      {" "}
+                      · {FA.discount} <OfferPrice amount={preview.coupon.discount_amount} className="text-[14px] font-bold" />
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  type="text"
+                  name="couponCode"
+                  autoComplete="off"
+                  spellCheck={false}
+                  dir="auto"
+                  maxLength={32}
+                  disabled={Boolean(busyKey)}
+                  placeholder={FA.couponPlaceholder}
+                  value={couponInput}
+                  onChange={(event) => {
+                    setCouponInput(event.target.value);
+                    setCouponError("");
+                    setCouponNotice("");
+                  }}
+                  className={FIELD}
+                  {...hotjarSuppress}
+                />
+                <button type="button" disabled={Boolean(busyKey)} onClick={() => void applyCoupon()} className={`${BRAND_BTN} shrink-0`}>
+                  {FA.couponApply}
+                </button>
+              </div>
+            )}
+            {couponError ? <p className="text-[14px] text-red-600">{couponError}</p> : null}
+            {couponNotice ? <p className="text-[14px] text-graytext">{couponNotice}</p> : null}
+          </div>
 
-      <aside className={`flex flex-col gap-4 lg:sticky lg:top-[var(--shop-header-h)] ${CARD}`}>
-        {preview ? (
-          <dl className="space-y-2 text-[14px]">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-graytext">جمع</dt>
-              <dd>
-                <OfferPrice amount={preview.subtotal} className="text-[14px] font-bold" />
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-graytext">مالیات</dt>
-              <dd>
-                <OfferPrice amount={preview.tax} className="text-[14px] font-bold" />
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-graytext">ارسال</dt>
-              <dd>
-                <OfferPrice amount={preview.delivery_amount} className="text-[14px] font-bold" />
-              </dd>
-            </div>
-            {preview.discount_amount > 0 ? (
+          {preview ? (
+            <dl className="mb-5 space-y-2 text-[14px]">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-graytext">{FA.discount}</dt>
-                <dd>
-                  <OfferPrice amount={preview.discount_amount} className="text-[14px] font-bold" />
+                <dt className="text-graytext">جمع</dt>
+                <dd className="font-bold">
+                  <OfferPrice amount={preview.subtotal} className="text-[14px] font-bold" />
                 </dd>
               </div>
-            ) : null}
-            <div className="flex items-center justify-between gap-3 border-t-[0.8px] border-cardborder pt-2">
-              <dt className="font-bold">{FA.payable}</dt>
-              <dd>
-                <OfferPrice amount={preview.paying_amount} />
-              </dd>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-graytext">مالیات</dt>
+                <dd>
+                  <OfferPrice amount={preview.tax} className="text-[14px] font-bold" />
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-graytext">ارسال</dt>
+                <dd>
+                  <OfferPrice amount={preview.delivery_amount} className="text-[14px] font-bold" />
+                </dd>
+              </div>
+              {preview.discount_amount > 0 ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-graytext">{FA.discount}</dt>
+                  <dd>
+                    <OfferPrice amount={preview.discount_amount} className="text-[14px] font-bold" />
+                  </dd>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between gap-3 border-t border-cardborder pt-2">
+                <dt className="font-bold">جمع پرداختی</dt>
+                <dd className="text-[18px] font-bold">
+                  <OfferPrice amount={preview.paying_amount} />
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+
+          <label className="flex items-start gap-3 text-[14px] leading-[22px]">
+            <input
+              type="checkbox"
+              checked={accepted}
+              onChange={(event) => setAccepted(event.target.checked)}
+              className="mt-1"
+            />
+            <span>شرایط خرید را خوانده‌ام و پرداخت را تأیید می‌کنم.</span>
+          </label>
+          <button
+            type="submit"
+            disabled={Boolean(busyKey)}
+            className="mt-5 block w-full rounded-lg bg-darkbtn py-3 text-[16px] font-bold text-white disabled:opacity-60"
+          >
+            پرداخت امن
+          </button>
+        </form>
+      </main>
+
+      {formOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="physical-address-modal-title"
+        >
+          <form
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 text-[14px] leading-[22px]"
+            onSubmit={(event) => void saveAddress(event)}
+          >
+            <h2 id="physical-address-modal-title" className="text-[18px] font-bold">
+              {editingId ? "ویرایش آدرس" : "آدرس جدید"}
+            </h2>
+            <div className="mt-4 flex flex-col gap-3">
+              <Label htmlFor="physical-address-name">
+                <span className="mb-1 block font-bold text-nav">نام</span>
+                <input
+                  id="physical-address-name"
+                  required
+                  disabled={Boolean(busyKey)}
+                  value={form.name}
+                  onChange={(event) => setField("name", event.target.value)}
+                  className={FIELD}
+                  {...hotjarSuppress}
+                />
+              </Label>
+              <Label htmlFor="physical-address-phone">
+                <span className="mb-1 block font-bold text-nav">موبایل</span>
+                <input
+                  id="physical-address-phone"
+                  required
+                  dir="auto"
+                  disabled={Boolean(busyKey)}
+                  value={form.cellphone}
+                  onChange={(event) => setField("cellphone", event.target.value)}
+                  className={FIELD}
+                  {...hotjarSuppress}
+                />
+              </Label>
+              {useSelect ? (
+                <>
+                  <div>
+                    <span className="mb-1 block text-start text-sm font-bold text-nav">استان</span>
+                    <EldSelect
+                      options={provinceOptions.map((row) => ({ value: row.id, label: row.name }))}
+                      value={form.province_id || ""}
+                      onChange={(next) => {
+                        const id = Number(next) || 0;
+                        const name = provinceOptions.find((row) => row.id === id)?.name || "";
+                        setForm((current) => ({
+                          ...current,
+                          province_id: id,
+                          province: name,
+                          city_id: 0,
+                          city: "",
+                        }));
+                        setMessage("");
+                      }}
+                      ariaLabel="استان"
+                      placeholder="انتخاب کن"
+                      disabled={Boolean(busyKey)}
+                    />
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-start text-sm font-bold text-nav">شهر</span>
+                    <EldSelect
+                      options={cities.map((row) => ({ value: Number(row.id), label: String(row.name || "") }))}
+                      value={form.city_id || ""}
+                      onChange={(next) => {
+                        const id = Number(next) || 0;
+                        const name = cities.find((row) => Number(row.id) === id)?.name || "";
+                        setForm((current) => ({
+                          ...current,
+                          city_id: id,
+                          city: name,
+                        }));
+                        setMessage("");
+                      }}
+                      ariaLabel="شهر"
+                      placeholder="انتخاب کن"
+                      disabled={Boolean(busyKey) || !form.province_id}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Label htmlFor="physical-address-province-text">
+                    <span className="mb-1 block font-bold text-nav">استان</span>
+                    <input
+                      id="physical-address-province-text"
+                      required
+                      disabled={Boolean(busyKey)}
+                      value={form.province}
+                      onChange={(event) => setField("province", event.target.value)}
+                      className={FIELD}
+                    />
+                  </Label>
+                  <Label htmlFor="physical-address-city-text">
+                    <span className="mb-1 block font-bold text-nav">شهر</span>
+                    <input
+                      id="physical-address-city-text"
+                      required
+                      disabled={Boolean(busyKey)}
+                      value={form.city}
+                      onChange={(event) => setField("city", event.target.value)}
+                      className={FIELD}
+                    />
+                  </Label>
+                </>
+              )}
+              <Label htmlFor="physical-address-street">
+                <span className="mb-1 block font-bold text-nav">آدرس</span>
+                <textarea
+                  id="physical-address-street"
+                  required
+                  disabled={Boolean(busyKey)}
+                  value={form.address}
+                  onChange={(event) => setField("address", event.target.value)}
+                  className={AREA}
+                  {...hotjarSuppress}
+                />
+              </Label>
+              <Label htmlFor="physical-address-postal">
+                <span className="mb-1 block font-bold text-nav">کدپستی</span>
+                <input
+                  id="physical-address-postal"
+                  required
+                  dir="auto"
+                  disabled={Boolean(busyKey)}
+                  value={form.postal_code}
+                  onChange={(event) => setField("postal_code", event.target.value)}
+                  className={FIELD}
+                  {...hotjarSuppress}
+                />
+              </Label>
             </div>
-          </dl>
-        ) : null}
-        <a href="/physical/cart" className={GHOST_BTN}>
-          سبد خرید
-        </a>
-        <button type="button" disabled={Boolean(busyKey) || !selectedId} onClick={() => void pay()} className={BRAND_BTN}>
-          پرداخت
-        </button>
-      </aside>
-    </div>
+            {message ? <p className="mt-3 text-start text-[14px] text-red-600">{message}</p> : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="submit" disabled={Boolean(busyKey)} className={BRAND_BTN}>
+                ذخیره آدرس
+              </button>
+              <button type="button" disabled={Boolean(busyKey)} onClick={closeForm} className={GHOST_BTN}>
+                انصراف
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </>
   );
 }

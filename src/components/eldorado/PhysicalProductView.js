@@ -1,19 +1,19 @@
-import ProductBanner from "./ProductBanner";
-import ProductBreadcrumb from "./ProductBreadcrumb";
-import ProductTitleCard from "./ProductTitleCard";
-import ProductDescriptionCard from "./ProductDescriptionCard";
 import ShopNoResults from "./ShopNoResults";
-import OfferPrice from "./OfferPrice";
 import PhysicalAddToCart from "./PhysicalAddToCart";
 import PhysicalWishlistButton from "./PhysicalWishlistButton";
 import PhysicalCommentForm from "./PhysicalCommentForm";
 import PhysicalProductCard from "./PhysicalProductCard";
+import PhysicalProductGallery from "./PhysicalProductGallery";
+import PhysicalProductAccordions from "./PhysicalProductAccordions";
+import PhysicalStickyCart from "./PhysicalStickyCart";
+import PhysicalShareButton from "./PhysicalShareButton";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
 import { formatTomanNumber } from "../../lib/price";
-import { mediaUrl } from "../../lib/store-engine";
 import {
   physicalCategoryPath,
+  physicalMediaSrc,
+  physicalProductHeading,
   physicalProductPath,
   physicalPlainText,
   variationPay,
@@ -24,17 +24,17 @@ import { GaViewItem } from "../seo/ga-commerce";
 function gallery(product, variation) {
   const rows = [];
   const push = (url, alt) => {
-    const href = mediaUrl(url);
+    const href = physicalMediaSrc(url);
     if (!href || rows.some((row) => row.url === href)) return;
     rows.push({ url: href, alt: alt || product?.name || "" });
   };
-  if (variation?.primary_image) push(variation.primary_image, variation.value || product?.name);
-  for (const image of Array.isArray(variation?.images) ? variation.images : []) {
-    push(image?.image, variation?.value || product?.name);
-  }
   if (product?.primary_image) push(product.primary_image, product.name);
   for (const image of Array.isArray(product?.images) ? product.images : []) {
     push(image?.image, product?.name);
+  }
+  if (variation?.primary_image) push(variation.primary_image, variation.value || product?.name);
+  for (const image of Array.isArray(variation?.images) ? variation.images : []) {
+    push(image?.image, variation?.value || product?.name);
   }
   return rows;
 }
@@ -56,124 +56,71 @@ function commentDate(value) {
   return date.toLocaleDateString("fa-IR");
 }
 
-function DetailRow({ label, value, dir }) {
+function uniqueColors(variations) {
+  const seen = new Set();
+  const rows = [];
+  for (const item of Array.isArray(variations) ? variations : []) {
+    const color = String(item?.color || "").trim();
+    if (!color || seen.has(color)) continue;
+    seen.add(color);
+    rows.push(item);
+  }
+  return rows;
+}
+
+function variationLabel(product) {
+  const attrs = product?.category?.attributes;
+  if (Array.isArray(attrs)) {
+    const row = attrs.find((item) => Number(item?.is_variation) === 1 && item?.name);
+    if (row?.name) return String(row.name);
+  }
+  return "گزینه";
+}
+
+function VariationButtons({ productSlug, variations, selectedId }) {
   return (
-    <div className="flex min-h-12 items-center justify-between border-b-[0.8px] border-cardborder px-4 py-[10px] lg:px-6">
-      <span className="text-graytext">{label}</span>
-      <span className="font-bold" dir={dir}>
-        {value}
-      </span>
+    <div className="grid grid-cols-4 gap-1 text-sm lg:gap-2">
+      {variations.map((item) => {
+        const selected = item.id === selectedId;
+        const out = Number(item.quantity ?? 0) <= 0;
+        return (
+          <a
+            key={item.id}
+            href={physicalProductPath(productSlug, item.id)}
+            aria-current={selected ? "true" : undefined}
+            className={`relative min-h-[42px] min-w-0 overflow-hidden rounded-lg border p-1 text-center text-sm font-bold ${
+              selected ? "border-ink bg-brand text-ink" : "border-cardborder text-nav hover:border-ink"
+            } ${out ? "opacity-50" : ""}`}
+          >
+            <span className="block truncate py-1 lg:py-2">{item.value || item.product_name}</span>
+          </a>
+        );
+      })}
     </div>
   );
 }
 
-function VariationCard({ productSlug, variation, selected }) {
-  const offer = variationPay(variation);
-  const image = variation?.primary_image || "";
+function ColorDots({ productSlug, colors, selectedColor }) {
+  if (!colors.length) return null;
   return (
-    <a
-      href={physicalProductPath(productSlug, variation.id)}
-      aria-current={selected ? "true" : undefined}
-      className={`block h-48 overflow-hidden rounded-lg bg-white text-[14px] leading-[21px] shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px] transition-shadow hover:shadow-[rgba(9,9,11,0.10)_0px_4px_8px_0px,rgba(9,9,11,0.06)_0px_16px_16px_0px] ${
-        selected ? "outline outline-[0.8px] outline-ink" : ""
-      }`}
-    >
-      <section className="flex h-full flex-col p-[14px]">
-        <div className="mb-3 truncate text-[16px] font-bold leading-6">{variation.value || variation.product_name}</div>
-        <div className="flex grow items-start justify-between gap-3">
-          <p className="line-clamp-2 text-[14px] leading-5 text-graytext">
-            موجودی {toFaDigits(Number(variation.quantity ?? 0))}
-          </p>
-          {image ? (
-            <img alt="" src={image} className="h-[58px] w-[58px] shrink-0 rounded-sm object-cover" loading="lazy" />
-          ) : (
-            <span className="h-[58px] w-[58px] shrink-0 rounded-sm bg-badgebg" />
-          )}
-        </div>
-        <div className="flex items-baseline gap-2">
-          <OfferPrice amount={offer.pay} />
-          {offer.onSale ? <span className="text-[13px] text-graytext line-through">{formatTomanNumber(offer.base)}</span> : null}
-        </div>
-      </section>
-    </a>
-  );
-}
-
-function OfferPanel({ product, selected, nextPath, wished }) {
-  const offer = variationPay(selected);
-  const details = [];
-  if (selected?.value) details.push({ label: "واریانت", value: selected.value });
-  details.push({ label: "موجودی", value: toFaDigits(Number(selected?.quantity ?? 0)) });
-  if (product?.brand?.name) details.push({ label: "برند", value: product.brand.name, dir: "auto" });
-  if (selected?.sku) details.push({ label: "SKU", value: selected.sku, dir: "auto" });
-  for (const row of attributeRows(product)) details.push(row);
-  const banner = selected?.value || product?.name || "";
-
-  return (
-    <>
-      <div className="bg-white pb-4 lg:hidden">
-        <div className="px-4 pt-1">
-          {banner ? (
-            <div className="flex w-fit items-center gap-[6px] rounded-full border-[0.8px] border-[rgba(71,131,255,0.4)] bg-[rgba(71,131,255,0.08)] px-3 py-1 text-[14px] leading-[19.6px]">
-              <span className="font-bold">{banner}</span>
-            </div>
-          ) : null}
-          <div className="mt-3 flex items-baseline gap-3">
-            <OfferPrice amount={offer.pay} className="block text-[28px] font-bold leading-[34px]" />
-            {offer.onSale ? (
-              <span className="text-[16px] text-graytext line-through">{formatTomanNumber(offer.base)}</span>
-            ) : null}
-          </div>
-        </div>
-        <div className="mt-3 border-t-[0.8px] border-cardborder">
-          {details.map((row) => (
-            <DetailRow key={`${row.label}-${row.value}`} label={row.label} value={row.value} dir={row.dir} />
-          ))}
-        </div>
-        <div className="pt-4">
-          <PhysicalAddToCart
-            productId={product.id}
-            variationId={selected.id}
-            maxQty={selected.quantity}
-            nextPath={nextPath}
-            itemName={product?.name}
-            priceToman={offer.pay}
-          />
-          <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={nextPath} />
-        </div>
+    <div>
+      <h3 className="my-2 text-sm font-semibold">رنگ</h3>
+      <div className="grid grid-cols-7 gap-1 gap-y-4 lg:grid-cols-8">
+        {colors.map((item) => {
+          const selected = item.color === selectedColor;
+          return (
+            <a
+              key={item.id}
+              href={physicalProductPath(productSlug, item.id)}
+              aria-current={selected ? "true" : undefined}
+              className={`w-max shrink-0 rounded-full p-[2px] ${selected ? "border border-ink" : "border border-white hover:border-ink"}`}
+            >
+              <span className="block h-[28px] w-[28px] rounded-full" style={{ backgroundColor: item.color }} />
+            </a>
+          );
+        })}
       </div>
-
-      <div className="hidden overflow-hidden rounded-lg bg-white shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px] lg:block">
-        {banner ? (
-          <div
-            className="flex items-center justify-center gap-[8px] rounded-t-lg p-2 outline-[0.8px] outline-[rgba(71,131,255,0.4)]/40"
-            style={{ backgroundImage: "linear-gradient(rgba(71, 131, 255, 0.12), rgba(71, 131, 255, 0.082))" }}
-          >
-            <strong className="block font-bold">{banner}</strong>
-          </div>
-        ) : null}
-        <div className="flex flex-col gap-[16px] border-b-[0.8px] border-cardborder px-6 pb-4 pt-6">
-          <div className="flex items-baseline gap-3">
-            <OfferPrice amount={offer.pay} className="block text-[24px] font-bold leading-[28.8px]" />
-            {offer.onSale ? <span className="text-[14px] text-graytext line-through">{formatTomanNumber(offer.base)}</span> : null}
-          </div>
-        </div>
-        {details.map((row) => (
-          <DetailRow key={`${row.label}-${row.value}`} label={row.label} value={row.value} dir={row.dir} />
-        ))}
-        <div className="pt-4">
-          <PhysicalAddToCart
-            productId={product.id}
-            variationId={selected.id}
-            maxQty={selected.quantity}
-            nextPath={nextPath}
-            itemName={product?.name}
-            priceToman={offer.pay}
-          />
-          <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={nextPath} />
-        </div>
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -214,44 +161,48 @@ function CommentsCard({ comments, slug, nextPath }) {
 export default function PhysicalProductView({ product, selected, comments, related, productPath, wished = false }) {
   const categoryName = product?.category?.name || FA.physicalProducts;
   const categorySlug = product?.category?.slug || "";
-  const backHref = categorySlug ? physicalCategoryPath(categorySlug) : "/physical";
+  const heading = physicalProductHeading(product, selected) || product?.name;
+  const stock = Number(selected?.quantity ?? 0);
+  const deliveryRaw = product?.delivery_amount;
+  const deliveryKnown = deliveryRaw !== null && deliveryRaw !== undefined && deliveryRaw !== "";
+  const deliveryAmount = Number(deliveryRaw);
   const variations = Array.isArray(product?.variations) ? product.variations : [];
   const images = gallery(product, selected);
-  const attrs = attributeRows(product);
+  const details = attributeRows(product);
+  if (product?.brand?.name) details.unshift({ label: "برند", value: product.brand.name, dir: "auto" });
   const description = physicalPlainText(product?.description);
-  const chips = attrs.slice(0, 4).map((row) => row.label);
-
-  const variationGrid = variations.length ? (
-    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-      {variations.map((row) => (
-        <VariationCard key={row.id} productSlug={product.slug} variation={row} selected={selected?.id === row.id} />
-      ))}
-    </div>
-  ) : (
-    <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
-  );
+  const guide = physicalPlainText(product?.guide_description);
+  const guideImage = physicalMediaSrc(product?.guide_image);
+  const offer = variationPay(selected);
+  const colors = uniqueColors(variations);
+  const commentCount = Array.isArray(comments) ? comments.length : 0;
+  const rating = Number(product?.average_rating) || 0;
+  const cart = selected ? (
+    <PhysicalAddToCart
+      productId={product.id}
+      variationId={selected.id}
+      maxQty={selected.quantity}
+      itemName={product?.name}
+      priceToman={offer.pay}
+      image={images[0]?.url || ""}
+      slug={product?.slug || ""}
+      variation={selected?.value || ""}
+    />
+  ) : null;
 
   const relatedGrid =
     Array.isArray(related) && related.length > 0 ? (
-      <section className="px-4 pb-10 lg:px-0 lg:pb-14">
-        <h2 className="mb-4 text-start text-[24px] font-bold leading-normal">محصولات مرتبط</h2>
-        <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="flex flex-col">
+        <div className="mb-4 flex w-full justify-start self-start lg:justify-center">
+          <h2 className="text-[20px] font-semibold md:text-2xl">محصولات مرتبط</h2>
+        </div>
+        <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
           {related.map((row) => (
             <PhysicalProductCard key={row.id ?? row.slug} product={row} />
           ))}
         </div>
       </section>
     ) : null;
-
-  const descriptionCard = description ? (
-    <ProductDescriptionCard
-      copy={{
-        title: "توضیحات محصول",
-        chips,
-        description,
-      }}
-    />
-  ) : null;
 
   return (
     <>
@@ -260,55 +211,95 @@ export default function PhysicalProductView({ product, selected, comments, relat
           item_id: selected?.id || product?.id,
           item_name: product?.name,
           item_category: "physical",
-          priceToman: variationPay(selected).pay,
+          priceToman: offer.pay,
         })}
       />
-      <ProductBanner
-        game={{
-          name: categoryName,
-          backHref,
-          backLabel: "بازگشت به دسته",
-          icon: product?.primary_image || "",
-        }}
-      />
-      <ProductBreadcrumb backHref={backHref} backLabel="بازگشت به دسته" />
-      <div className="mx-auto w-full max-w-[1208px] px-0 lg:px-6">
-        <div className="flex flex-col lg:hidden">
-          <ProductTitleCard product={{ title: product?.name || "", images }} />
-          <div className="bg-page px-4 pb-4 pt-4">{variationGrid}</div>
-          {selected ? (
-            <OfferPanel product={product} selected={selected} nextPath={productPath} wished={wished} />
-          ) : (
-            <div className="bg-white pb-4 lg:hidden">
-              <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={productPath} />
-            </div>
-          )}
-          {descriptionCard ? <div className="px-4 pb-4 pt-4">{descriptionCard}</div> : null}
-          <div className="px-4 pb-4">
-            <CommentsCard comments={comments} slug={product.slug} nextPath={productPath} />
-          </div>
-          {relatedGrid}
-        </div>
-
-        <div className="mt-4 hidden gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_444px] lg:items-start">
-          <div className="flex min-w-0 flex-col gap-6">
-            <ProductTitleCard product={{ title: product?.name || "", images }} />
-            {variationGrid}
-            {descriptionCard}
-            <CommentsCard comments={comments} slug={product.slug} nextPath={productPath} />
-          </div>
-          <aside className="flex flex-col gap-6 lg:sticky lg:top-[var(--shop-header-h)]">
-            {selected ? (
-              <OfferPanel product={product} selected={selected} nextPath={productPath} wished={wished} />
-            ) : (
-              <div className="hidden overflow-hidden rounded-lg bg-white shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px] lg:block">
-                <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={productPath} />
+      <div className="mx-auto mt-4 h-full w-full max-w-[1536px] bg-white lg:mt-8 lg:px-4 xl:px-20">
+        <div className="h-full lg:flex lg:flex-row">
+          <div className="flex flex-col gap-4 bg-white lg:w-[35%] lg:ps-4">
+            <div className="flex flex-col gap-4">
+              <div className="flex max-lg:mx-auto max-lg:w-full max-lg:max-w-[1208px] max-lg:flex-col max-lg:px-4">
+                <nav aria-label="Breadcrumb" className="flex flex-wrap items-center text-xs text-graytext">
+                  <a href="/" className="hover:underline">خانه</a>
+                  <span className="px-1">/</span>
+                  <a href="/physical" className="hover:underline">{FA.physicalProducts}</a>
+                  {categorySlug ? (
+                    <>
+                      <span className="px-1">/</span>
+                      <a href={physicalCategoryPath(categorySlug)} className="hover:underline">{categoryName}</a>
+                    </>
+                  ) : null}
+                  <span className="px-1">/</span>
+                  <span>{heading}</span>
+                </nav>
+                <div className="mt-2 flex w-full justify-between gap-2 sm:mt-4">
+                  <div className="flex flex-col gap-y-2 sm:gap-y-4">
+                    <h1 className="pe-4 text-base font-normal lg:text-lg">{heading}</h1>
+                    {rating > 0 ? (
+                      <p className="text-sm text-graytext">امتیاز {toFaDigits(rating.toFixed(1))}</p>
+                    ) : null}
+                    <p className="text-sm text-graytext">{stock > 0 ? `${toFaDigits(stock)} عدد موجود` : "ناموجود"}</p>
+                    {deliveryKnown ? (
+                      <p className="text-sm text-graytext">
+                        {deliveryAmount > 0 ? `ارسال ${formatTomanNumber(deliveryAmount)} تومان` : "ارسال رایگان"}
+                      </p>
+                    ) : null}
+                    <PhysicalShareButton path={productPath} title={heading} />
+                  </div>
+                  <div className="flex flex-col items-end font-bold text-nowrap">
+                    <p className="text-xs lg:text-base">
+                      <span className="text-base lg:text-2xl">{formatTomanNumber(offer.pay)}</span> تومان
+                    </p>
+                    {offer.onSale ? (
+                      <del className="text-[10px] text-graytext lg:text-sm">{formatTomanNumber(offer.base)} تومان</del>
+                    ) : null}
+                  </div>
+                </div>
               </div>
-            )}
-          </aside>
+
+              <PhysicalProductGallery images={images} title={product?.name} variant="mobile" />
+
+              <div className="max-lg:mx-auto max-lg:w-full max-lg:max-w-[1208px] max-lg:px-4">
+                <div className="flex w-full items-center justify-between">
+                  <p className="flex gap-1 text-sm font-normal text-graytext">
+                    <span>({toFaDigits(commentCount)})</span>
+                    دیدگاه
+                  </p>
+                  <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={productPath} />
+                </div>
+                <ColorDots productSlug={product.slug} colors={colors} selectedColor={selected?.color} />
+                {variations.length ? (
+                  <>
+                    <h3 className="mb-2 mt-4 text-sm font-semibold sm:mb-4">{variationLabel(product)}</h3>
+                    <VariationButtons productSlug={product.slug} variations={variations} selectedId={selected?.id} />
+                  </>
+                ) : (
+                  <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
+                )}
+              </div>
+            </div>
+
+            <div className="max-lg:mx-auto max-lg:w-full max-lg:max-w-[1208px] max-lg:px-4">
+              <div className="mt-4">
+                <PhysicalStickyCart>{cart}</PhysicalStickyCart>
+              </div>
+              <PhysicalProductAccordions
+                description={description}
+                details={details}
+                guide={guide}
+                guideImage={guideImage}
+                guideTitle={FA.buyGuide}
+              />
+            </div>
+          </div>
+
+          <PhysicalProductGallery images={images} title={product?.name} variant="desktop" />
         </div>
 
-        <div className="hidden lg:block lg:mt-10">{relatedGrid}</div>
+        <div className="mx-auto mt-8 w-full max-w-[1208px] space-y-8 px-4 pb-24 lg:space-y-10 lg:px-0 lg:pb-10">
+          {relatedGrid}
+          <CommentsCard comments={comments} slug={product.slug} nextPath={productPath} />
+        </div>
       </div>
     </>
   );

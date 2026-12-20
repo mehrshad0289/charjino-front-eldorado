@@ -32,6 +32,7 @@ const SEARCH_LABELS = {
   items: FA.items,
   boosting: FA.boosting,
   games: FA.games,
+  physicalProducts: FA.physicalProducts,
 };
 
 const VERTICAL_GROUP = {
@@ -57,6 +58,7 @@ export function useMegaSearch(categoryKey, query, localGames, catalogReady = tru
     [q, localGames],
   );
   const [remote, setRemote] = useState({ q: "", scoped: [], global: [] });
+  const [physicalHits, setPhysicalHits] = useState({ q: "", rows: [] });
   const [pending, setPending] = useState(false);
   const [othersReady, setOthersReady] = useState(false);
 
@@ -107,15 +109,44 @@ export function useMegaSearch(categoryKey, query, localGames, catalogReady = tru
     };
   }, [q, group, physical]);
 
+  useEffect(() => {
+    if (!physical || q.length < 1) {
+      setPhysicalHits({ q, rows: [] });
+      return undefined;
+    }
+    let cancelled = false;
+    setPending(true);
+    const timer = window.setTimeout(() => {
+      loadSearch(`/api/physical-search?q=${encodeURIComponent(q)}&per_page=12`)
+        .then((payload) => {
+          if (cancelled) return;
+          setPhysicalHits({
+            q,
+            rows: Array.isArray(payload?.data?.items) ? payload.data.items : [],
+          });
+        })
+        .finally(() => {
+          if (!cancelled) setPending(false);
+        });
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [q, physical]);
+
   if (physical) {
     if (q && !catalogReady) {
       return { kind: "pending", rows: [], pending: true, showCategory: false };
     }
-    const rows = q ? filterMegaGames(localGames, q) : Array.isArray(localGames) ? localGames : [];
+    const categories = q ? filterMegaGames(localGames, q) : Array.isArray(localGames) ? localGames : [];
+    const products = q && physicalHits.q === q ? physicalHits.rows : [];
+    const rows = q ? [...products, ...categories] : categories;
+    const waiting = Boolean(q) && (pending || physicalHits.q !== q);
     return {
-      kind: q && rows.length === 0 ? "empty" : q ? "match" : "browse",
+      kind: q && rows.length === 0 ? (waiting ? "pending" : "empty") : q ? "match" : "browse",
       rows,
-      pending: false,
+      pending: waiting,
       showCategory: true,
     };
   }

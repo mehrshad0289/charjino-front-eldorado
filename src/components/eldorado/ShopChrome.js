@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import HeaderBar from "./HeaderBar";
+import PhysicalCartModal from "./PhysicalCartModal";
 
 function isLoginPath(pathname) {
   return pathname === "/login" || Boolean(pathname?.startsWith("/login/"));
@@ -12,6 +13,7 @@ function hideShopHeader(pathname) {
   if (!pathname) return false;
   if (isLoginPath(pathname)) return true;
   if (pathname === "/checkout" || pathname.startsWith("/checkout/")) return true;
+  if (pathname === "/physical/checkout" || pathname.startsWith("/physical/checkout/")) return true;
   if (pathname === "/blog" || pathname.startsWith("/blog/")) return true;
   if (pathname === "/support" || pathname.startsWith("/support/")) return true;
   return false;
@@ -49,6 +51,7 @@ export default function ShopChrome() {
     <>
       <LoginScrollLock />
       {hideShopHeader(pathname) ? null : <HeaderBar />}
+      <PhysicalCartModal />
     </>
   );
 }

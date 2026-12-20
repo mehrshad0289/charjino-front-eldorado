@@ -31,7 +31,33 @@ export function physicalProductPath(slug, variationId) {
   const encoded = encodePhysicalSlug(slug);
   if (!encoded) return "/physical";
   const base = `/physical/p/${encoded}`;
-  return variationId != null && variationId !== "" ? `${base}?variation=${encodeURIComponent(String(variationId))}` : base;
+  return variationId != null && variationId !== "" ? `${base}?v=${encodeURIComponent(String(variationId))}` : base;
+}
+
+export function physicalRequestedVariationId(query) {
+  const raw = query?.v ?? query?.variation;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value == null || String(value).trim() === "") return null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+export function physicalCardVariation(product) {
+  const variations = Array.isArray(product?.variations) ? product.variations : [];
+  let best = null;
+  for (const row of variations) {
+    const offer = variationPay(row);
+    if (offer.pay <= 0) continue;
+    if (!best || offer.pay < best.pay) best = { row, pay: offer.pay };
+  }
+  return best?.row || variations[0] || null;
+}
+
+export function physicalMediaSrc(url) {
+  const value = asString(url);
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value) || value.startsWith("/")) return value;
+  return `/storage/${value.replace(/^\/+/, "")}`;
 }
 
 export function physicalPlainText(value) {
@@ -41,12 +67,45 @@ export function physicalPlainText(value) {
     .trim();
 }
 
+export function physicalSeoDescription(text, fallback) {
+  const plain = physicalPlainText(text);
+  if (plain.length >= 24 && /[\u0600-\u06FF]/.test(plain)) return plain.slice(0, 160);
+  return fallback;
+}
+
+export function physicalCategoryIntro(text) {
+  const plain = physicalPlainText(text);
+  return plain && /[\u0600-\u06FF]/.test(plain) ? plain : "";
+}
+
 export function variationPay(row) {
   const base = Number(row?.price);
   const sale = row?.is_sale && Number(row.sale_price) > 0 ? Number(row.sale_price) : 0;
   const onSale = Number.isFinite(base) && sale > 0 && sale < base;
   const pay = onSale ? sale : Number.isFinite(base) ? base : 0;
   return { pay, base: Number.isFinite(base) ? base : 0, onSale };
+}
+
+export function physicalProductHeading(product, variation) {
+  return [String(product?.name || "").trim(), String(variation?.value || "").trim()].filter(Boolean).join(" - ");
+}
+
+export function physicalVariationOffers(products) {
+  const offers = [];
+  for (const product of Array.isArray(products) ? products : []) {
+    const name = String(product?.name || "").trim();
+    const slug = product?.slug;
+    if (!name || !slug) continue;
+    for (const variation of Array.isArray(product?.variations) ? product.variations : []) {
+      if (!variation?.id || variationPay(variation).pay <= 0) continue;
+      const heading = physicalProductHeading(product, variation);
+      offers.push({
+        href: physicalProductPath(slug, variation.id),
+        title: heading || name,
+      });
+    }
+  }
+  return offers;
 }
 
 export function physicalBestOffer(product) {

@@ -4,6 +4,7 @@ import { SOCIAL } from "./social";
 import { LEGAL_CONTACT } from "./legal-contact";
 import { cleanPublicLabel } from "./public-label";
 import { hrefWithSku, pathWithoutSku } from "./sku-query";
+import { physicalMediaSrc, physicalPlainText, variationPay } from "./physical-path";
 
 const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
@@ -13,6 +14,7 @@ const GPC_VIDEO_GAME_SOFTWARE = "Software > Video Game Software";
 const GPC_VIRTUAL_CURRENCY = "Software > Digital Goods & Currency > Virtual Currency";
 const GPC_GIFT_CARDS =
   "Arts & Entertainment > Party & Celebration > Gift Giving > Gift Cards & Certificates";
+const GPC_VIDEO_GAME_CONSOLES = "Electronics > Video Game Consoles";
 const TERMS_PATH = "/terms-of-service";
 
 const BRAND_BY_KEY = {
@@ -75,6 +77,7 @@ function fulfillmentFamily(product) {
 }
 
 function googleProductCategory(family) {
+  if (family === "physical") return GPC_VIDEO_GAME_CONSOLES;
   if (family === "giftcard") return GPC_GIFT_CARDS;
   if (family === "topup" || family === "steam-topup" || String(family).startsWith("telegram")) {
     return GPC_VIRTUAL_CURRENCY;
@@ -186,11 +189,23 @@ function merchantReturnPolicyJsonLd() {
   };
 }
 
-function withMerchantOffer(offer, { condition } = {}) {
+function physicalShippingDetailsJsonLd(toman) {
+  return {
+    "@type": "OfferShippingDetails",
+    shippingRate: {
+      "@type": "MonetaryAmount",
+      value: irrFromToman(toman) || 0,
+      currency: "IRR",
+    },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "IR" },
+  };
+}
+
+function withMerchantOffer(offer, { condition, shippingDetails } = {}) {
   const next = {
     ...offer,
     priceCurrency: "IRR",
-    shippingDetails: digitalShippingDetailsJsonLd(),
+    shippingDetails: shippingDetails || digitalShippingDetailsJsonLd(),
     hasMerchantReturnPolicy: merchantReturnPolicyJsonLd(),
   };
   if (condition) next.itemCondition = condition;
@@ -684,6 +699,53 @@ export function shopHubProductJsonLd({
   );
   if (!offers) return null;
   data.offers = offers;
+  return withRequiredProductSnippet(data);
+}
+
+export function physicalProductJsonLd({ product, variation, path, comments } = {}) {
+  const title = [asString(product?.name), asString(variation?.value)].filter(Boolean).join(" - ");
+  const offerPath = asString(path);
+  const data = productJsonLdBase({
+    name: title,
+    description:
+      physicalPlainText(product?.description || product?.guide_description).slice(0, 300) ||
+      productDescriptionText(product, product?.guide_description),
+    path: offerPath,
+    image: physicalMediaSrc(variation?.primary_image) || physicalMediaSrc(product?.primary_image),
+    brand: asString(product?.brand?.name) || APP_NAME_EN,
+    family: "physical",
+    sku: jsonLdSku(variation?.sku, charjinoSku(variation?.id), charjinoSku(product?.id)),
+  });
+  if (!data) return null;
+  const toman = variationPay(variation).pay;
+  const rial = irrFromToman(toman);
+  if (rial <= 0) return null;
+  data.offers = withMerchantOffer(
+    {
+      "@type": "Offer",
+      url: absoluteUrl(offerPath),
+      price: String(rial),
+      availability: Number(variation?.quantity) > 0 ? IN_STOCK : OUT_OF_STOCK,
+      seller: { "@type": "Organization", name: APP_NAME },
+    },
+    {
+      condition: NEW_CONDITION,
+      shippingDetails: physicalShippingDetailsJsonLd(product?.delivery_amount),
+    },
+  );
+  const approved = (Array.isArray(comments) ? comments : []).filter(
+    (row) => row?.approved !== false && row?.approved !== 0,
+  );
+  const rating = Number(product?.average_rating);
+  if (approved.length > 0 && Number.isFinite(rating) && rating >= 1 && rating <= 5) {
+    data.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: rating.toFixed(1).replace(/\.0$/, ""),
+      reviewCount: String(approved.length),
+      bestRating: "5",
+      worstRating: "1",
+    };
+  }
   return withRequiredProductSnippet(data);
 }
 

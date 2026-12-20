@@ -1,279 +1,202 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import OfferPrice from "./OfferPrice";
 import ShopNoResults from "./ShopNoResults";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
-import { hotjarSuppress } from "@/lib/hotjar";
+import { physicalMediaSrc, physicalProductPath } from "../../lib/physical-path";
 import {
-  applyPhysicalCoupon,
-  clearPhysicalCart,
-  removePhysicalCartRow,
-  updatePhysicalCartQuantity,
-} from "../../actions/physical.actions";
+  PHYSICAL_CART_EVENT,
+  physicalLocalCartSubtotal,
+  readPhysicalLocalCart,
+  removePhysicalLocalCartRow,
+  setPhysicalLocalCartQty,
+} from "../../lib/physical-cart-local";
 
-const LOGIN = "/login?next=/physical/cart";
-const CARD =
-  "rounded-lg bg-white p-[14px] text-[14px] leading-[21px] shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px]";
 const BRAND_BTN =
-  "inline-flex min-h-[42px] items-center justify-center rounded-lg bg-brand px-5 text-[14px] font-bold text-ink disabled:opacity-60";
-const GHOST_BTN =
-  "inline-flex min-h-[42px] items-center justify-center rounded-lg border-2 border-ink px-5 text-[14px] font-bold disabled:opacity-60";
-const FIELD =
-  "h-[42px] w-full rounded-lg border-2 border-inputgray bg-inputgray px-3 text-[14px] outline-none placeholder:text-filtertext focus:border-focusblue focus:bg-white";
+  "inline-flex min-h-[42px] w-full items-center justify-center rounded-lg bg-brand px-5 text-[14px] font-bold text-ink disabled:opacity-60";
 
-function goLogin() {
-  window.location.href = LOGIN;
+function displayRows(rows) {
+  return rows.map((row) => ({
+    ...row,
+    href: row.slug ? physicalProductPath(row.slug, row.variationId) : "/physical",
+    img: physicalMediaSrc(row.image),
+  }));
 }
 
-export default function PhysicalCartView({ rows, preview }) {
-  const router = useRouter();
-  const items = Array.isArray(rows) ? rows.filter((row) => row?.id) : [];
-  const empty = items.length === 0;
+function CloseIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 5l14 14M19 5 5 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 7h16M9 7V5h6v2M8 7l1 13h6l1-13"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export default function PhysicalCartView({ onClose }) {
+  const [rows, setRows] = useState([]);
+  const [ready, setReady] = useState(false);
   const [busyKey, setBusyKey] = useState("");
   const [rowError, setRowError] = useState("");
-  const [couponInput, setCouponInput] = useState("");
-  const [couponError, setCouponError] = useState("");
-  const [couponNotice, setCouponNotice] = useState("");
 
-  async function afterAction(result, onOk, setError) {
-    if (result?.unauthorized) {
-      goLogin();
-      return false;
-    }
-    if (!result?.ok) {
-      setError(result?.message || "درخواست انجام نشد");
-      return false;
-    }
-    setError("");
-    onOk?.(result);
-    await router.refresh();
-    return true;
+  function refreshLocal() {
+    setRows(displayRows(readPhysicalLocalCart()));
   }
 
-  async function changeQty(row, nextQty) {
+  useEffect(() => {
+    refreshLocal();
+    setReady(true);
+    window.addEventListener(PHYSICAL_CART_EVENT, refreshLocal);
+    window.addEventListener("storage", refreshLocal);
+    return () => {
+      window.removeEventListener(PHYSICAL_CART_EVENT, refreshLocal);
+      window.removeEventListener("storage", refreshLocal);
+    };
+  }, []);
+
+  function changeQty(row, nextQty) {
     if (busyKey || nextQty < 1) return;
     setBusyKey(row.id);
-    setRowError("");
-    await afterAction(await updatePhysicalCartQuantity(row.id, nextQty), null, setRowError);
+    const result = setPhysicalLocalCartQty(row.id, nextQty);
+    setRowError(result?.ok ? "" : result?.message || "درخواست انجام نشد");
     setBusyKey("");
   }
 
-  async function removeRow(row) {
+  function removeRow(row) {
     if (busyKey) return;
     setBusyKey(row.id);
+    removePhysicalLocalCartRow(row.id);
     setRowError("");
-    await afterAction(await removePhysicalCartRow(row.id), null, setRowError);
     setBusyKey("");
   }
 
-  async function clearCart() {
-    if (busyKey) return;
-    setBusyKey("clear");
-    setRowError("");
-    await afterAction(await clearPhysicalCart(), null, setRowError);
-    setBusyKey("");
-  }
-
-  async function applyCoupon() {
-    const code = couponInput.trim();
-    if (busyKey) return;
-    if (!code) {
-      setCouponError(FA.couponPlaceholder);
-      setCouponNotice("");
-      return;
-    }
-    setBusyKey("coupon");
-    setCouponError("");
-    setCouponNotice("");
-    const result = await applyPhysicalCoupon(code);
-    const ok = await afterAction(result, () => {
-      setCouponNotice(result?.data?.message || FA.couponApplied);
-      setCouponInput("");
-    }, setCouponError);
-    if (!ok) setCouponNotice("");
-    setBusyKey("");
-  }
+  const items = rows.filter((row) => row?.id);
+  const empty = ready && items.length === 0;
+  const localSubtotal = physicalLocalCartSubtotal();
 
   return (
-    <div className="mx-auto w-full max-w-[1208px] px-4 py-8 lg:px-6">
-      <h1 className="mb-6 text-start text-2xl font-bold">سبد خرید</h1>
-      {empty ? (
-        <ShopNoResults title="سبد خرید شما خالی است." text={FA.nothingFoundHint} />
+    <div className="flex h-dvh flex-col bg-white text-ink">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b-[0.8px] border-cardborder px-4">
+        <h2 id="physical-cart-title" className="text-start text-sm font-bold">
+          {FA.cartYours} ({toFaDigits(items.length)})
+        </h2>
+        <button
+          type="button"
+          aria-label={FA.close}
+          onClick={() => onClose?.()}
+          className="flex h-10 w-10 items-center justify-center text-ink"
+        >
+          <CloseIcon />
+        </button>
+      </div>
+
+      {!ready ? (
+        <p className="px-4 py-6 text-start text-[14px] text-graytext">در حال بارگذاری سبد خرید...</p>
+      ) : empty ? (
+        <div className="flex-1 overflow-y-auto px-4">
+          <ShopNoResults title={FA.cartEmpty} text={FA.cartEmptyHint} compact />
+          <Link
+            href="/physical"
+            onClick={() => onClose?.()}
+            className={`${BRAND_BTN} mt-2`}
+          >
+            {FA.continueShopping}
+          </Link>
+        </div>
       ) : (
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-          <div className="flex min-w-0 flex-col gap-4">
-            {rowError ? <p className="text-start text-[14px] text-red-600">{rowError}</p> : null}
-            <ul className="flex flex-col gap-4">
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4">
+            {rowError ? <p className="pt-3 text-start text-[14px] text-red-600">{rowError}</p> : null}
+            <ul className="divide-y divide-cardborder pb-4">
               {items.map((row) => (
-                <li key={row.id}>
-                  <article className={CARD}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1 text-start">
-                        <a href={row.href} className="block truncate text-[16px] font-bold leading-6">
-                          {row.name}
-                        </a>
-                        {row.variation ? (
-                          <p className="mt-1 text-[14px] leading-5 text-graytext">{row.variation}</p>
-                        ) : null}
-                        <div className="mt-2">
-                          <OfferPrice amount={row.price} />
-                        </div>
-                      </div>
-                      {row.img ? (
-                        <img
-                          alt=""
-                          src={row.img}
-                          className="h-[58px] w-[58px] shrink-0 rounded-sm object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className="h-[58px] w-[58px] shrink-0 rounded-sm bg-badgebg" />
-                      )}
-                    </div>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-nav">تعداد</span>
-                        <div className="flex h-[42px] w-[132px] items-center overflow-hidden rounded-lg border-2 border-inputgray bg-inputgray">
-                          <button
-                            type="button"
-                            aria-label="کاهش تعداد"
-                            disabled={Boolean(busyKey) || row.quantity <= 1}
-                            onClick={() => void changeQty(row, row.quantity - 1)}
-                            className="flex h-full w-10 items-center justify-center text-[18px] font-bold disabled:opacity-40"
-                          >
-                            −
-                          </button>
-                          <span className="flex-1 text-center text-[14px] font-bold" aria-live="polite">
-                            {toFaDigits(row.quantity)}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="افزایش تعداد"
-                            disabled={Boolean(busyKey)}
-                            onClick={() => void changeQty(row, row.quantity + 1)}
-                            className="flex h-full w-10 items-center justify-center text-[18px] font-bold disabled:opacity-40"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
+                <li key={row.id} className="flex gap-3 py-5">
+                  <Link
+                    href={row.href}
+                    onClick={() => onClose?.()}
+                    className="h-[102px] w-[102px] shrink-0 overflow-hidden rounded-lg bg-badgebg sm:h-[140px] sm:w-[140px]"
+                  >
+                    {row.img ? (
+                      <img alt="" src={row.img} className="h-full w-full object-contain" loading="lazy" />
+                    ) : null}
+                  </Link>
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={row.href}
+                        onClick={() => onClose?.()}
+                        className="min-w-0 text-start text-sm font-bold leading-5"
+                      >
+                        {row.name}
+                      </Link>
                       <button
                         type="button"
+                        aria-label="حذف"
                         disabled={Boolean(busyKey)}
-                        onClick={() => void removeRow(row)}
-                        className={GHOST_BTN}
+                        onClick={() => removeRow(row)}
+                        className="shrink-0 text-graytext hover:text-ink disabled:opacity-40"
                       >
-                        حذف
+                        <TrashIcon />
                       </button>
                     </div>
-                  </article>
+                    {row.variation ? (
+                      <p className="mt-1 text-start text-sm text-graytext">{row.variation}</p>
+                    ) : null}
+                    <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+                      <OfferPrice amount={row.price * row.quantity} className="text-sm font-bold" />
+                      <div className="flex h-[42px] w-[132px] items-center overflow-hidden rounded-lg border-2 border-inputgray bg-inputgray">
+                        <button
+                          type="button"
+                          aria-label="افزایش تعداد"
+                          disabled={Boolean(busyKey) || (row.maxQty > 0 && row.quantity >= row.maxQty)}
+                          onClick={() => changeQty(row, row.quantity + 1)}
+                          className="flex h-full w-10 items-center justify-center text-[18px] font-bold disabled:opacity-40"
+                        >
+                          +
+                        </button>
+                        <span className="flex-1 text-center text-[14px] font-bold" aria-live="polite">
+                          {toFaDigits(row.quantity)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="کاهش تعداد"
+                          disabled={Boolean(busyKey) || row.quantity <= 1}
+                          onClick={() => changeQty(row, row.quantity - 1)}
+                          className="flex h-full w-10 items-center justify-center text-[18px] font-bold disabled:opacity-40"
+                        >
+                          −
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
-            <button type="button" disabled={Boolean(busyKey)} onClick={() => void clearCart()} className={GHOST_BTN}>
-              خالی کردن سبد
-            </button>
           </div>
-
-          <aside className={`flex flex-col gap-4 lg:sticky lg:top-[var(--shop-header-h)] ${CARD}`}>
-            <div className="flex flex-col gap-2 text-start">
-              <span className="block text-sm font-bold text-nav">{FA.haveDiscountCode}</span>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  type="text"
-                  name="couponCode"
-                  autoComplete="off"
-                  spellCheck={false}
-                  dir="auto"
-                  maxLength={32}
-                  disabled={Boolean(busyKey)}
-                  placeholder={FA.couponPlaceholder}
-                  value={couponInput}
-                  onChange={(event) => {
-                    setCouponInput(event.target.value);
-                    setCouponError("");
-                    setCouponNotice("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void applyCoupon();
-                    }
-                  }}
-                  className={FIELD}
-                  {...hotjarSuppress}
-                />
-                <button
-                  type="button"
-                  disabled={Boolean(busyKey)}
-                  onClick={() => void applyCoupon()}
-                  className={`${BRAND_BTN} shrink-0`}
-                >
-                  {FA.couponApply}
-                </button>
-              </div>
-              {couponError ? <p className="text-[14px] text-red-600">{couponError}</p> : null}
-              {couponNotice ? <p className="text-[14px] text-graytext">{couponNotice}</p> : null}
-              {preview?.coupon?.code ? (
-                <p className="text-[14px] text-nav">
-                  <span className="font-bold" dir="auto">
-                    {preview.coupon.code}
-                  </span>
-                  {preview.coupon.discount_amount > 0 ? (
-                    <span className="text-graytext">
-                      {" "}
-                      · {FA.discount} <OfferPrice amount={preview.coupon.discount_amount} className="text-[14px] font-bold" />
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
+          <div className="shrink-0 border-t-[0.8px] border-cardborder bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="font-bold">{FA.cartTotal}</p>
+              <OfferPrice amount={localSubtotal} className="text-sm font-bold" />
             </div>
-
-            {preview ? (
-              <dl className="space-y-2 border-t-[0.8px] border-cardborder pt-4 text-[14px]">
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-graytext">جمع</dt>
-                  <dd>
-                    <OfferPrice amount={preview.subtotal} className="text-[14px] font-bold" />
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-graytext">مالیات</dt>
-                  <dd>
-                    <OfferPrice amount={preview.tax} className="text-[14px] font-bold" />
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-graytext">ارسال</dt>
-                  <dd>
-                    <OfferPrice amount={preview.delivery_amount} className="text-[14px] font-bold" />
-                  </dd>
-                </div>
-                {preview.discount_amount > 0 ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-graytext">{FA.discount}</dt>
-                    <dd>
-                      <OfferPrice amount={preview.discount_amount} className="text-[14px] font-bold" />
-                    </dd>
-                  </div>
-                ) : null}
-                <div className="flex items-center justify-between gap-3 border-t-[0.8px] border-cardborder pt-2">
-                  <dt className="font-bold">{FA.payable}</dt>
-                  <dd>
-                    <OfferPrice amount={preview.paying_amount} />
-                  </dd>
-                </div>
-              </dl>
-            ) : null}
-
-            <a href="/physical/checkout" className={BRAND_BTN}>
-              تسویه
-            </a>
-          </aside>
-        </div>
+            <Link href="/physical/checkout" onClick={() => onClose?.()} className={BRAND_BTN}>
+              {FA.continuePayment}
+            </Link>
+          </div>
+        </>
       )}
     </div>
   );

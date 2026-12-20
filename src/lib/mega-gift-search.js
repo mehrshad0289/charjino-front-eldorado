@@ -203,7 +203,8 @@ function megaCardScore(row) {
 }
 
 function rowKey(row) {
-  const href = asString(row.href).split("?")[0];
+  const rawHref = asString(row.href);
+  const href = rawHref.startsWith("/physical/p/") ? rawHref : rawHref.split("?")[0];
   const category = asString(row.category);
   if (href) return `h:${href}|${category}`;
   return `n:${compactText(row.name)}|${category}`;
@@ -326,6 +327,7 @@ function categoryLabel(item, labels) {
   const rec = asRecord(item);
   const slug = asString(rec.product_type || rec.group).toLowerCase();
   const text = `${asString(rec.categoryName)} ${asString(rec.group)}`;
+  if (slug === "physical" || /کنسول/.test(text)) return labels.physicalProducts || "کنسول بازی";
   if (slug === "gift-card" || slug === "gift_card") return labels.giftCards;
   if (slug === "game-topup" || slug === "call-of-duty-mobile" || slug === "free-fire") return labels.topUps;
   if (slug === "game-keys") return labels.games;
@@ -351,6 +353,9 @@ function hubKeyFromHref(href) {
 }
 
 function categoryFromHref(href, labels) {
+  if (href.startsWith("/physical/") || href === "/physical") {
+    return labels.physicalProducts || "کنسول بازی";
+  }
   if (href.startsWith("/gift-card/") || href.startsWith("/shop/gift-cards") || href.includes("/playstation-plus") || href.includes("/xbox-game-pass")) {
     return labels.giftCards;
   }

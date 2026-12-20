@@ -3,6 +3,7 @@ import { commerceItem } from "../../lib/ga-events";
 import { GaPurchase } from "../seo/ga-commerce";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
+import { physicalOrderItemTitle, physicalOrderStatusLabel } from "../../lib/physical-orders";
 
 const CARD =
   "rounded-lg bg-white p-[14px] text-[14px] leading-[21px] shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px]";
@@ -25,7 +26,7 @@ export default function PhysicalCheckoutResult({ order, error }) {
         items={items.map((item) =>
           commerceItem({
             item_id: item.id || item.product_id || order.id,
-            item_name: item.name || item.title || "محصول فیزیکی",
+            item_name: physicalOrderItemTitle(item),
             item_category: "physical",
             priceToman: item.subtotal ?? item.price,
             quantity: item.quantity,
@@ -51,13 +52,21 @@ export default function PhysicalCheckoutResult({ order, error }) {
               <dt className="text-graytext">وضعیت پرداخت</dt>
               <dd className="font-bold">{paid ? "موفق" : "ناموفق"}</dd>
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-graytext">وضعیت سفارش</dt>
+              <dd className="font-bold">{physicalOrderStatusLabel(order)}</dd>
+            </div>
           </dl>
         ) : null}
         {items.length > 0 ? (
           <ul className="mt-4 space-y-2 border-t-[0.8px] border-cardborder pt-4 text-start">
             {items.map((item) => (
               <li key={String(item.id)} className="flex items-center justify-between gap-3">
-                <span>تعداد {toFaDigits(Number(item.quantity) || 0)}</span>
+                <span>
+                  {physicalOrderItemTitle(item)}
+                  {" · "}
+                  تعداد {toFaDigits(Number(item.quantity) || 0)}
+                </span>
                 <OfferPrice amount={Number(item.subtotal ?? item.price) || 0} className="text-[14px] font-bold" />
               </li>
             ))}
