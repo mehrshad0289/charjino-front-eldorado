@@ -1,7 +1,8 @@
 import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { connection } from "next/server";
 import GameKeyShopPage from "../../../components/eldorado/GameKeyShopPage";
-import { serverFetch, ApiError } from "../../../lib/server-fetcher";
-import { apiPaths } from "../../../lib/api-paths";
+import { ApiError } from "../../../lib/server-fetcher";
+import { loadCatalogProduct } from "../../../lib/catalog-product";
 import { productHref } from "../../../lib/format-toman";
 import { storefrontProductHref } from "../../../lib/gift-card-shop";
 import { catalogKeyShopFromProduct, isCatalogKeyProduct } from "../../../lib/game-key-shop";
@@ -33,11 +34,12 @@ function catalogMetaDescription(product, name) {
 }
 
 export async function generateMetadata({ params, searchParams }) {
+  await connection();
   const { handle } = await params;
   const query = searchParams ? await searchParams : {};
   let product;
   try {
-    product = await serverFetch(apiPaths.catalogProduct(handle));
+    product = await loadCatalogProduct(handle);
   } catch (error) {
     const to = catalogLifecycleRedirect(error);
     if (to) permanentRedirect(to);
@@ -69,11 +71,12 @@ export async function generateMetadata({ params, searchParams }) {
 }
 
 export default async function CatalogProductPage({ params, searchParams }) {
+  await connection();
   const { handle } = await params;
   const query = searchParams ? await searchParams : {};
   let product;
   try {
-    product = await serverFetch(apiPaths.catalogProduct(handle));
+    product = await loadCatalogProduct(handle);
   } catch (error) {
     const to = catalogLifecycleRedirect(error);
     if (to) permanentRedirect(to);

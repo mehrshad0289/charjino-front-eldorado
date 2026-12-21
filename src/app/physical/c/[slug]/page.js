@@ -8,7 +8,7 @@ import CrawlerLinkList from "../../../../components/seo/crawler-link-list";
 import { FA } from "../../../../components/eldorado/data/faCopy";
 import {
   findPhysicalNode,
-  loadPhysicalShelf,
+  loadPhysicalCategoryListing,
   physicalCategoryIntro,
   physicalCategoryPath,
   physicalSeoDescription,
@@ -21,26 +21,27 @@ export const instant = false;
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const shelf = await loadPhysicalShelf(slug);
-  if (!shelf) notFound();
-  const node = findPhysicalNode(shelf.tree, shelf.activeSlug);
-  const name = node?.name || shelf.tree?.name || FA.physicalProducts;
+  const listing = await loadPhysicalCategoryListing(slug, {});
+  if (!listing) notFound();
+  const node = findPhysicalNode(listing.tree, listing.activeSlug);
+  const name = node?.name || listing.tree?.name || FA.physicalProducts;
   return buildMetadata({
     title: `خرید ${name} | شارژینو`,
     description: physicalSeoDescription(node?.description, `خرید ${name} از شارژینو.`),
-    path: physicalCategoryPath(shelf.activeSlug),
+    path: physicalCategoryPath(listing.activeSlug),
   });
 }
 
-export default async function PhysicalCategoryPage({ params }) {
+export default async function PhysicalCategoryPage({ params, searchParams }) {
   const { slug } = await params;
-  const shelf = await loadPhysicalShelf(slug);
-  if (!shelf) notFound();
-  const node = findPhysicalNode(shelf.tree, shelf.activeSlug);
-  const title = node?.name || shelf.tree?.name || slug;
+  const query = searchParams ? await searchParams : {};
+  const listing = await loadPhysicalCategoryListing(slug, query);
+  if (!listing) notFound();
+  const node = findPhysicalNode(listing.tree, listing.activeSlug);
+  const title = node?.name || listing.tree?.name || slug;
   const description = physicalCategoryIntro(node?.description);
-  const categoryPath = physicalCategoryPath(shelf.activeSlug);
-  const offers = physicalVariationOffers(shelf.products);
+  const categoryPath = physicalCategoryPath(listing.activeSlug);
+  const offers = physicalVariationOffers(listing.products);
   const itemList = shopHubItemListJsonLd({
     name: title,
     path: categoryPath,
@@ -75,10 +76,14 @@ export default async function PhysicalCategoryPage({ params }) {
           ) : null}
         </div>
         <PhysicalCategoryBrowser
-          tree={shelf.tree}
-          activeSlug={shelf.activeSlug}
-          products={shelf.products}
-          variationName={shelf.variationName}
+          tree={listing.tree}
+          activeSlug={listing.activeSlug}
+          products={listing.products}
+          variationName={listing.variationName}
+          attributes={listing.attributes}
+          variation={listing.variation}
+          meta={listing.meta}
+          query={listing.query}
         />
       </main>
       <Footer />

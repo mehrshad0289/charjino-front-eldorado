@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import CategoryNav from "./CategoryNav";
 import GiftCardBanner from "./GiftCardBanner";
 import GiftCardBuyFlow from "./GiftCardBuyFlow";
@@ -54,6 +55,7 @@ import {
 } from "../../lib/sku-variant";
 
 export default async function GameKeyShopPage({ product, initialSkuId = null, variantSlug = null }) {
+  await connection();
   const catalog = catalogKeyShopFromProduct(product);
   if (!catalog.amounts.length && !catalog.temporarilyUnavailable) notFound();
   const name = catalog.gameName;

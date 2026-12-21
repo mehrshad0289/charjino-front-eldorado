@@ -27,6 +27,7 @@ function revalidatePhysical(slug) {
   revalidatePath("/physical/cart");
   revalidatePath("/physical/checkout");
   revalidatePath("/dashboard/orders/physical");
+  revalidatePath("/dashboard/wishlist/physical");
   const encoded = encodePhysicalSlug(slug);
   if (encoded) revalidatePath(`/physical/p/${encoded}`);
 }

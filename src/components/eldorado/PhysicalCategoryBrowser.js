@@ -2,87 +2,25 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import EldSelect from "./EldSelect";
 import DualRangeSlider from "./DualRangeSlider";
 import ShopBottomSheet from "./ShopBottomSheet";
 import ShopNoResults from "./ShopNoResults";
+import ShopPagination from "./ShopPagination";
 import PhysicalProductCard from "./PhysicalProductCard";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
 import { formatTomanNumber } from "../../lib/price";
 import { bandEdge, rangeFromBounds } from "../../lib/numeric-facet";
-import { encodePhysicalSlug } from "../../lib/physical-path";
+import { encodePhysicalSlug, physicalVariationCards, variationPay } from "../../lib/physical-path";
+import { physicalCategoryPath } from "../../lib/physical-path";
 
 const SORTS = [
   { id: "newest", label: FA.sortRecommended },
   { id: "price_asc", label: FA.sortPriceAsc },
   { id: "price_desc", label: FA.sortPriceDesc },
 ];
-
-function findNode(node, slug) {
-  if (!node) return null;
-  if (node.slug === slug) return node;
-  for (const child of node.children || []) {
-    const hit = findNode(child, slug);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-function collectIds(node, out = []) {
-  if (!node) return out;
-  if (node.id != null) out.push(Number(node.id));
-  for (const child of node.children || []) collectIds(child, out);
-  return out;
-}
-
-function plain(value) {
-  return String(value || "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function unitPrice(product) {
-  const offer = priceOffer(product);
-  return offer.pay;
-}
-
-function priceOffer(product) {
-  const variations = Array.isArray(product?.variations) ? product.variations : [];
-  let best = null;
-  for (const row of variations) {
-    const base = Number(row?.price);
-    if (!Number.isFinite(base) || base <= 0) continue;
-    const sale = row?.is_sale && Number(row.sale_price) > 0 ? Number(row.sale_price) : 0;
-    const pay = sale > 0 && sale < base ? sale : base;
-    if (!best || pay < best.pay) best = { pay, base: sale > 0 && sale < base ? base : pay };
-  }
-  return best || { pay: 0, base: 0 };
-}
-
-function attributeRows(product) {
-  return (Array.isArray(product?.attributes) ? product.attributes : [])
-    .map((row) => ({
-      name: String(row?.attribute?.name || "").trim(),
-      value: String(row?.value || "").trim(),
-    }))
-    .filter((row) => row.name && row.value);
-}
-
-function variationValues(product) {
-  return (Array.isArray(product?.variations) ? product.variations : [])
-    .map((row) => String(row?.value || "").trim())
-    .filter(Boolean);
-}
-
-function productText(product) {
-  const attrs = attributeRows(product)
-    .map((row) => `${row.name} ${row.value}`)
-    .join(" ");
-  const variations = (product?.variations || []).map((row) => `${row?.value || ""} ${row?.sku || ""}`).join(" ");
-  return `${product?.name || ""} ${plain(product?.description)} ${product?.category?.name || ""} ${attrs} ${variations}`.toLowerCase();
-}
 
 function SearchIcon() {
   return (
@@ -131,99 +69,118 @@ function CategoryTree({ node, activeSlug, depth = 0 }) {
   );
 }
 
-export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [], variationName = "" }) {
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("newest");
+function listingHref(path, next) {
+  const params = new URLSearchParams();
+  if (next.search) params.set("search", next.search);
+  for (const value of next.attribute || []) params.append("attribute", value);
+  if (next.variation) params.set("variation", next.variation);
+  if (next.sort && next.sort !== "newest") params.set("sort", next.sort);
+  if (next.page > 1) params.set("page", String(next.page));
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+export default function PhysicalCategoryBrowser({
+  tree,
+  activeSlug,
+  products = [],
+  variationName = "",
+  attributes = [],
+  variation = null,
+  meta,
+  query = {},
+}) {
+  const router = useRouter();
+  const path = physicalCategoryPath(activeSlug);
+  const [draftSearch, setDraftSearch] = useState(query.search || "");
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
-  const [picked, setPicked] = useState({});
   const [facetQuery, setFacetQuery] = useState({});
   const [filterOpen, setFilterOpen] = useState(false);
 
-  const activeNode = findNode(tree, activeSlug) || tree;
-  const scopeIds = useMemo(() => new Set(collectIds(activeNode)), [activeNode]);
-  const scoped = useMemo(
-    () =>
-      products.filter((product) => {
-        const id = Number(product?.category_id);
-        if (scopeIds.size === 0) return true;
-        return scopeIds.has(id);
+  const selectedAttributes = Array.isArray(query.attribute) ? query.attribute : [];
+  const selectedVariation = query.variation || "";
+  const sort = query.sort || "newest";
+
+  function go(next) {
+    router.push(
+      listingHref(path, {
+        search: next.search ?? query.search ?? "",
+        attribute: next.attribute ?? selectedAttributes,
+        variation: next.variation ?? selectedVariation,
+        sort: next.sort ?? sort,
+        page: next.page ?? 1,
       }),
-    [products, scopeIds],
-  );
+    );
+  }
 
   const facets = useMemo(() => {
-    const groups = new Map();
-    const variations = new Map();
-    for (const product of scoped) {
-      for (const row of attributeRows(product)) {
-        const bucket = groups.get(row.name) || new Map();
-        bucket.set(row.value, (bucket.get(row.value) || 0) + 1);
-        groups.set(row.name, bucket);
-      }
-      for (const value of variationValues(product)) {
-        variations.set(value, (variations.get(value) || 0) + 1);
-      }
-    }
-    const rows = [...groups.entries()].map(([name, values]) => ({
-      key: `attr:${name}`,
-      label: name,
-      options: [...values.entries()].map(([value, count]) => ({ value, count })),
-    }));
-    if (variations.size > 0) {
-      rows.unshift({
+    const rows = [];
+    const variationValues = Array.isArray(variation?.variationValues) ? variation.variationValues : [];
+    if (variationValues.length > 0) {
+      rows.push({
         key: "variation",
-        label: variationName || "متغیر",
-        options: [...variations.entries()].map(([value, count]) => ({ value, count })),
+        label: variationName || variation?.name || "متغیر",
+        options: variationValues
+          .map((row) => String(row?.value || "").trim())
+          .filter(Boolean)
+          .map((value) => ({ value })),
+      });
+    }
+    for (const attr of attributes) {
+      const name = String(attr?.name || "").trim();
+      const values = (Array.isArray(attr?.values) ? attr.values : [])
+        .map((row) => String(row?.value || "").trim())
+        .filter(Boolean);
+      if (!name || values.length === 0) continue;
+      rows.push({
+        key: `attr:${attr.id || name}`,
+        label: name,
+        options: values.map((value) => ({ value })),
       });
     }
     return rows;
-  }, [scoped, variationName]);
+  }, [attributes, variation, variationName]);
 
-  const priceExtent = useMemo(() => {
-    const amounts = scoped.map(unitPrice).filter((value) => value > 0);
-    if (!amounts.length) return null;
-    return { min: 0, max: Math.max(...amounts) };
-  }, [scoped]);
+  const cards = useMemo(
+    () => physicalVariationCards(products, { variationValue: selectedVariation }),
+    [products, selectedVariation],
+  );
 
-  function toggleValue(key, value) {
-    setPicked((current) => {
-      const list = current[key] || [];
-      const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-      return { ...current, [key]: next };
-    });
-  }
-
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  const pricedCards = useMemo(() => {
     const min = bandEdge(priceMin);
     const max = bandEdge(priceMax);
-    let filtered = scoped.filter((product) => {
-      if (q && !productText(product).includes(q)) return false;
-      const price = unitPrice(product);
-      if (min != null && price < min) return false;
-      if (max != null && price > max) return false;
-      for (const facet of facets) {
-        const selected = picked[facet.key] || [];
-        if (!selected.length) continue;
-        if (facet.key === "variation") {
-          const values = variationValues(product);
-          if (!selected.some((value) => values.includes(value))) return false;
-          continue;
-        }
-        const attrs = attributeRows(product);
-        const name = facet.label;
-        if (!selected.some((value) => attrs.some((row) => row.name === name && row.value === value))) return false;
-      }
+    const filtered = cards.filter((card) => {
+      const pay = variationPay(card.variation).pay;
+      if (min != null && pay < min) return false;
+      if (max != null && pay > max) return false;
       return true;
     });
-    if (sort === "price_asc") filtered = [...filtered].sort((a, b) => unitPrice(a) - unitPrice(b));
-    else if (sort === "price_desc") filtered = [...filtered].sort((a, b) => unitPrice(b) - unitPrice(a));
-    else {
-      filtered = [...filtered].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    if (sort === "price_asc") {
+      return [...filtered].sort((a, b) => variationPay(a.variation).pay - variationPay(b.variation).pay);
+    }
+    if (sort === "price_desc") {
+      return [...filtered].sort((a, b) => variationPay(b.variation).pay - variationPay(a.variation).pay);
     }
     return filtered;
-  }, [scoped, query, priceMin, priceMax, picked, facets, sort]);
+  }, [cards, priceMin, priceMax, sort]);
+
+  const priceExtent = useMemo(() => {
+    const amounts = cards.map((card) => variationPay(card.variation).pay).filter((value) => value > 0);
+    if (!amounts.length) return null;
+    return { min: 0, max: Math.max(...amounts) };
+  }, [cards]);
+
+  function toggleAttribute(value) {
+    const next = selectedAttributes.includes(value)
+      ? selectedAttributes.filter((item) => item !== value)
+      : [...selectedAttributes, value];
+    go({ attribute: next, page: 1 });
+  }
+
+  function toggleVariation(value) {
+    go({ variation: selectedVariation === value ? "" : value, page: 1 });
+  }
 
   const chips = useMemo(() => {
     const list = [];
@@ -239,24 +196,28 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
         },
       });
     }
-    for (const facet of facets) {
-      for (const value of picked[facet.key] || []) {
-        list.push({
-          id: `${facet.key}:${value}`,
-          label: `${facet.label}: ${value}`,
-          clear: () => toggleValue(facet.key, value),
-        });
-      }
+    if (selectedVariation) {
+      list.push({
+        id: `variation:${selectedVariation}`,
+        label: `${variationName || "متغیر"}: ${selectedVariation}`,
+        clear: () => go({ variation: "", page: 1 }),
+      });
+    }
+    for (const value of selectedAttributes) {
+      list.push({
+        id: `attr:${value}`,
+        label: value,
+        clear: () => toggleAttribute(value),
+      });
     }
     return list;
-  }, [priceMin, priceMax, picked, facets]);
+  }, [priceMin, priceMax, selectedVariation, selectedAttributes, variationName]);
 
   function clearFilters() {
     setPriceMin("");
     setPriceMax("");
-    setPicked({});
-    setFacetQuery({});
-    setQuery("");
+    setDraftSearch("");
+    go({ search: "", attribute: [], variation: "", sort: "newest", page: 1 });
   }
 
   function onPriceRange({ min, max }) {
@@ -330,14 +291,22 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
               ) : null}
               <div className="flex flex-col gap-3">
                 {options.map((option) => {
-                  const checked = (picked[facet.key] || []).includes(option.value);
+                  const checked =
+                    facet.key === "variation"
+                      ? selectedVariation === option.value
+                      : selectedAttributes.includes(option.value);
                   return (
                     <label key={option.value} className="flex items-center justify-between gap-2 text-[14px] leading-5">
                       <span className="flex min-w-0 items-center gap-2">
-                        <input type="checkbox" checked={checked} onChange={() => toggleValue(facet.key, option.value)} />
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            facet.key === "variation" ? toggleVariation(option.value) : toggleAttribute(option.value)
+                          }
+                        />
                         <span className="truncate">{option.value}</span>
                       </span>
-                      <span className="text-filtertext">{toFaDigits(option.count)}</span>
                     </label>
                   );
                 })}
@@ -385,11 +354,17 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
     ) : null;
 
   const searchField = (
-    <div className="relative min-w-0 w-full">
+    <form
+      className="relative min-w-0 w-full"
+      onSubmit={(event) => {
+        event.preventDefault();
+        go({ search: draftSearch.trim(), page: 1 });
+      }}
+    >
       <input
         type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        value={draftSearch}
+        onChange={(event) => setDraftSearch(event.target.value)}
         placeholder={FA.physicalProductSearch}
         aria-label={FA.physicalProductSearch}
         className="block h-[42px] w-full rounded-lg border-2 border-inputgray bg-inputgray pe-10 ps-3 text-[14px] outline-none placeholder:text-filtertext focus:border-focusblue focus:bg-white"
@@ -397,10 +372,16 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
       <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center">
         <SearchIcon />
       </span>
-    </div>
+    </form>
   );
 
-  const countText = `${toFaDigits(rows.length)} محصول`;
+  const countText = `${toFaDigits(pricedCards.length)} محصول`;
+  const keep = {
+    search: query.search || "",
+    attribute: selectedAttributes,
+    variation: selectedVariation,
+    sort: sort !== "newest" ? sort : "",
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-[1208px] flex-col gap-6 px-4 pb-16 pt-4 lg:flex-row lg:items-start lg:gap-8 lg:px-6 lg:pt-7">
@@ -428,7 +409,7 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
               className="w-[11rem]"
               ariaLabel={FA.sortBy}
               value={sort}
-              onChange={setSort}
+              onChange={(value) => go({ sort: value, page: 1 })}
               options={SORTS.map((item) => ({ value: item.id, label: item.label }))}
             />
           </div>
@@ -439,7 +420,7 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
             className="w-[12.5rem]"
             ariaLabel={FA.sortBy}
             value={sort}
-            onChange={setSort}
+            onChange={(value) => go({ sort: value, page: 1 })}
             options={SORTS.map((item) => ({ value: item.id, label: item.label }))}
           />
         </div>
@@ -447,15 +428,16 @@ export default function PhysicalCategoryBrowser({ tree, activeSlug, products = [
           {chipRow}
           <p className="mb-5 text-[14px] leading-[14px] text-filtertext">{countText}</p>
         </div>
-        {rows.length === 0 ? (
+        {pricedCards.length === 0 ? (
           <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
         ) : (
           <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
-            {rows.map((product) => (
-              <PhysicalProductCard key={product.slug || product.id} product={product} />
+            {pricedCards.map((card) => (
+              <PhysicalProductCard key={card.key} product={card.product} variation={card.variation} />
             ))}
           </div>
         )}
+        <ShopPagination path={path} page={meta?.current_page || 1} totalPages={meta?.last_page || 1} keep={keep} />
       </div>
       <ShopBottomSheet
         open={filterOpen}

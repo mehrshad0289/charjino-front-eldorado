@@ -40,24 +40,23 @@ export default function PhysicalProductAccordions({ description, details, guide,
 
   return (
     <section className="divide-y divide-cardborder">
-      <Accordion title="توضیحات" defaultOpen>
+      <Accordion title="توضیحات">
         {text ? (
           <p className="w-full whitespace-pre-wrap break-words text-sm font-medium text-graytext">{text}</p>
         ) : (
           <p className="w-full text-sm text-graytext">توضیحی برای این محصول ثبت نشده است.</p>
         )}
       </Accordion>
-      <Accordion title={guideTitle} defaultOpen={hasGuide}>
-        {guideSrc ? (
-          <img alt={guideTitle} src={guideSrc} className="mb-3 max-h-[360px] w-full object-contain" />
-        ) : null}
-        {guideText ? (
-          <p className="w-full whitespace-pre-wrap break-words text-sm font-medium text-graytext">{guideText}</p>
-        ) : null}
-        {!hasGuide ? (
-          <p className="w-full text-sm text-graytext">راهنمای خریدی برای این محصول ثبت نشده است.</p>
-        ) : null}
-      </Accordion>
+      {hasGuide ? (
+        <Accordion title={guideTitle} defaultOpen>
+          {guideSrc ? (
+            <img alt={guideTitle} src={guideSrc} className="mb-3 max-h-[360px] w-full object-contain" />
+          ) : null}
+          {guideText ? (
+            <p className="w-full whitespace-pre-wrap break-words text-sm font-medium text-graytext">{guideText}</p>
+          ) : null}
+        </Accordion>
+      ) : null}
       <Accordion title="جزییات">
         {rows.length ? (
           <ul className="space-y-2 text-sm">

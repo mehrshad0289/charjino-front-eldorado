@@ -1,9 +1,9 @@
 import OfferPrice from "./OfferPrice";
+import PhysicalOrderReceipt from "./PhysicalOrderReceipt";
 import { commerceItem } from "../../lib/ga-events";
 import { GaPurchase } from "../seo/ga-commerce";
-import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
-import { physicalOrderItemTitle, physicalOrderStatusLabel } from "../../lib/physical-orders";
+import { physicalOrderHref, physicalOrderItemTitle, physicalOrderStatusLabel } from "../../lib/physical-orders";
 
 const CARD =
   "rounded-lg bg-white p-[14px] text-[14px] leading-[21px] shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px,rgba(9,9,11,0.02)_0px_12px_8px_0px]";
@@ -43,17 +43,11 @@ export default function PhysicalCheckoutResult({ order, error }) {
               <dd className="font-bold">{toFaDigits(order.id)}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-graytext">{FA.payable}</dt>
-              <dd>
-                <OfferPrice amount={Number(order.paying_amount) || 0} />
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
               <dt className="text-graytext">وضعیت پرداخت</dt>
               <dd className="font-bold">{paid ? "موفق" : "ناموفق"}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-graytext">وضعیت سفارش</dt>
+              <dt className="text-graytext">وضعیت ارسال</dt>
               <dd className="font-bold">{physicalOrderStatusLabel(order)}</dd>
             </div>
           </dl>
@@ -72,9 +66,15 @@ export default function PhysicalCheckoutResult({ order, error }) {
             ))}
           </ul>
         ) : null}
+        {order ? <PhysicalOrderReceipt order={order} /> : null}
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href="/physical" className={BRAND_BTN}>
-            {FA.physicalProducts}
+          {paid && order?.id ? (
+            <a href={physicalOrderHref(order.id)} className={BRAND_BTN}>
+              جزئیات سفارش
+            </a>
+          ) : null}
+          <a href="/physical" className={paid && order?.id ? GHOST_BTN : BRAND_BTN}>
+            کنسول بازی
           </a>
           <a href="/physical/cart" className={GHOST_BTN}>
             سبد خرید

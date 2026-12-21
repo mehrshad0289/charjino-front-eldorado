@@ -1,5 +1,5 @@
-import { serverFetch, ApiError } from "./server-fetcher";
-import { apiPaths } from "./api-paths";
+import { ApiError } from "./server-fetcher";
+import { loadCatalogProduct } from "./catalog-product";
 import { catalogRegionLabel, preferFaTitle } from "./catalog-region";
 import { safeNextPath } from "./safe-path";
 import {
@@ -150,7 +150,7 @@ export async function loadCatalogCheckout(skuId, handle) {
   const slug = String(handle || "").trim();
   if (!slug) return emptyCheckout(id);
   try {
-    const product = await serverFetch(apiPaths.catalogProduct(slug));
+    const product = await loadCatalogProduct(slug);
     const skus = Array.isArray(product?.skus) ? product.skus : [];
     const sku = skus.find((row) => Number(row?.id) === id);
     if (!sku) return emptyCheckout(id);

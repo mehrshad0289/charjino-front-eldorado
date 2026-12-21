@@ -65,6 +65,7 @@ function MoonIcon() {
 export default function CategoryNav({ activeCategory = null }) {
   const [openCategory, setOpenCategory] = useState(null);
   const [settled, setSettled] = useState({});
+  const [physicalReady, setPhysicalReady] = useState(false);
   const triggersRef = useRef(null);
   const megaRef = useRef(null);
 
@@ -75,7 +76,10 @@ export default function CategoryNav({ activeCategory = null }) {
   useEffect(() => {
     let cancelled = false;
     loadNavMega("Physical").finally(() => {
-      if (!cancelled) markSettled("Physical");
+      if (!cancelled) {
+        markSettled("Physical");
+        setPhysicalReady(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -116,7 +120,7 @@ export default function CategoryNav({ activeCategory = null }) {
     >
       <div className="flex h-10 items-center justify-between lg:px-6">
         <ul ref={triggersRef} className="ms-3 flex items-center overflow-x-auto whitespace-nowrap">
-          {CATEGORY_NAV.filter((item) => item.key !== "Physical" || hasPhysicalMegaItems()).map((c) => {
+          {CATEGORY_NAV.filter((item) => item.key !== "Physical" || !physicalReady || hasPhysicalMegaItems()).map((c) => {
             const expanded = openCategory === c.key;
             const active = expanded || activeCategory === c.key;
             const itemClass = `flex h-10 items-center gap-1 px-3 pb-0.5 text-sm font-bold tracking-[0.48px] ${

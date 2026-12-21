@@ -1,6 +1,7 @@
 import OfferPrice from "./OfferPrice";
-import { FA } from "./data/faCopy";
+import PhysicalOrderReceipt from "./PhysicalOrderReceipt";
 import { toFaDigits } from "../../lib/fa-digits";
+import { formatOrderDate } from "../../lib/order";
 import { physicalOrderItemTitle, physicalOrderStatusLabel, physicalPaymentStatusLabel } from "../../lib/physical-orders";
 
 function addressLines(address) {
@@ -16,8 +17,9 @@ function addressLines(address) {
 
 export default function PhysicalOrderPanel({ order }) {
   const items = Array.isArray(order?.items) ? order.items.filter(Boolean) : [];
-  const couponAmount = Number(order?.coupon_amount) || 0;
   const lines = addressLines(order?.address);
+  const tracking = String(order?.tracking_code || "").trim();
+  const shippingMethod = String(order?.shipping_method || "").trim();
 
   return (
     <section className="rounded-lg bg-white p-6 shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px]">
@@ -27,25 +29,29 @@ export default function PhysicalOrderPanel({ order }) {
           <dd className="mt-1 font-bold">{toFaDigits(order?.id)}</dd>
         </div>
         <div>
+          <dt className="text-graytext">تاریخ</dt>
+          <dd className="mt-1 font-bold">{order?.created_at ? formatOrderDate(order.created_at) : "—"}</dd>
+        </div>
+        <div>
           <dt className="text-graytext">وضعیت پرداخت</dt>
           <dd className="mt-1 font-bold">{physicalPaymentStatusLabel(order)}</dd>
         </div>
         <div>
-          <dt className="text-graytext">وضعیت سفارش</dt>
+          <dt className="text-graytext">وضعیت ارسال</dt>
           <dd className="mt-1 font-bold">{physicalOrderStatusLabel(order)}</dd>
         </div>
-        <div>
-          <dt className="text-graytext">{FA.payable}</dt>
-          <dd className="mt-1">
-            <OfferPrice amount={Number(order?.paying_amount) || 0} />
-          </dd>
-        </div>
-        {couponAmount > 0 ? (
+        {tracking ? (
           <div>
-            <dt className="text-graytext">تخفیف</dt>
-            <dd className="mt-1">
-              <OfferPrice amount={couponAmount} className="text-[14px] font-bold" />
+            <dt className="text-graytext">کد رهگیری</dt>
+            <dd className="mt-1 font-bold">
+              <span dir="auto">{tracking}</span>
             </dd>
+          </div>
+        ) : null}
+        {shippingMethod ? (
+          <div>
+            <dt className="text-graytext">روش ارسال</dt>
+            <dd className="mt-1 font-bold">{shippingMethod}</dd>
           </div>
         ) : null}
       </dl>
@@ -74,6 +80,8 @@ export default function PhysicalOrderPanel({ order }) {
           </ul>
         </div>
       ) : null}
+
+      <PhysicalOrderReceipt order={order} />
     </section>
   );
 }

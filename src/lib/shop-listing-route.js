@@ -1,4 +1,5 @@
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import GiftCardBanner from "../components/eldorado/GiftCardBanner";
 import ProductBanner from "../components/eldorado/ProductBanner";
 import ProductBreadcrumb from "../components/eldorado/ProductBreadcrumb";
@@ -63,6 +64,7 @@ function decodeSegment(value) {
 }
 
 export async function generateShopListingMetadata({ category, hub, slug }) {
+  await connection();
   const listing = await loadMarketListing(decodeSegment(slug));
   if (!listing) notFound();
   const path = listingShopHref(listing);
@@ -199,6 +201,7 @@ function listingBanner(listing) {
 }
 
 export async function ShopListingPage({ category, hub, slug }) {
+  await connection();
   const key = String(category || "").toLowerCase();
   if (!isStoreCategoryKey(key)) notFound();
   const listingSlug = decodeSegment(slug);

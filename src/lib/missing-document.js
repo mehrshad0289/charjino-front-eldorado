@@ -1,5 +1,6 @@
 import { ApiError, serverFetch } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
+import { loadCatalogProduct } from "./catalog-product";
 import { decodeBlogSlug, isBlogFileParam } from "./blog";
 import { loadGiftCardShop, loadTopupShop, normalizeGiftPlatform } from "./gift-card-shop";
 import { catalogKeyShopFromProduct } from "./game-key-shop";
@@ -30,7 +31,7 @@ async function catalogVariantMissing(handle, variant) {
   const slug = normalizeVariantSlug(variant);
   if (!handle || !slug) return PAGE;
   try {
-    const product = await serverFetch(apiPaths.catalogProduct(handle));
+    const product = await loadCatalogProduct(handle);
     if (!product?.title) return PRODUCT;
     const shop = catalogKeyShopFromProduct(product);
     const found = findAmountByVariantSlug(shop.amounts, slug);
@@ -43,7 +44,7 @@ async function catalogVariantMissing(handle, variant) {
 
 async function catalogProductMissing(handle) {
   try {
-    const product = await serverFetch(apiPaths.catalogProduct(handle));
+    const product = await loadCatalogProduct(handle);
     return product?.title ? null : PRODUCT;
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) return PRODUCT;

@@ -5,10 +5,12 @@ import { selectedOffer, productMetadataFields } from "../../../../lib/selected-o
 import { findAmountByVariantSlug, normalizeVariantSlug, skuVariantDocumentTitle, variantShopPath } from "../../../../lib/sku-variant";
 import { buildMetadata } from "@/lib/seo";
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 
 export const instant = false;
 
 async function resolveGiftVariant(params) {
+  await connection();
   const { platform, variant } = await params;
   const id = normalizeGiftPlatform(platform);
   const slug = normalizeVariantSlug(variant);

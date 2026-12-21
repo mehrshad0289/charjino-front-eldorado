@@ -53,6 +53,30 @@ export function physicalCardVariation(product) {
   return best?.row || variations[0] || null;
 }
 
+export function physicalFirstPricedVariation(product) {
+  const variations = Array.isArray(product?.variations) ? product.variations : [];
+  return variations.find((row) => row?.id && variationPay(row).pay > 0) || variations[0] || null;
+}
+
+export function physicalVariationCards(products, { variationValue } = {}) {
+  const wanted = String(variationValue || "").trim();
+  const cards = [];
+  for (const product of Array.isArray(products) ? products : []) {
+    const slug = product?.slug;
+    if (!slug) continue;
+    for (const variation of Array.isArray(product?.variations) ? product.variations : []) {
+      if (!variation?.id || variationPay(variation).pay <= 0) continue;
+      if (wanted && String(variation.value || "").trim() !== wanted) continue;
+      cards.push({
+        key: `${slug}:${variation.id}`,
+        product,
+        variation,
+      });
+    }
+  }
+  return cards;
+}
+
 export function physicalMediaSrc(url) {
   const value = asString(url);
   if (!value) return "";

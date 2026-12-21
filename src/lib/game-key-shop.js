@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { serverFetch, ApiError } from "./server-fetcher";
+import { burstAsync } from "./request-burst";
 import { apiPaths } from "./api-paths";
 import { catalogNeedsIdAck } from "./catalog-checkout";
 import { formatTomanPrice, productHref } from "./format-toman";
@@ -192,12 +194,19 @@ export async function loadGameKeyProducts({ platform, q, page = 1, perPage = GAM
   const id = asString(platform).toLowerCase();
   const current = Math.max(1, Number(page) || 1);
   const size = Math.min(100, Math.max(1, Number(perPage) || GAME_KEY_PAGE_SIZE));
+  return burstAsync(
+    `game-keys:${id}:${asString(q)}:${current}:${size}`,
+    () => loadGameKeyProductsCached(id, asString(q), current, size),
+  );
+}
+
+const loadGameKeyProductsCached = cache(async function loadGameKeyProductsCached(id, q, current, size) {
   try {
     const payload = await serverFetch(
       apiPaths.catalogProducts({
         category: "game-keys",
         platform: id || undefined,
-        q: asString(q) || undefined,
+        q: q || undefined,
         page: current,
         perPage: size,
       }),
@@ -216,7 +225,7 @@ export async function loadGameKeyProducts({ platform, q, page = 1, perPage = GAM
     if (error instanceof ApiError) return { items: [], total: 0, totalPages: 1, page: current };
     throw error;
   }
-}
+});
 
 export async function loadGameKeyShopContext(platform) {
   const slug = gameKeyShopSlug(platform) || asString(platform).toLowerCase();

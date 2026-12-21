@@ -1,6 +1,6 @@
 import GameKeyShopPage from "../../../../components/eldorado/GameKeyShopPage";
-import { serverFetch, ApiError } from "../../../../lib/server-fetcher";
-import { apiPaths } from "../../../../lib/api-paths";
+import { ApiError } from "../../../../lib/server-fetcher";
+import { loadCatalogProduct } from "../../../../lib/catalog-product";
 import { productHref } from "../../../../lib/format-toman";
 import { storefrontProductHref } from "../../../../lib/gift-card-shop";
 import { catalogKeyShopFromProduct } from "../../../../lib/game-key-shop";
@@ -15,6 +15,7 @@ import {
 } from "../../../../lib/sku-variant";
 import { buildMetadata } from "@/lib/seo";
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 
 export const instant = false;
 
@@ -38,12 +39,13 @@ function catalogMetaDescription(product, name) {
 }
 
 async function resolveCatalogVariant(params) {
+  await connection();
   const { handle, variant } = await params;
   const slug = normalizeVariantSlug(variant);
   if (!handle || !slug) return null;
   let product;
   try {
-    product = await serverFetch(apiPaths.catalogProduct(handle));
+    product = await loadCatalogProduct(handle);
   } catch (error) {
     const to = catalogLifecycleRedirect(error, slug);
     if (to) return { redirectTo: to };

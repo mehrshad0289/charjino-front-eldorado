@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import CategoryNav from "../../../../components/eldorado/CategoryNav";
 import Footer from "../../../../components/eldorado/Footer";
 import ChatBubble from "../../../../components/eldorado/ChatBubble";
@@ -16,6 +17,8 @@ import {
   decodePhysicalSlug,
   isPhysicalWishlisted,
   loadPhysicalProduct,
+  loadPhysicalProductComments,
+  loadPhysicalProductRelated,
   physicalCategoryPath,
   physicalMediaSrc,
   physicalProductHeading,
@@ -46,6 +49,7 @@ function resolveVariation(product, query) {
 }
 
 export async function generateMetadata({ params, searchParams }) {
+  await connection();
   const { slug } = await params;
   const query = searchParams ? await searchParams : {};
   const product = await loadPhysicalProduct(slug);
@@ -75,6 +79,7 @@ export async function generateMetadata({ params, searchParams }) {
 }
 
 export default async function PhysicalProductPage({ params, searchParams }) {
+  await connection();
   const { slug } = await params;
   const query = searchParams ? await searchParams : {};
   const product = await loadPhysicalProduct(slug);
@@ -87,15 +92,13 @@ export default async function PhysicalProductPage({ params, searchParams }) {
   let comments = [];
   let related = [];
   try {
-    comments = await serverFetch(apiPaths.physicalProductComments(key));
+    [comments, related] = await Promise.all([
+      loadPhysicalProductComments(key),
+      loadPhysicalProductRelated(key),
+    ]);
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) notFound();
     throw error;
-  }
-  try {
-    related = await serverFetch(apiPaths.physicalProductRelated(key));
-  } catch (error) {
-    if (!(error instanceof ApiError && error.statusCode === 404)) throw error;
   }
 
   let wished = false;

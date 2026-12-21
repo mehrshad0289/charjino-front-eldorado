@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { serverFetch, ApiError } from "./server-fetcher";
 import { apiPaths } from "./api-paths";
+import { loadCatalogProduct } from "./catalog-product";
+import { burstAsync } from "./request-burst";
 import { catalogNeedsIdAck } from "./catalog-checkout";
 import { discountLabel, formatTomanPrice, productHref, shopTopupHref } from "./format-toman";
 import { preferFaTitle } from "./catalog-region";
@@ -598,7 +600,17 @@ function mergeGiftProducts(rows) {
   return [...seen.values()];
 }
 
-async function fetchGiftProductPages(params) {
+function giftProductPagesCacheKey(params) {
+  const rec = params && typeof params === "object" ? params : {};
+  const query = {};
+  for (const key of ["category", "platform", "q", "giftDelivery"]) {
+    if (rec[key]) query[key] = rec[key];
+  }
+  return JSON.stringify(query);
+}
+
+const fetchGiftProductPagesCached = cache(async function fetchGiftProductPagesCached(key) {
+  const params = JSON.parse(key);
   const first = await serverFetch(apiPaths.catalogProducts({ ...params, page: 1, perPage: 100, withSkus: true }));
   const rows = [...catalogPageItems(first)];
   const totalPages = Math.min(Number(first?.meta?.totalPages) || 1, 6);
@@ -610,6 +622,10 @@ async function fetchGiftProductPages(params) {
   );
   for (const payload of rest) rows.push(...catalogPageItems(payload));
   return rows;
+});
+
+async function fetchGiftProductPages(params) {
+  return fetchGiftProductPagesCached(giftProductPagesCacheKey(params));
 }
 
 async function fetchGiftProductsByPlatform(platform, giftDelivery = "standard") {
@@ -620,17 +636,17 @@ async function fetchGiftProductsByQuery(id) {
   return fetchGiftProductPages({ category: "gift-card", q: id });
 }
 
-async function fetchGiftProductByHandle(id) {
+const fetchGiftProductByHandle = cache(async function fetchGiftProductByHandle(id) {
   for (const candidate of giftHandleCandidates(id)) {
     try {
-      const product = await serverFetch(apiPaths.catalogProduct(candidate));
+      const product = await loadCatalogProduct(candidate);
       if (product && isGiftShopProduct(product)) return product;
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
     }
   }
   return null;
-}
+});
 
 function emptyShop(id) {
   return {
@@ -749,6 +765,10 @@ function dedupeTopupAmounts(rows) {
 export async function loadGiftBrandPage(platform) {
   const id = normalizeGiftPlatform(platform);
   if (!id) return null;
+  return burstAsync(`gift-brand:${id}`, () => loadGiftBrandPageCached(id));
+}
+
+const loadGiftBrandPageCached = cache(async function loadGiftBrandPageCached(id) {
   try {
     const page = await serverFetch(apiPaths.catalogGiftBrandPage(id));
     return asRecord(page);
@@ -756,11 +776,15 @@ export async function loadGiftBrandPage(platform) {
     if (error instanceof ApiError && error.statusCode === 404) return null;
     throw error;
   }
-}
+});
 
 export async function loadProductHub(hubKey) {
   const id = normalizeGiftPlatform(hubKey);
   if (!id) return null;
+  return burstAsync(`product-hub:${id}`, () => loadProductHubCached(id));
+}
+
+const loadProductHubCached = cache(async function loadProductHubCached(id) {
   try {
     const hub = await serverFetch(apiPaths.catalogProductHub(id));
     return asRecord(hub);
@@ -768,7 +792,7 @@ export async function loadProductHub(hubKey) {
     if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 503)) return null;
     throw error;
   }
-}
+});
 
 const HUB_TAB_ORDER = ["games", "top-up", "gift-cards", "accounts", "items", "boosting", "currency"];
 
@@ -826,6 +850,10 @@ function sortBannerTabs(tabs) {
 
 export async function loadHubByMarketGame(source, fallbackKey = "") {
   const id = typeof source === "number" ? String(source) : asString(source);
+  return loadHubByMarketGameCached(id, asString(fallbackKey));
+}
+
+const loadHubByMarketGameCached = cache(async function loadHubByMarketGameCached(id, fallbackKey) {
   try {
     if (id) {
       const hub = asRecord(await serverFetch(apiPaths.catalogProductHubByMarketGame(id)));
@@ -839,7 +867,7 @@ export async function loadHubByMarketGame(source, fallbackKey = "") {
     giftHubPlatform(fallbackKey) ||
     (id && !/^\d+$/.test(id) ? normalizeGiftPlatform(id) : "");
   return slug ? loadProductHub(slug) : null;
-}
+});
 
 export function activeHubTabKey(tabs, href, fallbackKey = "gift-cards") {
   const rows = Array.isArray(tabs) ? tabs : [];
@@ -1015,6 +1043,10 @@ export async function loadGiftCardShop(platform, options = {}) {
   const id = normalizeGiftPlatform(platform);
   if (!id) return emptyShop(id);
   const giftDelivery = asString(options.giftDelivery) || "standard";
+  return burstAsync(`gift-shop:${id}:${giftDelivery}`, () => loadGiftCardShopCached(id, giftDelivery));
+}
+
+const loadGiftCardShopCached = cache(async function loadGiftCardShopCached(id, giftDelivery) {
   const family = giftShopFamilyKey(id) || id;
   const aliases = [...new Set([family, ...platformQueryIds(family)])];
 
@@ -1209,7 +1241,7 @@ export async function loadGiftCardShop(platform, options = {}) {
     isBrandHub,
     temporarilyUnavailable,
   };
-}
+});
 
 
 function belongsToTopupShop(product, id) {
@@ -1328,7 +1360,7 @@ async function loadCatalogProductDetails(products) {
   const details = await Promise.all(
     handles.map(async (handle) => {
       try {
-        return asRecord(await serverFetch(apiPaths.catalogProduct(handle)));
+        return asRecord(await loadCatalogProduct(handle));
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         return { handle, inputFields: [] };

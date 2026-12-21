@@ -3,6 +3,8 @@ import CategoryNav from "../../components/eldorado/CategoryNav";
 import Footer from "../../components/eldorado/Footer";
 import ChatBubble from "../../components/eldorado/ChatBubble";
 import ShopNoResults from "../../components/eldorado/ShopNoResults";
+import ShopPagination from "../../components/eldorado/ShopPagination";
+import PhysicalProductCard from "../../components/eldorado/PhysicalProductCard";
 import JsonLd from "../../components/seo/json-ld";
 import CrawlerLinkList from "../../components/seo/crawler-link-list";
 import { FA } from "../../components/eldorado/data/faCopy";
@@ -10,7 +12,14 @@ import { serverFetch, ApiError } from "../../lib/server-fetcher";
 import { apiPaths } from "../../lib/api-paths";
 import { buildMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from "../../lib/json-ld";
-import { encodePhysicalSlug, physicalCategoryIntro, physicalCategoryPath } from "../../lib/physical-shop";
+import {
+  encodePhysicalSlug,
+  loadPhysicalHubProducts,
+  physicalCategoryIntro,
+  physicalCategoryPath,
+  physicalVariationCards,
+  physicalVariationOffers,
+} from "../../lib/physical-shop";
 
 export const instant = false;
 
@@ -22,7 +31,8 @@ export async function generateMetadata() {
   });
 }
 
-export default async function PhysicalCategoriesPage() {
+export default async function PhysicalCategoriesPage({ searchParams }) {
+  const query = searchParams ? await searchParams : {};
   let payload;
   try {
     payload = await serverFetch(apiPaths.physicalCategories);
@@ -32,9 +42,14 @@ export default async function PhysicalCategoriesPage() {
   }
 
   const categories = Array.isArray(payload?.categories) ? payload.categories : [];
-  const offers = categories
-    .filter((category) => category?.slug && category?.name)
-    .map((category) => ({ href: physicalCategoryPath(category.slug), title: category.name }));
+  const hub = await loadPhysicalHubProducts(query);
+  const cards = physicalVariationCards(hub.products);
+  const offers = [
+    ...categories
+      .filter((category) => category?.slug && category?.name)
+      .map((category) => ({ href: physicalCategoryPath(category.slug), title: category.name })),
+    ...physicalVariationOffers(hub.products),
+  ];
   const itemList = shopHubItemListJsonLd({
     name: FA.physicalProducts,
     path: "/physical",
@@ -86,6 +101,18 @@ export default async function PhysicalCategoriesPage() {
               })}
             </ul>
           )}
+          <div className="mt-10">
+            {cards.length === 0 ? (
+              <ShopNoResults title={FA.nothingFound} text={FA.shopEmpty} />
+            ) : (
+              <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+                {cards.map((card) => (
+                  <PhysicalProductCard key={card.key} product={card.product} variation={card.variation} />
+                ))}
+              </div>
+            )}
+            <ShopPagination path="/physical" page={hub.meta.current_page} totalPages={hub.meta.last_page} />
+          </div>
         </div>
       </main>
       <Footer />

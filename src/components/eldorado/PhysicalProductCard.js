@@ -1,11 +1,11 @@
 import OfferPrice from "./OfferPrice";
 import { formatTomanNumber } from "../../lib/price";
-import { physicalBestOffer, physicalCardVariation, physicalMediaSrc, physicalProductHeading, physicalProductPath } from "../../lib/physical-path";
+import { physicalBestOffer, physicalCardVariation, physicalMediaSrc, physicalProductHeading, physicalProductPath, variationPay } from "../../lib/physical-path";
 
-export default function PhysicalProductCard({ product }) {
-  const image = physicalMediaSrc(product?.primary_image || "");
-  const offer = physicalBestOffer(product);
-  const variation = physicalCardVariation(product);
+export default function PhysicalProductCard({ product, variation: selectedVariation }) {
+  const variation = selectedVariation || physicalCardVariation(product);
+  const image = physicalMediaSrc(variation?.primary_image || product?.primary_image || "");
+  const offer = selectedVariation ? variationPay(selectedVariation) : physicalBestOffer(product);
   const href = physicalProductPath(product?.slug, variation?.id);
   if (href === "/physical") return null;
   return (

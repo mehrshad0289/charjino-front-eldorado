@@ -48,7 +48,7 @@ function TrashIcon() {
   );
 }
 
-export default function PhysicalCartView({ onClose }) {
+export default function PhysicalCartView({ onClose, embedded = false }) {
   const [rows, setRows] = useState([]);
   const [ready, setReady] = useState(false);
   const [busyKey, setBusyKey] = useState("");
@@ -90,19 +90,21 @@ export default function PhysicalCartView({ onClose }) {
   const localSubtotal = physicalLocalCartSubtotal();
 
   return (
-    <div className="flex h-dvh flex-col bg-white text-ink">
+    <div className={`flex flex-col bg-white text-ink ${embedded ? "rounded-lg shadow-[rgba(9,9,11,0.05)_0px_2px_4px_0px]" : "h-dvh"}`}>
       <div className="flex h-14 shrink-0 items-center justify-between border-b-[0.8px] border-cardborder px-4">
         <h2 id="physical-cart-title" className="text-start text-sm font-bold">
           {FA.cartYours} ({toFaDigits(items.length)})
         </h2>
-        <button
-          type="button"
-          aria-label={FA.close}
-          onClick={() => onClose?.()}
-          className="flex h-10 w-10 items-center justify-center text-ink"
-        >
-          <CloseIcon />
-        </button>
+        {embedded ? null : (
+          <button
+            type="button"
+            aria-label={FA.close}
+            onClick={() => onClose?.()}
+            className="flex h-10 w-10 items-center justify-center text-ink"
+          >
+            <CloseIcon />
+          </button>
+        )}
       </div>
 
       {!ready ? (

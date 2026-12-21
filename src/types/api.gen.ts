@@ -2542,6 +2542,10 @@ export interface paths {
          *     Query `group` is a catalog group slug (`gift-card`, `game-topup`, …).
          *     V2 Gift-cards mega searches the gift-card group first; if that list is empty it repeats the same `q` without `group` and shows other storefront verticals (market Currency/Accounts/Items/Boosting plus catalog top-ups). If those are also empty the mega shows the no-results state.
          *     Query `platform` / `region` are optional safe-slug attribute filters.
+         *     When `physical.enabled` is on and `group` / `platform` / `region` are empty, page 1 also includes physical console hits.
+         *     Each priced active variation is one hit with `href` `/physical/p/{slug}?v={variationId}`, `product_type=physical`, and `categoryName`/`group` «کنسول بازی».
+         *     Physical hits use the dedicated Meilisearch index `physical` (LIKE fallback when the driver is `database` or Meilisearch is unavailable).
+         *     When `physical.enabled` is off, catalog smart-search still succeeds and omits physical hits.
          */
         get: operations["catalogSmartSearch"];
         put?: never;
@@ -6223,8 +6227,9 @@ export interface paths {
         };
         /**
          * فهرست محصولات فیزیکی فعال
-         * @description `ProductController::index` query. `is_active=1`, not deleted. Search is `name` LIKE with Arabic→Persian normalize.
-         *     Not Meilisearch / SmartSearch / Torob. `attribute` values split on `-`.
+         * @description `ProductController::index` query. `is_active=1`, not deleted.
+         *     Search uses the dedicated Meilisearch index `physical` (one document per priced variation) when the smart-search driver is Meilisearch and the index has documents; otherwise `name` LIKE with Arabic→Persian normalize.
+         *     Results stay product rows (the storefront expands priced variations). Not Torob. `attribute` values split on `-`.
          */
         get: operations["physicalProductsIndex"];
         put?: never;
@@ -6479,6 +6484,7 @@ export interface paths {
         /**
          * ساخت physical_orders، reduceStock، پرداخت mock یا زیبال
          * @description Does not call `PaymentService` or digital `orders`. Writes `physical_payments` only if the driver is invoked (mock or zibal request).
+         *     Sets `expires_at` to now + `physical.payment_ttl_minutes` (default 30). If the same user already has an unpaid open order (`payment_status=0`, `order_status=0`), that order is cancelled, its stock restored, then this checkout runs. Two unpaid orders cannot hold the same stock.
          */
         post: operations["physicalCheckout"];
         delete?: never;
@@ -6497,7 +6503,7 @@ export interface paths {
         /**
          * فهرست physical_orders همان user_id
          * @description JWT. Rows from `physical_orders` only (`user_id` = JWT sub). Does not include digital `orders` or `market_orders`.
-         *     `PhysicalOrder::toPayload` with `address`, `items`, and `payments` loaded. Flag off → 404 «مسیر پیدا نشد.».
+         *     `PhysicalOrder::toPayload` with `address`, `items`, and `payments` loaded, including fulfillment `order_status`, `tracking_code`, `shipping_method`, `expires_at`, `created_at`. Flag off → 404 «مسیر پیدا نشد.».
          */
         get: operations["physicalOrderIndex"];
         put?: never;
@@ -6545,7 +6551,7 @@ export interface paths {
         /**
          * کال‌بک زیبال فیزیکی
          * @description Flag off → 404 before any Zibal HTTP. No JWT. Does not use PaymentCallbackController.
-         *     Failed or cancelled payment restores stock reduced at checkout (idempotent).
+         *     Failed or cancelled payment restores stock reduced at checkout (idempotent). Successful payment sets `payment_status=1` and, if `order_status` is 0, `order_status=1` (paid/preparing). Failed payment does not set shipped.
          */
         post: operations["physicalZibalCallback"];
         delete?: never;
@@ -6987,8 +6993,8 @@ export interface paths {
         };
         /**
          * فهرست همه physical_orders
-         * @description `jwt` + `admin`. Same `PhysicalOrder::toPayload` (address, items, payments). Does not change order status.
-         *     Does not include digital `orders` or `market_orders`. Flag off → 404 «مسیر پیدا نشد.».
+         * @description `jwt` + `admin`. Same `PhysicalOrder::toPayload` (address, items, payments). Does not include digital `orders` or `market_orders`. Flag off → 404 «مسیر پیدا نشد.».
+         *     Query `payment_status` 0|1, `order_status` 0–5, `search` matches order id or address cellphone. Status changes use `PATCH /admin/physical/orders/{order}`.
          */
         get: operations["adminPhysicalOrderIndex"];
         put?: never;
@@ -7006,14 +7012,64 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** جزئیات سفارش فیزیکی (فقط خواندنی) */
+        /** جزئیات سفارش فیزیکی */
         get: operations["adminPhysicalOrderShow"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * تغییر وضعیت ارسال سفارش فیزیکی
+         * @description `jwt` + `admin`. Body `{ order_status, tracking_code?, shipping_method? }`.
+         *     Allowed: 1→2 shipped (requires non-empty `tracking_code` and `shipping_method`), 2→3 delivered, 0→4 cancel unpaid, 1→4 cancel before ship.
+         *     Cancel restores checkout stock and does not change `payment_status`. Gateway refund is not implemented.
+         *     Unpaid (`payment_status=0`) cannot become shipped or delivered. Illegal transition → 422. Flag off → 404 «مسیر پیدا نشد.».
+         */
+        patch: operations["adminPhysicalOrderUpdate"];
+        trace?: never;
+    };
+    "/admin/physical/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * فهرست نظرهای محصول فیزیکی
+         * @description `jwt` + `admin`. Table `physical_comments` only. Not `/admin/catalog/comments`.
+         *     Query `status`: `pending` (`approved=0`, not deleted), `approved`, `hidden` (soft-deleted), `all`. Default `pending`.
+         *     Flag off → 404 «مسیر پیدا نشد.».
+         */
+        get: operations["adminPhysicalCommentIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/physical/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * تأیید یا پنهان کردن نظر فیزیکی
+         * @description Body `{ status: approved|hidden }`. `approved` sets `approved=1` and restores a hidden row.
+         *     `hidden` soft-deletes the row so the shop list omits it. Does not write catalog `product_comments`.
+         */
+        patch: operations["adminPhysicalCommentUpdate"];
         trace?: never;
     };
     "/admin/physical/coupons": {
@@ -8562,6 +8618,22 @@ export interface components {
             }[];
             variations?: components["schemas"]["PhysicalPublicVariation"][];
         };
+        /** @description Admin row from `physical_comments`. Includes `text` for moderation. Not a catalog product comment. */
+        PhysicalAdminComment: {
+            id?: number;
+            product_id?: number;
+            product_name?: string | null;
+            product_slug?: string | null;
+            text?: string;
+            approved?: boolean;
+            hidden?: boolean;
+            rate?: unknown;
+            created_at?: string | null;
+            user?: {
+                id?: string;
+                name?: string | null;
+            } | null;
+        };
         /** @description Approved comment (`PhysicalShopService::commentPayload`) */
         PhysicalPublicComment: {
             id?: number;
@@ -8691,7 +8763,17 @@ export interface components {
             paying_amount?: number;
             payment_type?: string;
             payment_status?: number;
-            order_status?: number;
+            /**
+             * @description 0 unpaid, 1 paid/preparing, 2 shipped, 3 delivered, 4 cancelled, 5 expired unpaid. Independent of payment_status.
+             * @enum {integer}
+             */
+            order_status?: 0 | 1 | 2 | 3 | 4 | 5;
+            tracking_code?: string | null;
+            shipping_method?: string | null;
+            /** @description Unpaid payment deadline (ISO-8601). Null after paid */
+            expires_at?: string | null;
+            created_at?: string | null;
+            updated_at?: string | null;
             description?: string | null;
             items?: components["schemas"]["PhysicalOrderItem"][];
             address?: components["schemas"]["PhysicalAddress"] | null;
@@ -9260,7 +9342,7 @@ export interface components {
         /** @description Order UUID or public number */
         AdminOrderId: string;
         PhysicalShopSlug: string;
-        /** @description Product `name` only; Arabic letters normalized to Persian */
+        /** @description Physical shop search. Meilisearch `physical` index when available; otherwise product `name` LIKE. Arabic letters normalized to Persian. */
         PhysicalShopSearch: string;
         /** @description Each item is dash-separated values matched on `physical_product_attributes.value` */
         PhysicalShopAttribute: string[];
@@ -17353,7 +17435,7 @@ export interface operations {
     physicalCategoryShow: {
         parameters: {
             query?: {
-                /** @description Product `name` only; Arabic letters normalized to Persian */
+                /** @description Physical shop search. Meilisearch `physical` index when available; otherwise product `name` LIKE. Arabic letters normalized to Persian. */
                 search?: components["parameters"]["PhysicalShopSearch"];
                 /** @description Each item is dash-separated values matched on `physical_product_attributes.value` */
                 attribute?: components["parameters"]["PhysicalShopAttribute"];
@@ -17388,7 +17470,7 @@ export interface operations {
     physicalCategoryChildrenProducts: {
         parameters: {
             query?: {
-                /** @description Product `name` only; Arabic letters normalized to Persian */
+                /** @description Physical shop search. Meilisearch `physical` index when available; otherwise product `name` LIKE. Arabic letters normalized to Persian. */
                 search?: components["parameters"]["PhysicalShopSearch"];
                 /** @description Each item is dash-separated values matched on `physical_product_attributes.value` */
                 attribute?: components["parameters"]["PhysicalShopAttribute"];
@@ -17424,7 +17506,7 @@ export interface operations {
     physicalProductsIndex: {
         parameters: {
             query?: {
-                /** @description Product `name` only; Arabic letters normalized to Persian */
+                /** @description Physical shop search. Meilisearch `physical` index when available; otherwise product `name` LIKE. Arabic letters normalized to Persian. */
                 search?: components["parameters"]["PhysicalShopSearch"];
                 category_id?: number;
                 /** @description Each item is dash-separated values matched on `physical_product_attributes.value` */
@@ -19370,6 +19452,11 @@ export interface operations {
         parameters: {
             query?: {
                 per_page?: number;
+                page?: number;
+                payment_status?: 0 | 1;
+                order_status?: 0 | 1 | 2 | 3 | 4 | 5;
+                /** @description Order id or address cellphone. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -19421,6 +19508,110 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    adminPhysicalOrderUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {integer} */
+                    order_status: 2 | 3 | 4;
+                    tracking_code?: string;
+                    shipping_method?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalOrder"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    adminPhysicalCommentIndex: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "hidden" | "all";
+                per_page?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: {
+                            comments: components["schemas"]["PhysicalAdminComment"][];
+                            meta: components["schemas"]["PhysicalPageMeta"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminPhysicalCommentUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "approved" | "hidden";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["PhysicalAdminComment"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
         };
     };
     adminPhysicalCouponIndex: {

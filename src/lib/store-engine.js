@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { serverFetch, ApiError } from "./server-fetcher";
+import { burstAsync } from "./request-burst";
 import { apiPaths } from "./api-paths";
 import { ensureAccessToken } from "./ensure-access-token";
 import { getBackendUrl } from "./env";
@@ -565,18 +566,20 @@ export async function loadSellerStats(sellerId) {
   }
 }
 
-export async function loadMarketListing(id) {
+export const loadMarketListing = cache(async function loadMarketListing(id) {
   const listingId = String(id || "").trim();
   if (!listingId) return null;
-  try {
-    const accessToken = await ensureAccessToken();
-    const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
-    return asRecord(await serverFetch(apiPaths.marketListing(listingId), { headers }));
-  } catch (error) {
-    if (error instanceof ApiError && error.statusCode === 404) return null;
-    throw error;
-  }
-}
+  return burstAsync(`market-listing:${listingId}`, async () => {
+    try {
+      const accessToken = await ensureAccessToken();
+      const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+      return asRecord(await serverFetch(apiPaths.marketListing(listingId), { headers }));
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 404) return null;
+      throw error;
+    }
+  });
+});
 
 export function mediaUrl(url) {
   const value = asString(url);

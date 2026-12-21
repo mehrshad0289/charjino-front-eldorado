@@ -25,13 +25,13 @@ function CloseIcon() {
 
 export default function MobileMenu({ onClose }) {
   const [openCategory, setOpenCategory] = useState(null);
-  const [, setNavTick] = useState(0);
+  const [physicalReady, setPhysicalReady] = useState(false);
 
   useEffect(() => {
-    loadNavMega("Physical").finally(() => setNavTick((n) => n + 1));
+    loadNavMega("Physical").finally(() => setPhysicalReady(true));
   }, []);
 
-  const navItems = CATEGORY_NAV.filter((item) => item.key !== "Physical" || hasPhysicalMegaItems());
+  const navItems = CATEGORY_NAV.filter((item) => item.key !== "Physical" || !physicalReady || hasPhysicalMegaItems());
 
   const sheet = openCategory ? (
     <MobileCategorySheet

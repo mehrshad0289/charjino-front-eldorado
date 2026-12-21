@@ -1,4 +1,5 @@
 import ShopNoResults from "./ShopNoResults";
+import OfferPrice from "./OfferPrice";
 import PhysicalAddToCart from "./PhysicalAddToCart";
 import PhysicalWishlistButton from "./PhysicalWishlistButton";
 import PhysicalCommentForm from "./PhysicalCommentForm";
@@ -9,13 +10,13 @@ import PhysicalStickyCart from "./PhysicalStickyCart";
 import PhysicalShareButton from "./PhysicalShareButton";
 import { FA } from "./data/faCopy";
 import { toFaDigits } from "../../lib/fa-digits";
-import { formatTomanNumber } from "../../lib/price";
 import {
   physicalCategoryPath,
   physicalMediaSrc,
   physicalProductHeading,
   physicalProductPath,
   physicalPlainText,
+  physicalVariationCards,
   variationPay,
 } from "../../lib/physical-path";
 import { commerceItem } from "../../lib/ga-events";
@@ -162,10 +163,7 @@ export default function PhysicalProductView({ product, selected, comments, relat
   const categoryName = product?.category?.name || FA.physicalProducts;
   const categorySlug = product?.category?.slug || "";
   const heading = physicalProductHeading(product, selected) || product?.name;
-  const stock = Number(selected?.quantity ?? 0);
-  const deliveryRaw = product?.delivery_amount;
-  const deliveryKnown = deliveryRaw !== null && deliveryRaw !== undefined && deliveryRaw !== "";
-  const deliveryAmount = Number(deliveryRaw);
+  const title = String(product?.name || "").trim() || heading;
   const variations = Array.isArray(product?.variations) ? product.variations : [];
   const images = gallery(product, selected);
   const details = attributeRows(product);
@@ -190,15 +188,16 @@ export default function PhysicalProductView({ product, selected, comments, relat
     />
   ) : null;
 
+  const relatedCards = physicalVariationCards(related);
   const relatedGrid =
-    Array.isArray(related) && related.length > 0 ? (
+    relatedCards.length > 0 ? (
       <section className="flex flex-col">
         <div className="mb-4 flex w-full justify-start self-start lg:justify-center">
           <h2 className="text-[20px] font-semibold md:text-2xl">محصولات مرتبط</h2>
         </div>
         <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
-          {related.map((row) => (
-            <PhysicalProductCard key={row.id ?? row.slug} product={row} />
+          {relatedCards.map((card) => (
+            <PhysicalProductCard key={card.key} product={card.product} variation={card.variation} />
           ))}
         </div>
       </section>
@@ -217,8 +216,8 @@ export default function PhysicalProductView({ product, selected, comments, relat
       <div className="mx-auto mt-4 h-full w-full max-w-[1536px] bg-white lg:mt-8 lg:px-4 xl:px-20">
         <div className="h-full lg:flex lg:flex-row">
           <div className="flex flex-col gap-4 bg-white lg:w-[35%] lg:ps-4">
-            <div className="flex flex-col gap-4">
-              <div className="flex max-lg:mx-auto max-lg:w-full max-lg:max-w-[1208px] max-lg:flex-col max-lg:px-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex w-full flex-col max-lg:mx-auto max-lg:max-w-[1208px] max-lg:px-4">
                 <nav aria-label="Breadcrumb" className="flex flex-wrap items-center text-xs text-graytext">
                   <a href="/" className="hover:underline">خانه</a>
                   <span className="px-1">/</span>
@@ -229,29 +228,23 @@ export default function PhysicalProductView({ product, selected, comments, relat
                       <a href={physicalCategoryPath(categorySlug)} className="hover:underline">{categoryName}</a>
                     </>
                   ) : null}
-                  <span className="px-1">/</span>
-                  <span>{heading}</span>
                 </nav>
-                <div className="mt-2 flex w-full justify-between gap-2 sm:mt-4">
-                  <div className="flex flex-col gap-y-2 sm:gap-y-4">
-                    <h1 className="pe-4 text-base font-normal lg:text-lg">{heading}</h1>
+                <div className="mt-3 flex w-full items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-[24px] font-bold leading-[29px]">{title}</h1>
                     {rating > 0 ? (
-                      <p className="text-sm text-graytext">امتیاز {toFaDigits(rating.toFixed(1))}</p>
+                      <p className="mt-1 text-sm text-graytext">امتیاز {toFaDigits(rating.toFixed(1))}</p>
                     ) : null}
-                    <p className="text-sm text-graytext">{stock > 0 ? `${toFaDigits(stock)} عدد موجود` : "ناموجود"}</p>
-                    {deliveryKnown ? (
-                      <p className="text-sm text-graytext">
-                        {deliveryAmount > 0 ? `ارسال ${formatTomanNumber(deliveryAmount)} تومان` : "ارسال رایگان"}
-                      </p>
-                    ) : null}
-                    <PhysicalShareButton path={productPath} title={heading} />
                   </div>
-                  <div className="flex flex-col items-end font-bold text-nowrap">
-                    <p className="text-xs lg:text-base">
-                      <span className="text-base lg:text-2xl">{formatTomanNumber(offer.pay)}</span> تومان
-                    </p>
+                  <div className="shrink-0 text-end text-nowrap">
+                    <OfferPrice
+                      amount={offer.pay}
+                      className="block text-[24px] font-bold leading-[29px]"
+                    />
                     {offer.onSale ? (
-                      <del className="text-[10px] text-graytext lg:text-sm">{formatTomanNumber(offer.base)} تومان</del>
+                      <del className="text-graytext">
+                        <OfferPrice amount={offer.base} className="text-[14px] font-normal text-graytext" />
+                      </del>
                     ) : null}
                   </div>
                 </div>
@@ -265,12 +258,15 @@ export default function PhysicalProductView({ product, selected, comments, relat
                     <span>({toFaDigits(commentCount)})</span>
                     دیدگاه
                   </p>
-                  <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={productPath} />
+                  <div className="flex items-center gap-3">
+                    <PhysicalShareButton path={productPath} title={heading} />
+                    <PhysicalWishlistButton slug={product.slug} wished={wished} nextPath={productPath} />
+                  </div>
                 </div>
                 <ColorDots productSlug={product.slug} colors={colors} selectedColor={selected?.color} />
                 {variations.length ? (
                   <>
-                    <h3 className="mb-2 mt-4 text-sm font-semibold sm:mb-4">{variationLabel(product)}</h3>
+                    <h3 className="mb-2 mt-3 text-sm font-semibold">{variationLabel(product)}</h3>
                     <VariationButtons productSlug={product.slug} variations={variations} selectedId={selected?.id} />
                   </>
                 ) : (
@@ -280,7 +276,7 @@ export default function PhysicalProductView({ product, selected, comments, relat
             </div>
 
             <div className="max-lg:mx-auto max-lg:w-full max-lg:max-w-[1208px] max-lg:px-4">
-              <div className="mt-4">
+              <div className="mt-3">
                 <PhysicalStickyCart>{cart}</PhysicalStickyCart>
               </div>
               <PhysicalProductAccordions

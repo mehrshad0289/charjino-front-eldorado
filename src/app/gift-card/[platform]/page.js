@@ -10,6 +10,7 @@ import {
 import { amountForSku, skuIdFromQuery } from "../../../lib/sku-query";
 import { canonicalOfferPath } from "../../../lib/sku-variant";
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import { buildMetadata } from "@/lib/seo";
 import { cleanPublicLabel, loadCatalogGroupSeo } from "../../../lib/shop-seo";
 import { shortHubGameName } from "../../../lib/catalog-region";
@@ -18,6 +19,7 @@ import { selectedOffer, productMetadataFields } from "../../../lib/selected-offe
 export const instant = false;
 
 export async function generateMetadata({ params, searchParams }) {
+  await connection();
   const { platform } = await params;
   const query = searchParams ? await searchParams : {};
   const id = normalizeGiftPlatform(platform);
@@ -73,6 +75,7 @@ export async function generateMetadata({ params, searchParams }) {
 }
 
 export default async function GiftCardPlatformPage({ params, searchParams }) {
+  await connection();
   const { platform } = await params;
   const query = searchParams ? await searchParams : {};
   return <GiftCardShopPage platform={platform} initialSkuId={skuIdFromQuery(query.sku)} />;

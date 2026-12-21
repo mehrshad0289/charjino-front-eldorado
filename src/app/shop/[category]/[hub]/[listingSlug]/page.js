@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { generateShopListingMetadata, ShopListingPage } from "@/lib/shop-listing-route";
 import TopupShopPage from "../../../../../components/eldorado/TopupShopPage";
 import {
@@ -20,6 +21,7 @@ import { buildMetadata } from "@/lib/seo";
 export const instant = false;
 
 async function resolveTopupVariant(category, hub, listingSlug) {
+  await connection();
   if (String(category || "").toLowerCase() !== "top-ups") return null;
   const hubKey = canonicalTopupHrefKey(hub) || String(hub || "").toLowerCase();
   const slug = normalizeVariantSlug(listingSlug);

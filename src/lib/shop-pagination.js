@@ -11,6 +11,19 @@ export function shopPageHref(path, page, query = {}) {
   const params = new URLSearchParams();
   const q = typeof query.q === "string" ? query.q.trim() : "";
   if (q) params.set("q", q);
+  if (query.keep && typeof query.keep === "object") {
+    for (const [key, value] of Object.entries(query.keep)) {
+      if (key === "page" || key === "q" || value == null || value === "") continue;
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const text = String(item ?? "").trim();
+          if (text) params.append(key, text);
+        }
+        continue;
+      }
+      params.set(key, String(value));
+    }
+  }
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;

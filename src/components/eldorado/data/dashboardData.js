@@ -40,6 +40,7 @@ export const DASHBOARD_NAV_GROUPS = [
     children: [
       { id: "Purchased orders", label: FA.purchasedOrders, href: "/dashboard/orders/purchased" },
       { id: "Physical orders", label: FA.physicalOrders, href: "/dashboard/orders/physical" },
+      { id: "Physical wishlist", label: FA.favorites, href: "/dashboard/wishlist/physical" },
       { id: "Sold orders", label: FA.soldOrders, href: "/dashboard/orders/sold" },
     ],
   },

@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import {
   clearAuthCookies,
   getAccessToken,
@@ -15,6 +16,7 @@ function isRefreshAuthError(error) {
 }
 
 export async function ensureAccessToken() {
+  await connection();
   const accessToken = await getAccessToken();
   if (!needsAccessRefresh(accessToken)) return accessToken;
 

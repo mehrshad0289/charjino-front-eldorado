@@ -1,11 +1,11 @@
 import { toFaDigits } from "../../lib/fa-digits";
 import { shopPageHref, shopPageWindow } from "../../lib/shop-pagination";
 
-export default function ShopPagination({ path, page, totalPages, q = "" }) {
+export default function ShopPagination({ path, page, totalPages, q = "", keep }) {
   const last = Math.max(1, Number(totalPages) || 1);
   const current = Math.min(Math.max(1, Number(page) || 1), last);
   if (last <= 1) return null;
-  const query = { q };
+  const query = { q, keep };
   const pages = shopPageWindow(current, last);
   return (
     <nav className="mx-auto mt-8 flex max-w-[1208px] flex-wrap items-center justify-center gap-2 px-4 md:px-6" aria-label="صفحه‌بندی">
