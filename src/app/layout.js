@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Lato } from "next/font/google";
+import localFont from "next/font/local";
 import ShopChrome from "../components/eldorado/ShopChrome";
 import OtpDeviceBootstrap from "../components/eldorado/OtpDeviceBootstrap";
 import NavProgress from "../components/eldorado/NavProgress";
@@ -10,10 +10,13 @@ import { HotjarAnalytics } from "../components/seo/hotjar";
 import { organizationJsonLd, websiteJsonLd } from "../lib/json-ld";
 import { rootMetadata, rootViewport } from "../lib/seo";
 
-const lato = Lato({
+const lato = localFont({
+  src: [
+    { path: "./fonts/Lato-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Lato-Bold.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/Lato-Black.woff2", weight: "900", style: "normal" },
+  ],
   variable: "--font-lato",
-  subsets: ["latin"],
-  weight: ["400", "700", "900"],
   display: "swap",
 });
 
