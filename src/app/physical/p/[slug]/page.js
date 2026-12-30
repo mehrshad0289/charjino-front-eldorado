@@ -21,30 +21,29 @@ import {
   loadPhysicalProductRelated,
   physicalCategoryPath,
   physicalMediaSrc,
+  physicalProductDocumentTitle,
   physicalProductHeading,
+  physicalProductKeywords,
+  physicalProductMetaDescription,
   physicalProductPath,
   physicalRequestedVariationId,
-  physicalSeoDescription,
   variationPay,
 } from "../../../../lib/physical-shop";
 
 export const instant = false;
 
-function productDescription(product, variation) {
-  const name = physicalProductHeading(product, variation);
-  return physicalSeoDescription(
-    product?.description || product?.guide_description,
-    name ? `خرید ${name} از شارژینو` : "خرید کنسول بازی از شارژینو",
-  );
-}
-
 function resolveVariation(product, query) {
-  const variations = Array.isArray(product?.variations) ? product.variations : [];
+  const variations = (Array.isArray(product?.variations) ? product.variations : []).filter(
+    (row) => row?.is_active !== false && row?.is_active !== 0,
+  );
   const requested = physicalRequestedVariationId(query);
   if (requested === null) {
     return { variations, selected: variations[0] || null, missingQuery: Boolean(variations[0]) };
   }
   const selected = variations.find((row) => Number(row.id) === requested) || null;
+  if (!selected && variations[0]) {
+    return { variations, selected: variations[0], missingQuery: true };
+  }
   return { variations, selected, missingQuery: false };
 }
 
@@ -59,10 +58,11 @@ export async function generateMetadata({ params, searchParams }) {
   const offer = variationPay(selected);
   const titleName = physicalProductHeading(product, selected);
   const meta = buildMetadata({
-    title: `${titleName} | شارژینو`,
-    description: productDescription(product, selected),
+    title: physicalProductDocumentTitle(product, selected),
+    description: physicalProductMetaDescription(product, selected),
     path: physicalProductPath(product.slug || slug, selected.id),
     image: physicalMediaSrc(selected?.primary_image) || physicalMediaSrc(product.primary_image) || undefined,
+    keywords: physicalProductKeywords(product),
     product: { amountIrr: irrFromToman(offer.pay) },
   });
   return {

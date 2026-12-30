@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
 import HeaderBar from "./HeaderBar";
 import PhysicalCartModal from "./PhysicalCartModal";
@@ -45,11 +45,26 @@ function LoginScrollLock() {
 /* Sibling of the page slot (not a wrapper) so Cache Components Activity
    does not hide/remount the header or re-run its session effect on
    dashboard switches. */
+function HomePromoClass() {
+  const pathname = usePathname();
+  const onHome = pathname === "/";
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("shop-home-promo", onHome);
+    return () => {
+      document.documentElement.classList.remove("shop-home-promo");
+    };
+  }, [onHome]);
+
+  return null;
+}
+
 export default function ShopChrome() {
   const pathname = usePathname();
   return (
     <>
       <LoginScrollLock />
+      <HomePromoClass />
       {hideShopHeader(pathname) ? null : <HeaderBar />}
       <PhysicalCartModal />
     </>

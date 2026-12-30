@@ -92,8 +92,42 @@ export function physicalPlainText(value) {
     .trim();
 }
 
+export function stripPhysicalSeoPlaceholder(text) {
+  const value = String(text || "");
+  const marker = "داده‌های سئو";
+  const at = value.indexOf(marker);
+  if (at < 0) return value.trim();
+  let start = at;
+  while (start > 0 && value[start - 1] !== "\n" && value[start - 1] !== "\r") start -= 1;
+  return value.slice(0, start).replace(/\s+$/u, "").trim();
+}
+
+export function physicalProductKeywords(product) {
+  return [product?.seo_keywords_fa, product?.seo_keywords_en]
+    .flatMap((text) => String(text || "").split(/[,،]/u))
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function physicalProductMetaDescription(product, variation) {
+  const dedicated = physicalPlainText(product?.seo_description);
+  if (dedicated.length >= 24 && /[\u0600-\u06FF]/.test(dedicated)) return dedicated.slice(0, 300);
+  const name = physicalProductHeading(product, variation);
+  return physicalSeoDescription(
+    stripPhysicalSeoPlaceholder(product?.description || product?.guide_description),
+    name ? `خرید ${name} از شارژینو` : "خرید کنسول بازی از شارژینو",
+  );
+}
+
+export function physicalProductDocumentTitle(product, variation) {
+  const dedicated = asString(product?.seo_title);
+  if (dedicated) return /شارژینو/.test(dedicated) ? dedicated : `${dedicated} | شارژینو`;
+  const name = physicalProductHeading(product, variation);
+  return name ? `${name} | شارژینو` : "کنسول بازی | شارژینو";
+}
+
 export function physicalSeoDescription(text, fallback) {
-  const plain = physicalPlainText(text);
+  const plain = physicalPlainText(stripPhysicalSeoPlaceholder(text));
   if (plain.length >= 24 && /[\u0600-\u06FF]/.test(plain)) return plain.slice(0, 160);
   return fallback;
 }

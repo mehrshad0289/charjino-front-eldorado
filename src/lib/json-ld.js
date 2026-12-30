@@ -4,7 +4,14 @@ import { SOCIAL } from "./social";
 import { LEGAL_CONTACT } from "./legal-contact";
 import { cleanPublicLabel } from "./public-label";
 import { hrefWithSku, pathWithoutSku } from "./sku-query";
-import { physicalMediaSrc, physicalPlainText, variationPay } from "./physical-path";
+import {
+  physicalMediaSrc,
+  physicalPlainText,
+  physicalProductKeywords,
+  physicalProductMetaDescription,
+  stripPhysicalSeoPlaceholder,
+  variationPay,
+} from "./physical-path";
 
 const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
@@ -708,13 +715,15 @@ export function physicalProductJsonLd({ product, variation, path, comments } = {
   const data = productJsonLdBase({
     name: title,
     description:
-      physicalPlainText(product?.description || product?.guide_description).slice(0, 300) ||
+      physicalProductMetaDescription(product, variation) ||
+      physicalPlainText(stripPhysicalSeoPlaceholder(product?.description || product?.guide_description)).slice(0, 300) ||
       productDescriptionText(product, product?.guide_description),
     path: offerPath,
     image: physicalMediaSrc(variation?.primary_image) || physicalMediaSrc(product?.primary_image),
     brand: asString(product?.brand?.name) || APP_NAME_EN,
     family: "physical",
     sku: jsonLdSku(variation?.sku, charjinoSku(variation?.id), charjinoSku(product?.id)),
+    keywords: physicalProductKeywords(product),
   });
   if (!data) return null;
   const toman = variationPay(variation).pay;

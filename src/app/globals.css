@@ -64,16 +64,26 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Fixed shop chrome: promo strip + mobile header (burger + search row);
-   desktop header 60px + category strip 40px. Sidebar/sticky panels
-   pin below --shop-header-h. */
+/* Fixed shop chrome. Promo strip is home-only (`html.shop-home-promo`).
+   Mobile: burger + search row. Desktop: 60px header + 40px category strip.
+   Sidebar/sticky panels pin below --shop-header-h. */
 :root {
+  --shop-header-promo: 0px;
+  --shop-header-bar: 114px;
+  --shop-header-h: 114px;
+}
+html.shop-home-promo {
   --shop-header-promo: 32px;
   --shop-header-bar: 146px;
   --shop-header-h: 146px;
 }
 @media (min-width: 1024px) {
   :root {
+    --shop-header-promo: 0px;
+    --shop-header-bar: 60px;
+    --shop-header-h: 100px;
+  }
+  html.shop-home-promo {
     --shop-header-promo: 32px;
     --shop-header-bar: 92px;
     --shop-header-h: 132px;

@@ -18,8 +18,12 @@ export {
   physicalProductHeading,
   physicalProductPath,
   physicalRequestedVariationId,
+  physicalProductDocumentTitle,
+  physicalProductKeywords,
+  physicalProductMetaDescription,
   physicalSeoDescription,
   physicalVariationOffers,
+  stripPhysicalSeoPlaceholder,
   variationPay,
 } from "./physical-path";
 

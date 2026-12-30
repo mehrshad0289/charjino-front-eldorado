@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import PhysicalRichText from "./PhysicalRichText";
 
 function Chevron({ open }) {
   return (
@@ -42,7 +43,7 @@ export default function PhysicalProductAccordions({ description, details, guide,
     <section className="divide-y divide-cardborder">
       <Accordion title="توضیحات">
         {text ? (
-          <p className="w-full whitespace-pre-wrap break-words text-sm font-medium text-graytext">{text}</p>
+          <PhysicalRichText text={text} />
         ) : (
           <p className="w-full text-sm text-graytext">توضیحی برای این محصول ثبت نشده است.</p>
         )}
@@ -52,18 +53,18 @@ export default function PhysicalProductAccordions({ description, details, guide,
           {guideSrc ? (
             <img alt={guideTitle} src={guideSrc} className="mb-3 max-h-[360px] w-full object-contain" />
           ) : null}
-          {guideText ? (
-            <p className="w-full whitespace-pre-wrap break-words text-sm font-medium text-graytext">{guideText}</p>
-          ) : null}
+          {guideText ? <PhysicalRichText text={guideText} /> : null}
         </Accordion>
       ) : null}
       <Accordion title="جزییات">
         {rows.length ? (
-          <ul className="space-y-2 text-sm">
+          <ul className="mb-4 space-y-2 text-sm">
             {rows.map((row) => (
               <li key={`${row.label}-${row.value}`}>
-                <span className="ms-2 font-semibold md:ms-5">{row.label} :</span>
-                <span dir={row.dir}>{row.value}</span>
+                <span className="ms-2 text-nowrap font-semibold md:ms-5">{row.label} :</span>
+                <span className="whitespace-pre-wrap break-words" dir={row.dir}>
+                  {row.value}
+                </span>
               </li>
             ))}
           </ul>

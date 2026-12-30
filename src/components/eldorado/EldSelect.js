@@ -98,7 +98,7 @@ export default function EldSelect({
           role="listbox"
           id={listId}
           aria-multiselectable="false"
-          className="absolute inset-x-0 z-30 mt-1 max-h-[200px] overflow-x-hidden overflow-y-auto rounded-lg bg-white py-1 shadow-[0_8px_24px_rgba(9,9,11,0.12),0_0_0_1px_rgba(9,9,11,0.06)]"
+          className="absolute inset-x-0 z-40 mt-1 max-h-[min(280px,50vh)] overflow-x-hidden overflow-y-auto rounded-lg bg-white py-1 shadow-[0_8px_24px_rgba(9,9,11,0.12),0_0_0_1px_rgba(9,9,11,0.06)]"
         >
           {options.map((item, index) => {
             const isSelected = String(item.value) === String(selected?.value ?? "");

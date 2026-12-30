@@ -168,7 +168,7 @@ export default function HeaderBar({
   return (
     <>
     <header className="fixed inset-x-0 top-0 z-50 bg-headerdark">
-      <HeaderPromoStrip />
+      {pathname === "/" ? <HeaderPromoStrip /> : null}
       <div className="flex items-center px-4 pt-2.5 lg:grid lg:h-[60px] lg:min-h-[60px] lg:grid-cols-[minmax(auto,362px)_minmax(0,1fr)_minmax(max-content,362px)] lg:px-0 lg:pt-0">
         <button
           type="button"

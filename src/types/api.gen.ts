@@ -55,11 +55,16 @@ export interface paths {
         put?: never;
         /**
          * Request a login OTP for a shop user (phone)
-         * @description `AuthController::requestOtp` → `IdentityService::requestOtp`. Validation: `app/Http/Requests/RequestOtpRequest.php`.
+         * @description `AuthController::requestOtp` → `IdentityService::requestOtp` → `OtpRateLimiter`. Validation: `app/Http/Requests/RequestOtpRequest.php`.
          *     - `phoneNumber` is normalized first (Persian/Arabic digits, `+98`/`0098`/`98` prefixes) and must then match `^09\d{9}$`.
          *     - Route throttle: `throttle:10,10` (10 requests / 10 min per IP).
-         *     - Valid challenge is not resent (TTL 120 s) → 429 `OTP_RATE_COOLDOWN`.
-         *     - Tehran-day caps: 5/phone, 3/unknown phone, 20/IP, 8/IP/hour, 5 distinct phones/IP, global 2000.
+         *     - While a challenge is still valid (TTL 120 s) a new SMS is not sent → 429 `OTP_RATE_COOLDOWN` (`لطفاً کمی صبر کنید و دوباره کد را درخواست کنید.`) with `Retry-After`.
+         *     - Short window: max 5 OTP requests per phone per 600 s (`charjino.otp.rate_max`, `rate_window_seconds`) → 429 `OTP_RATE_WINDOW`.
+         *     - Tehran calendar day: max 5 SMS per known phone (`daily_phone_max`), max 2 per unknown phone (`daily_new_phone_max`), max 20 requests per IP (`daily_ip_max`), max 8 per IP per hour (`hourly_ip_max`), max 3 distinct phones per IP (`daily_ip_phones_max`), max 20 requests / 8 per hour / **2 distinct phones per browser device** (`daily_device_max`, `hourly_device_max`, `daily_device_phones_max`) so a VPN change does not reset the quota, global cap 2000 (`daily_global_max`) → 429.
+         *     - Shop frontends persist a UUID in httpOnly `otp_did` + `localStorage` and send `deviceId`. Cookie wins over a rotated body id. Direct API calls without `deviceId` still hit phone/IP/global caps.
+         *     - Phone daily messages: `امروز بیش از حد برای این شماره کد فرستاده شده. فردا دوباره تلاش کنید.` (`OTP_RATE_PHONE` / `OTP_RATE_NEW_PHONE`). Other caps use `تعداد درخواست بیش از حد مجاز است.`
+         *     - Attempts are stored in `otp_request_logs` (phone, IP, `sms_sent`) for the limiter and admin counts. Response never includes the code.
+         *     - OTP TTL 120 s. In `local`/`development` with `DEV_OTP_CODE` set, SMS and rate limits are skipped. Production test phones (`OTP_TEST_PHONES`) skip SMS.
          */
         post: operations["requestOtp"];
         delete?: never;
@@ -7271,6 +7276,7 @@ export interface components {
              */
             phoneNumber: string;
             /**
+             * Format: uuid
              * @description Browser device UUID. Optional. Cookie `otp_did` or header `X-Device-Id` are accepted if the body omits it. Stored hashed.
              * @example aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
              */
@@ -9003,6 +9009,7 @@ export interface components {
             quantity?: number;
             sku?: string | null;
             color?: string | null;
+            is_active?: boolean;
             primary_image?: string | null;
             sale_price?: number | null;
             /** Format: date-time */
@@ -9077,7 +9084,7 @@ export interface components {
             image_paths?: string[];
             guide_description?: string;
             images?: string[];
-            /** @description `variation_values[value][]`, `[price][]`, `[purchase_price][]`, `[quantity][]`, `[sku][]`, `[color][]`, `[sale_price][]` (null = no discount; integer Toman sale price from a percent or fixed discount), `[primary_image][]`, `[image][index][]` */
+            /** @description `variation_values[value][]`, `[price][]`, `[purchase_price][]`, `[quantity][]`, `[sku][]`, `[color][]`, `[sale_price][]` (null = no discount; integer Toman sale price from a percent or fixed discount), `[is_active][]`, `[primary_image][]`, `[image][index][]` */
             variation_values: {
                 [key: string]: unknown;
             };
@@ -9098,7 +9105,7 @@ export interface components {
             attribute_values: {
                 [key: string]: string;
             };
-            /** @description Keys are variation ids, or `new_*` for a new variation */
+            /** @description Keys are variation ids, or `new_*` for a new variation. Each value may include `is_active`. */
             variation_values: {
                 [key: string]: unknown;
             };
@@ -9295,7 +9302,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description Route throttle or OTP business limits → `تعداد درخواست بیش از حد مجاز است.` / `تعداد تلاش بیش از حد مجاز است.` */
+        /** @description Route throttle or OTP business limits → `تعداد درخواست بیش از حد مجاز است.` / `تعداد تلاش بیش از حد مجاز است.` / `لطفاً کمی صبر کنید و دوباره کد را درخواست کنید.` / `امروز بیش از حد برای این شماره کد فرستاده شده. فردا دوباره تلاش کنید.` */
         TooManyRequests: {
             headers: {
                 [name: string]: unknown;
@@ -9434,7 +9441,8 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "phoneNumber": "09123456789"
+                 *       "phoneNumber": "09123456789",
+                 *       "deviceId": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
                  *     }
                  */
                 "application/json": components["schemas"]["RequestOtpBody"];

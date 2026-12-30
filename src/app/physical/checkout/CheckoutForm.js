@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import OfferPrice from "../../../components/eldorado/OfferPrice";
 import EldSelect from "../../../components/eldorado/EldSelect";
+import PhysicalProvinceCityFields from "../../../components/eldorado/PhysicalProvinceCityFields";
 import { FA } from "../../../components/eldorado/data/faCopy";
 import { toFaDigits } from "../../../lib/fa-digits";
 import { hotjarSuppress } from "@/lib/hotjar";
@@ -18,7 +19,6 @@ import {
   applyPhysicalCoupon,
   createPhysicalAddress,
   deletePhysicalAddress,
-  loadPhysicalCities,
   placePhysicalCheckout,
   syncPhysicalLocalCart,
   updatePhysicalAddress,
@@ -105,7 +105,6 @@ function addressLabel(row) {
 export default function CheckoutForm({ rows, preview, addresses, provinces, signedIn = false, onPreview }) {
   const items = Array.isArray(rows) ? rows.filter((row) => row?.id) : [];
   const provinceOptions = Array.isArray(provinces) ? provinces.filter((row) => row?.id && row?.name) : [];
-  const useSelect = provinceOptions.length > 0;
 
   const initialList = useMemo(
     () => (Array.isArray(addresses) ? addresses.map(serializeAddress).filter(Boolean) : []),
@@ -116,7 +115,6 @@ export default function CheckoutForm({ rows, preview, addresses, provinces, sign
   const [editingId, setEditingId] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [cities, setCities] = useState([]);
   const [busyKey, setBusyKey] = useState("");
   const [message, setMessage] = useState("");
   const [accepted, setAccepted] = useState(false);
@@ -154,26 +152,6 @@ export default function CheckoutForm({ rows, preview, addresses, provinces, sign
     return undefined;
   }, []);
 
-  useEffect(() => {
-    if (!useSelect || !form.province_id) {
-      setCities([]);
-      return undefined;
-    }
-    let cancelled = false;
-    (async () => {
-      const result = await loadPhysicalCities(form.province_id);
-      if (cancelled) return;
-      if (result?.unauthorized) {
-        goLogin();
-        return;
-      }
-      setCities(result?.ok ? result.data : []);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [useSelect, form.province_id]);
-
   function setField(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
     setMessage("");
@@ -182,7 +160,6 @@ export default function CheckoutForm({ rows, preview, addresses, provinces, sign
   function openCreate() {
     setEditingId(0);
     setForm(EMPTY_FORM);
-    setCities([]);
     setFormOpen(true);
     setMessage("");
   }
@@ -217,7 +194,7 @@ export default function CheckoutForm({ rows, preview, addresses, provinces, sign
   async function saveAddress(event) {
     event.preventDefault();
     if (busyKey) return;
-    if (useSelect && (!form.province_id || !form.city_id)) {
+    if (!form.province_id || !form.city_id) {
       setMessage("استان و شهر را انتخاب کنید");
       return;
     }
@@ -539,13 +516,13 @@ export default function CheckoutForm({ rows, preview, addresses, provinces, sign
 
       {formOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-labelledby="physical-address-modal-title"
         >
           <form
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 text-[14px] leading-[22px]"
+            className="my-4 w-full max-w-md overflow-visible rounded-lg bg-white p-5 text-[14px] leading-[22px]"
             onSubmit={(event) => void saveAddress(event)}
           >
             <h2 id="physical-address-modal-title" className="text-[18px] font-bold">
@@ -577,77 +554,17 @@ export default function CheckoutForm({ rows, preview, addresses, provinces, sign
                   {...hotjarSuppress}
                 />
               </Label>
-              {useSelect ? (
-                <>
-                  <div>
-                    <span className="mb-1 block text-start text-sm font-bold text-nav">استان</span>
-                    <EldSelect
-                      options={provinceOptions.map((row) => ({ value: row.id, label: row.name }))}
-                      value={form.province_id || ""}
-                      onChange={(next) => {
-                        const id = Number(next) || 0;
-                        const name = provinceOptions.find((row) => row.id === id)?.name || "";
-                        setForm((current) => ({
-                          ...current,
-                          province_id: id,
-                          province: name,
-                          city_id: 0,
-                          city: "",
-                        }));
-                        setMessage("");
-                      }}
-                      ariaLabel="استان"
-                      placeholder="انتخاب کن"
-                      disabled={Boolean(busyKey)}
-                    />
-                  </div>
-                  <div>
-                    <span className="mb-1 block text-start text-sm font-bold text-nav">شهر</span>
-                    <EldSelect
-                      options={cities.map((row) => ({ value: Number(row.id), label: String(row.name || "") }))}
-                      value={form.city_id || ""}
-                      onChange={(next) => {
-                        const id = Number(next) || 0;
-                        const name = cities.find((row) => Number(row.id) === id)?.name || "";
-                        setForm((current) => ({
-                          ...current,
-                          city_id: id,
-                          city: name,
-                        }));
-                        setMessage("");
-                      }}
-                      ariaLabel="شهر"
-                      placeholder="انتخاب کن"
-                      disabled={Boolean(busyKey) || !form.province_id}
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Label htmlFor="physical-address-province-text">
-                    <span className="mb-1 block font-bold text-nav">استان</span>
-                    <input
-                      id="physical-address-province-text"
-                      required
-                      disabled={Boolean(busyKey)}
-                      value={form.province}
-                      onChange={(event) => setField("province", event.target.value)}
-                      className={FIELD}
-                    />
-                  </Label>
-                  <Label htmlFor="physical-address-city-text">
-                    <span className="mb-1 block font-bold text-nav">شهر</span>
-                    <input
-                      id="physical-address-city-text"
-                      required
-                      disabled={Boolean(busyKey)}
-                      value={form.city}
-                      onChange={(event) => setField("city", event.target.value)}
-                      className={FIELD}
-                    />
-                  </Label>
-                </>
-              )}
+              <PhysicalProvinceCityFields
+                provinceId={form.province_id}
+                cityId={form.city_id}
+                provinces={provinceOptions}
+                disabled={Boolean(busyKey)}
+                onUnauthorized={goLogin}
+                onChange={(next) => {
+                  setForm((current) => ({ ...current, ...next }));
+                  setMessage("");
+                }}
+              />
               <Label htmlFor="physical-address-street">
                 <span className="mb-1 block font-bold text-nav">آدرس</span>
                 <textarea

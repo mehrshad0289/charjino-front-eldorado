@@ -205,19 +205,16 @@ export async function applyPhysicalCoupon(code) {
 }
 
 function addressWriteBody(fields) {
-  const body = {
+  const provinceId = Number(fields?.province_id) || 0;
+  const cityId = Number(fields?.city_id) || 0;
+  return {
     name: String(fields?.name || "").trim(),
     cellphone: String(fields?.cellphone || "").trim(),
-    province: String(fields?.province || "").trim(),
-    city: String(fields?.city || "").trim(),
+    province_id: provinceId,
+    city_id: cityId,
     address: String(fields?.address || "").trim(),
     postal_code: String(fields?.postal_code || "").trim(),
   };
-  const provinceId = Number(fields?.province_id);
-  const cityId = Number(fields?.city_id);
-  if (provinceId > 0) body.province_id = provinceId;
-  if (cityId > 0) body.city_id = cityId;
-  return body;
 }
 
 function listFrom(payload, key) {
@@ -272,6 +269,19 @@ export async function deletePhysicalAddress(addressId) {
     return { ok: true, data };
   } catch (error) {
     return fromAuthError(error, "برای حذف آدرس وارد شوید");
+  }
+}
+
+export async function loadPhysicalProvinces() {
+  const accessToken = await ensureAccessToken();
+  if (!accessToken) return { ok: false, unauthorized: true, message: "برای استان وارد شوید" };
+  try {
+    const data = await serverFetch(apiPaths.physicalProvinces, {
+      headers: bearerHeaders(accessToken),
+    });
+    return { ok: true, data: listFrom(data, "provinces") };
+  } catch (error) {
+    return fromAuthError(error, "برای استان وارد شوید");
   }
 }
 

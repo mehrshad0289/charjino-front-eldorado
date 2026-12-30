@@ -81,6 +81,7 @@ export function buildMetadata({
   description = DEFAULT_DESCRIPTION,
   path,
   image,
+  keywords,
   noIndex = false,
   follow,
   product,
@@ -95,10 +96,18 @@ export function buildMetadata({
   const hasProductOffer = Number.isFinite(amount) && amount > 0;
   const isProductPage = product === true || hasProductOffer;
 
+  const keywordList = Array.isArray(keywords)
+    ? keywords.map((item) => String(item || "").trim()).filter(Boolean)
+    : String(keywords || "")
+        .split(/[,،]/u)
+        .map((item) => item.trim())
+        .filter(Boolean);
+
   return {
     metadataBase: new URL(SITE_URL),
     title: pageTitle,
     description,
+    ...(keywordList.length ? { keywords: keywordList } : {}),
     applicationName: APP_NAME,
     ...(canonical ? { alternates: { canonical } } : {}),
     robots: robotsFor({ noIndex, follow }),

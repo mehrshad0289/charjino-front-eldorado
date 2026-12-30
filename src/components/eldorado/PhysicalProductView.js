@@ -1,5 +1,5 @@
 import ShopNoResults from "./ShopNoResults";
-import OfferPrice from "./OfferPrice";
+import { formatTomanNumber } from "../../lib/price";
 import PhysicalAddToCart from "./PhysicalAddToCart";
 import PhysicalWishlistButton from "./PhysicalWishlistButton";
 import PhysicalCommentForm from "./PhysicalCommentForm";
@@ -15,7 +15,7 @@ import {
   physicalMediaSrc,
   physicalProductHeading,
   physicalProductPath,
-  physicalPlainText,
+  stripPhysicalSeoPlaceholder,
   physicalVariationCards,
   variationPay,
 } from "../../lib/physical-path";
@@ -29,13 +29,14 @@ function gallery(product, variation) {
     if (!href || rows.some((row) => row.url === href)) return;
     rows.push({ url: href, alt: alt || product?.name || "" });
   };
-  if (product?.primary_image) push(product.primary_image, product.name);
-  for (const image of Array.isArray(product?.images) ? product.images : []) {
-    push(image?.image, product?.name);
-  }
   if (variation?.primary_image) push(variation.primary_image, variation.value || product?.name);
   for (const image of Array.isArray(variation?.images) ? variation.images : []) {
     push(image?.image, variation?.value || product?.name);
+  }
+  if (rows.length > 0) return rows;
+  if (product?.primary_image) push(product.primary_image, product.name);
+  for (const image of Array.isArray(product?.images) ? product.images : []) {
+    push(image?.image, product?.name);
   }
   return rows;
 }
@@ -164,12 +165,14 @@ export default function PhysicalProductView({ product, selected, comments, relat
   const categorySlug = product?.category?.slug || "";
   const heading = physicalProductHeading(product, selected) || product?.name;
   const title = String(product?.name || "").trim() || heading;
-  const variations = Array.isArray(product?.variations) ? product.variations : [];
+  const variations = (Array.isArray(product?.variations) ? product.variations : []).filter(
+    (row) => row?.is_active !== false && row?.is_active !== 0,
+  );
   const images = gallery(product, selected);
   const details = attributeRows(product);
   if (product?.brand?.name) details.unshift({ label: "برند", value: product.brand.name, dir: "auto" });
-  const description = physicalPlainText(product?.description);
-  const guide = physicalPlainText(product?.guide_description);
+  const description = stripPhysicalSeoPlaceholder(String(product?.description || ""));
+  const guide = String(product?.guide_description || "");
   const guideImage = physicalMediaSrc(product?.guide_image);
   const offer = variationPay(selected);
   const colors = uniqueColors(variations);
@@ -229,28 +232,38 @@ export default function PhysicalProductView({ product, selected, comments, relat
                     </>
                   ) : null}
                 </nav>
-                <div className="mt-3 flex w-full items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <h1 className="text-[24px] font-bold leading-[29px]">{title}</h1>
+                <div className="mt-3 flex w-full items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-col gap-y-2 sm:gap-y-4">
+                    <h1 className="pe-4 text-base font-normal lg:text-lg">{title}</h1>
                     {rating > 0 ? (
                       <p className="mt-1 text-sm text-graytext">امتیاز {toFaDigits(rating.toFixed(1))}</p>
                     ) : null}
                   </div>
-                  <div className="shrink-0 text-end text-nowrap">
-                    <OfferPrice
-                      amount={offer.pay}
-                      className="block text-[24px] font-bold leading-[29px]"
-                    />
+                  <div className="shrink-0 text-end">
                     {offer.onSale ? (
-                      <del className="text-graytext">
-                        <OfferPrice amount={offer.base} className="text-[14px] font-normal text-graytext" />
-                      </del>
-                    ) : null}
+                      <div className="flex flex-col items-end font-bold text-nowrap">
+                        <p className="text-xs lg:text-base">
+                          <span className="text-base lg:text-2xl">{formatTomanNumber(offer.pay)}</span> تومان
+                        </p>
+                        <del className="text-[10px] text-graytext lg:text-sm">
+                          {formatTomanNumber(offer.base)} تومان
+                        </del>
+                      </div>
+                    ) : (
+                      <p className="text-xs font-bold text-nowrap lg:text-base">
+                        <span className="text-base lg:text-2xl">{formatTomanNumber(offer.pay)}</span> تومان
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <PhysicalProductGallery images={images} title={product?.name} variant="mobile" />
+              <PhysicalProductGallery
+                key={`m-${selected?.id || "none"}`}
+                images={images}
+                title={heading}
+                variant="mobile"
+              />
 
               <div className="max-lg:mx-auto max-lg:w-full max-lg:max-w-[1208px] max-lg:px-4">
                 <div className="flex w-full items-center justify-between">
@@ -289,7 +302,12 @@ export default function PhysicalProductView({ product, selected, comments, relat
             </div>
           </div>
 
-          <PhysicalProductGallery images={images} title={product?.name} variant="desktop" />
+          <PhysicalProductGallery
+            key={`d-${selected?.id || "none"}`}
+            images={images}
+            title={heading}
+            variant="desktop"
+          />
         </div>
 
         <div className="mx-auto mt-8 w-full max-w-[1208px] space-y-8 px-4 pb-24 lg:space-y-10 lg:px-0 lg:pb-10">
