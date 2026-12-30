@@ -69,8 +69,8 @@ function flattenNodes(node, out = []) {
   return out;
 }
 
-async function loadPage(slug, query) {
-  return serverFetch(apiPaths.physicalCategory(slug, query));
+async function loadPage(slug, query, { revalidate = 60 } = {}) {
+  return serverFetch(apiPaths.physicalCategory(slug, query), { next: { revalidate } });
 }
 
 function firstParam(value) {
@@ -113,71 +113,49 @@ export function physicalShopQuery(searchParams = {}, { perPage = 20 } = {}) {
   return params.toString();
 }
 
-async function loadCategoryTree(slug) {
+function treeFromCategoryPage(pageData) {
+  const current = pageData?.category?.current;
+  const parent = pageData?.category?.parent;
+  const children = pageData?.category?.children;
+  if (!parent) {
+    return mapNode({
+      id: current?.id,
+      name: current?.name,
+      slug: current?.slug,
+      description: current?.description,
+      children,
+    });
+  }
+  return mapNode({
+    id: parent.id,
+    name: parent.name,
+    slug: parent.slug,
+    children,
+  });
+}
+
+const loadPhysicalCategoryListingCached = cache(async function loadPhysicalCategoryListingCached(slug, query) {
   const key = decodeSlug(slug);
   if (!key) return null;
 
-  let activePage;
-  try {
-    activePage = await loadPage(key, "per_page=1");
-  } catch (error) {
-    if (error instanceof ApiError && error.statusCode === 404) return null;
-    throw error;
-  }
-
-  let rootPage = activePage;
-  const seen = new Set([key]);
-  let guard = 0;
-  while (rootPage?.category?.parent?.slug && guard < 8) {
-    const parentSlug = asString(rootPage.category.parent.slug);
-    if (!parentSlug || seen.has(parentSlug)) break;
-    seen.add(parentSlug);
-    rootPage = await loadPage(parentSlug, "per_page=1");
-    guard += 1;
-  }
-
-  const current = rootPage?.category?.current;
-  const tree = mapNode({
-    id: current?.id,
-    name: current?.name,
-    slug: current?.slug,
-    description: current?.description,
-    children: rootPage?.category?.children,
-  });
-  if (!tree) return null;
-
-  const activeCurrent = mapNode(activePage?.category?.current);
-  const activeNode = findPhysicalNode(tree, key);
-  if (activeNode && activeCurrent?.description && !activeNode.description) {
-    activeNode.description = activeCurrent.description;
-  }
-
-  if (!findPhysicalNode(tree, key)) {
-    const extra = mapNode(activePage?.category?.current);
-    const parent = findPhysicalNode(tree, asString(activePage?.category?.parent?.slug));
-    if (extra && parent) parent.children = [...(parent.children || []), extra];
-  }
-
-  return { key, tree, activePage };
-}
-
-export const loadPhysicalCategoryListing = cache(async function loadPhysicalCategoryListing(slug, searchParams = {}) {
-  const packed = await loadCategoryTree(slug);
-  if (!packed) return null;
-  const query = physicalShopQuery(searchParams);
   let pageData;
   try {
-    pageData = await loadPage(packed.key, query);
+    pageData = await loadPage(key, query);
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) return null;
     throw error;
   }
+
+  const tree = treeFromCategoryPage(pageData);
+  if (!tree) return null;
+
+  const packed = { key, tree, activePage: pageData };
 
   const products = Array.isArray(pageData?.products) ? pageData.products : [];
   const children = Array.isArray(pageData?.category?.children) ? pageData.category.children : [];
   if (products.length === 0 && children.length > 0) {
     try {
-      pageData = await serverFetch(apiPaths.physicalCategoryProducts(packed.key, query));
+      pageData = await serverFetch(apiPaths.physicalCategoryProducts(packed.key, query), { next: { revalidate: 60 } });
     } catch (error) {
       if (!(error instanceof ApiError && (error.statusCode === 400 || error.statusCode === 404))) throw error;
       const batches = await Promise.all(
@@ -219,9 +197,9 @@ export const loadPhysicalCategoryListing = cache(async function loadPhysicalCate
   const meta = pageData?.meta || {};
   const lastPage = Math.max(1, Number(meta.last_page) || 1);
   const currentPage = Math.max(1, Number(meta.current_page) || 1);
-  const requestedPage = Number.parseInt(firstParam(searchParams.page) || "1", 10) || 1;
-  if (requestedPage > lastPage && Number(meta.total) > 0) {
-    return loadPhysicalCategoryListing(slug, { ...searchParams, page: String(lastPage) });
+  const requested = shopQueryState(query);
+  if (requested.page > lastPage && Number(meta.total) > 0) {
+    return loadPhysicalCategoryListingCached(key, physicalShopQuery({ ...requested, page: String(lastPage) }));
   }
 
   return {
@@ -238,14 +216,26 @@ export const loadPhysicalCategoryListing = cache(async function loadPhysicalCate
       total: Number(meta.total) || 0,
     },
     query: {
-      search: firstParam(searchParams.search),
-      attribute: allParams(searchParams.attribute),
-      variation: firstParam(searchParams.variation),
-      sort: physicalApiSortToUi(physicalUiSortToApi(firstParam(searchParams.sortBy) || firstParam(searchParams.sort) || "newest")),
+      ...requested,
       page: currentPage,
     },
   };
 });
+
+function shopQueryState(query) {
+  const params = new URLSearchParams(query);
+  return {
+    search: params.get("search") || "",
+    attribute: params.getAll("attribute[]"),
+    variation: params.get("variation") || "",
+    sort: physicalApiSortToUi(params.get("sortBy") || "latest"),
+    page: Number.parseInt(params.get("page") || "1", 10) || 1,
+  };
+}
+
+export function loadPhysicalCategoryListing(slug, searchParams = {}) {
+  return loadPhysicalCategoryListingCached(slug, physicalShopQuery(searchParams));
+}
 
 export const loadPhysicalHubProducts = cache(async function loadPhysicalHubProducts(searchParams = {}) {
   const query = physicalShopQuery(searchParams);

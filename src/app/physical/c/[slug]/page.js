@@ -19,9 +19,10 @@ import { breadcrumbJsonLd, collectionPageJsonLd, shopHubItemListJsonLd } from ".
 
 export const instant = false;
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { slug } = await params;
-  const listing = await loadPhysicalCategoryListing(slug, {});
+  const query = searchParams ? await searchParams : {};
+  const listing = await loadPhysicalCategoryListing(slug, query);
   if (!listing) notFound();
   const node = findPhysicalNode(listing.tree, listing.activeSlug);
   const name = node?.name || listing.tree?.name || FA.physicalProducts;
