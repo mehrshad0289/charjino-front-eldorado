@@ -57,10 +57,9 @@ export interface paths {
          * Request a login OTP for a shop user (phone)
          * @description `AuthController::requestOtp` → `IdentityService::requestOtp`. Validation: `app/Http/Requests/RequestOtpRequest.php`.
          *     - `phoneNumber` is normalized first (Persian/Arabic digits, `+98`/`0098`/`98` prefixes) and must then match `^09\d{9}$`.
-         *     - Route throttle: `throttle:10,10` (10 requests / 10 min).
-         *     - Business rate limit: max 5 OTP requests per phone per 600 s (config `charjino.otp.rate_max`, `rate_window_seconds`) → 429.
-         *     - OTP TTL 120 s. In non-production with `DEV_OTP_CODE` set, the code is that fixed value and is written to the log (masked phone).
-         *     - No SMS provider integration exists in code.
+         *     - Route throttle: `throttle:10,10` (10 requests / 10 min per IP).
+         *     - Valid challenge is not resent (TTL 120 s) → 429 `OTP_RATE_COOLDOWN`.
+         *     - Tehran-day caps: 5/phone, 3/unknown phone, 20/IP, 8/IP/hour, 5 distinct phones/IP, global 2000.
          */
         post: operations["requestOtp"];
         delete?: never;
@@ -1773,7 +1772,7 @@ export interface paths {
          *     Repeat catalog buyers: among user ids with catalog collected in range, percent who also had collected before `from`. Denominator 0 → `repeatCatalog.label` / card `deltaLabel` is `در این بازه خریدی نیست` (not `بازهٔ قبل صفر`).
          *     First purchase: users whose first catalog collected `paid_at` is in range; median/mean days from `users.created_at` to that `paid_at`.
          *     Purchase distribution is lifetime catalog collected until range end, buckets 0 / 1 / 2 / 3–5 / 6+.
-         *     OTP counts `otp_challenges.created_at` in range only. The model has no success status column (verify deletes the row). Response never includes phone, code, or `code_hash`. `otpNote` explains the created-only count.
+         *     OTP challenge card counts `otp_challenges.created_at` in range (verify deletes the row). SMS/IP cards count `otp_request_logs` (`otp_sms_sent`, `otp_unique_phones`, `otp_unique_ips`) without phone, IP, code, or `code_hash`. `otpNote` explains this; if unique phones are several times unique IPs, a Persian abuse hint is appended.
          *     Favorites are the top 10 products by `user_favorites` rows, labeled with `products.title`, `href` `/catalog/products/{id}`.
          */
         get: operations["adminAnalyticsUsers"];
@@ -7271,6 +7270,11 @@ export interface components {
              * @example 09123456789
              */
             phoneNumber: string;
+            /**
+             * @description Browser device UUID. Optional. Cookie `otp_did` or header `X-Device-Id` are accepted if the body omits it. Stored hashed.
+             * @example aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
+             */
+            deviceId?: string;
         };
         VerifyOtpBody: {
             /** @example 09123456789 */
@@ -8214,7 +8218,7 @@ export interface components {
         };
         AdminAnalyticsCard: {
             /** @enum {string} */
-            key: "users_created" | "active_buyers" | "catalog_orders" | "catalog_collected" | "catalog_gross_profit" | "market_gmv" | "market_platform_revenue" | "platform_revenue" | "repeat_catalog" | "first_purchase_median" | "first_purchase_mean" | "otp_challenges_created" | "catalog_aov" | "catalog_completion_rate" | "catalog_discount" | "catalog_coupon_orders" | "payments_created" | "payments_verified" | "payments_failed" | "payments_verify_rate" | "minutes_to_pay" | "minutes_to_complete" | "catalog_failed" | "fulfillment_unknown" | "needs_review" | "refunds_completed" | "admin_alerts_open" | "market_committed" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_dispute_rate" | "listings_active" | "listings_pending_review" | "kyc_pending" | "market_messages" | "active_sellers" | "minutes_to_deliver" | "seller_concentration" | "ledger_balanced" | "blog_published" | "tickets_created" | "tickets_open" | "tickets_answered" | "tickets_closed" | "buy_guides_active" | "banners_active" | "search_synonyms_active" | "search_tags_active";
+            key: "users_created" | "active_buyers" | "catalog_orders" | "catalog_collected" | "catalog_gross_profit" | "market_gmv" | "market_platform_revenue" | "platform_revenue" | "repeat_catalog" | "first_purchase_median" | "first_purchase_mean" | "otp_challenges_created" | "otp_sms_sent" | "otp_unique_phones" | "otp_unique_ips" | "catalog_aov" | "catalog_completion_rate" | "catalog_discount" | "catalog_coupon_orders" | "payments_created" | "payments_verified" | "payments_failed" | "payments_verify_rate" | "minutes_to_pay" | "minutes_to_complete" | "catalog_failed" | "fulfillment_unknown" | "needs_review" | "refunds_completed" | "admin_alerts_open" | "market_committed" | "market_seller_payout" | "market_reserve" | "market_refunded" | "market_dispute_rate" | "listings_active" | "listings_pending_review" | "kyc_pending" | "market_messages" | "active_sellers" | "minutes_to_deliver" | "seller_concentration" | "ledger_balanced" | "blog_published" | "tickets_created" | "tickets_open" | "tickets_answered" | "tickets_closed" | "buy_guides_active" | "banners_active" | "search_synonyms_active" | "search_tags_active";
             label: string;
             value: number;
             /** @enum {string} */

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Lato } from "next/font/google";
 import ShopChrome from "../components/eldorado/ShopChrome";
+import OtpDeviceBootstrap from "../components/eldorado/OtpDeviceBootstrap";
 import NavProgress from "../components/eldorado/NavProgress";
 import "./globals.css";
 import JsonLd from "../components/seo/json-ld";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen bg-page font-sans text-ink antialiased" suppressHydrationWarning>
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
+        <OtpDeviceBootstrap />
         <ShopChrome />
         <Suspense fallback={null}>
           <NavProgress />

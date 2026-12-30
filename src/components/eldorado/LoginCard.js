@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { requestOtp, verifyOtp } from "@/actions/auth.actions";
+import { readOtpDeviceId } from "@/lib/otp-device-client";
 import { writeSessionUser } from "@/lib/session-client";
 import { onlyDigits, toFaDigits } from "@/lib/fa-digits";
 import { isIranianMobile } from "@/lib/phone";
@@ -160,7 +161,7 @@ export default function LoginCard({ nextPath = "/" }) {
     }
     setLoading(true);
     setError("");
-    const result = await requestOtp(phone);
+    const result = await requestOtp(phone, readOtpDeviceId());
     setLoading(false);
     if (!result.ok) {
       setError(result.message);

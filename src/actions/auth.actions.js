@@ -11,6 +11,8 @@ import {
 } from "@/lib/auth-cookies";
 import { apiPaths } from "@/lib/api-paths";
 import { ensureAccessToken } from "@/lib/ensure-access-token";
+import { resolveOtpDeviceId } from "@/lib/otp-device";
+import { shopClientIp } from "@/lib/shop-client-ip";
 import { isIranianMobile, normalizeIranianMobile } from "@/lib/phone";
 import { RefreshAuthError, requestNewAccessToken } from "@/lib/request-access-token";
 
@@ -24,15 +26,23 @@ function bearerHeaders(accessToken) {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 }
 
-export async function requestOtp(rawPhone) {
+export async function requestOtp(rawPhone, clientDeviceId) {
   try {
     const phoneNumber = normalizeIranianMobile(rawPhone);
     if (!isIranianMobile(phoneNumber)) {
       return { ok: false, message: "شماره همراه معتبر نیست." };
     }
+    const deviceId = await resolveOtpDeviceId(clientDeviceId);
+    const ip = await shopClientIp();
+    const headers = { "X-Device-Id": deviceId };
+    if (ip) {
+      headers["X-Forwarded-For"] = ip;
+      headers["X-Shop-Client-Ip"] = ip;
+    }
     const data = await serverFetch(apiPaths.authRequestOtp, {
       method: "POST",
-      body: JSON.stringify({ phoneNumber }),
+      headers,
+      body: JSON.stringify({ phoneNumber, deviceId }),
     });
     return { ok: true, message: data.message };
   } catch (error) {
