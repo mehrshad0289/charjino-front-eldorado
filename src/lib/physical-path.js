@@ -31,7 +31,8 @@ export function physicalProductPath(slug, variationId) {
   const encoded = encodePhysicalSlug(slug);
   if (!encoded) return "/physical";
   const base = `/physical/p/${encoded}`;
-  return variationId != null && variationId !== "" ? `${base}?v=${encodeURIComponent(String(variationId))}` : base;
+  const id = variationId != null && variationId !== "" ? String(variationId).trim() : "";
+  return id ? `${base}?v=${encodeURIComponent(id)}` : base;
 }
 
 export function physicalRequestedVariationId(query) {

@@ -7,7 +7,7 @@ export default function PhysicalProductCard({ product, variation: selectedVariat
   const image = physicalMediaSrc(variation?.primary_image || product?.primary_image || "");
   const offer = selectedVariation ? variationPay(selectedVariation) : physicalBestOffer(product);
   const href = physicalProductPath(product?.slug, variation?.id);
-  if (href === "/physical") return null;
+  if (href === "/physical" || !variation?.id) return null;
   return (
     <a
       href={href}
