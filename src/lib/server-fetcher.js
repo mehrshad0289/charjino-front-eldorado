@@ -49,11 +49,16 @@ export async function serverFetch(path, init = {}) {
 
   let response;
   try {
-    response = await fetch(resolveBackendUrl(path), {
+    const fetchInit = {
       ...requestInit,
       headers,
-      cache: "no-store",
-    });
+    };
+    if (requestInit.next) {
+      fetchInit.next = requestInit.next;
+    } else {
+      fetchInit.cache = requestInit.cache ?? "no-store";
+    }
+    response = await fetch(resolveBackendUrl(path), fetchInit);
   } catch {
     throw new ApiError("اتصال به سرور برقرار نشد", 503);
   }

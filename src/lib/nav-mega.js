@@ -189,28 +189,19 @@ function walkPhysicalNodes(nodes, ancestors, rows) {
 }
 
 async function mapPhysicalMega() {
-  const payload = await serverFetch(apiPaths.physicalCategories, { signal: AbortSignal.timeout(2500) });
+  const payload = await serverFetch(apiPaths.physicalCategories, {
+    signal: AbortSignal.timeout(2500),
+    next: { revalidate: 300 },
+  });
   const roots = Array.isArray(payload?.categories) ? payload.categories : [];
-  const pages = await Promise.all(
-    roots.map(async (root) => {
-      const slug = asString(root?.slug);
-      if (!slug) return { root, children: [] };
-      try {
-        const page = await serverFetch(apiPaths.physicalCategory(slug, "per_page=1"));
-        return { root, children: Array.isArray(page?.category?.children) ? page.category.children : [] };
-      } catch {
-        return { root, children: [] };
-      }
-    }),
-  );
   const popular = [];
   const all = [];
-  for (const entry of pages) {
-    const rootRow = physicalMegaRow(entry.root, []);
+  for (const root of roots) {
+    const rootRow = physicalMegaRow(root, []);
     if (!rootRow) continue;
     popular.push(rootRow);
     all.push(rootRow);
-    walkPhysicalNodes(entry.children, [asString(entry.root?.name)], all);
+    walkPhysicalNodes(root?.children, [asString(root?.name)], all);
   }
   const toRow = (row) => ({
     name: row.name,
