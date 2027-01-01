@@ -123,9 +123,17 @@ export default async function ShopHubPage({ params, searchParams }) {
   let topupCatalog = null;
   if (key === "top-ups") {
     topupCatalog = await loadTopupShop(hubKey);
+    const catalogHubEarly = await loadProductHub(hubKey);
+    const giftHref = String(tabForStoreCategory(catalogHubEarly, "gift-cards")?.href || "");
+    const giftShop =
+      giftHref.startsWith("/gift-card/") ||
+      giftHref === "/playstation-plus" ||
+      giftHref === "/xbox-game-pass";
+    if ((!topupCatalog.gameName || !topupCatalog.amounts?.length) && giftShop) {
+      permanentRedirect(hrefWithSku(giftHref, query.sku));
+    }
     if (!topupCatalog.gameName) {
-      const catalogHub = await loadProductHub(hubKey);
-      if (String(catalogHub?.storeCategoryKey || "").toLowerCase() === "currency") {
+      if (String(catalogHubEarly?.storeCategoryKey || "").toLowerCase() === "currency") {
         redirect(`/shop/currency/${encodeURIComponent(hubKey)}`);
       }
       const currencyGame = await resolveMarketGame("currency", hubKey);

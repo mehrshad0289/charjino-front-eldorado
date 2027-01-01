@@ -210,9 +210,7 @@ export function hubCardsFromCategory(category) {
       .map((tab) => asString(asRecord(tab).href))
       .find((path) => path.startsWith("/shop/top-ups/"));
     let href = categoryKey === "top-ups" ? topupHref || asString(item.href) : asString(item.href);
-    if (categoryKey === "top-ups" && hubKey) {
-      href = topupShopHref(hubKey) || href;
-    }
+    if (categoryKey === "top-ups" && !href.startsWith("/shop/top-ups/")) continue;
     if (!href.startsWith("/") || seen.has(href)) continue;
     seen.add(href);
     const gameTitle = asString(row.gameTitle);

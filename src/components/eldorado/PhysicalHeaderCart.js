@@ -85,7 +85,7 @@ export default function PhysicalHeaderCart() {
     >
       <CartIcon />
       {count > 0 ? (
-        <span className="absolute -end-1 top-0 block min-h-4 rounded-[0.4375rem] bg-brand px-[5px] py-[2px] text-[12px] leading-[normal] text-ink">
+        <span className="absolute inset-e-0.5 shrink-0 top-0 block min-h-4 min-w-4 rounded-full  bg-brand  text-[12px] leading-[normal] text-ink">
           {toFaDigits(count)}
         </span>
       ) : null}

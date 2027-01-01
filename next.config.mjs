@@ -18,6 +18,22 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   { key: "X-DNS-Prefetch-Control", value: "on" },
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self' https://gateway.zibal.ir",
+      "frame-ancestors 'self'",
+      "object-src 'none'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://t.contentsquare.net",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://api.charjino.ir https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://www.googletagmanager.com https://www.googleapis.com https://t.contentsquare.net https://*.contentsquare.net https://*.contentsquare.com",
+      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://trustseal.enamad.ir https://gateway.zibal.ir",
+    ].join("; "),
+  },
 ];
 
 /** @type {import('next').NextConfig} */

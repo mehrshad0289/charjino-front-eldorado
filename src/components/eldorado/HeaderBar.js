@@ -77,7 +77,7 @@ function LoggedInActions({
       >
         <DashboardIcon name="notifications" size={24} />
         {notiCount != null && Number(notiCount) > 0 && (
-          <span className="absolute -end-1 top-0 block min-h-4 rounded-[0.4375rem] bg-brand px-[5px] py-[2px] text-[12px] leading-[normal] text-ink">
+          <span className="absolute -end-1 shrink-0  top-0 block min-h-4 rounded-[0.4375rem] bg-brand px-[5px] py-[2px] text-[12px] leading-[normal] text-ink">
             {toFaDigits(notiCount)}
           </span>
         )}
